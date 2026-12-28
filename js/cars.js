@@ -167,10 +167,10 @@
       engine: { idle: 700, redline: 6000, inertia: 0.30, drag: [34, 0.0080], turbo: 0, cyl: 8,
         curve: [[0, 270], [700, 410], [1500, 505], [2500, 565], [3600, 595], [4400, 565], [5200, 503], [5600, 465], [6000, 415], [6500, 270]],
         /* The old big-block recipe. Cross-plane crank and the firing order 1-8-4-3-6-5-7-2, so 8 and 4 fire back to back on one side and 5 and 7 on the other. Cast log
-           manifolds, where each cylinder is a different distance from the outlet. Two separate pipes with no crossover, chambered silencers and long tails, so neither side
-           smooths the other. A cam with 110 degrees between its lobes and 76 degrees of overlap: lope is the share of burnt gas at which the flame starts to fail */
-        sound: { bore: 0.10798, stroke: 0.1016, cr: 11.25, order: [1, 8, 4, 3, 6, 5, 7, 2], valves: [98, 394, 318, 614], boost: 0, runner: 0.28, duct: 0.22, lope: 0.32, crank: 0.30, wide: 0.55,  // (S) bore, stroke, ratio
-          pipes: { prim: [0.90, 0.75, 0.62, 0.50, 0.35, 0.28, 0.12, 0.10], d1: 0.048, groups: [[1, 3, 5, 7], [2, 4, 6, 8]], banks: [[0], [1]], pipe: [2.3, 0.0635], uneven: 0.12, cat: 0.95, box: [0.50, 0.17, 0.75], tail: [1.0, 0.057] }, pops: 4, gain: 0.012, exh: 1, inl: 1, block: 1e-3 } },
+           manifolds, where each cylinder is a different distance from the outlet. Two separate pipes with no crossover, chambered silencers ahead of the back axle and tails of the same width that run over it to the bumper: that length is what
+           holds up the second beat of the note, near 90 Hz at idle, so it is heard as bass. Neither side smooths the other. A cam with 110 degrees between its lobes and 76 degrees of overlap: lope is the share of burnt gas at which the flame starts to fail */
+        sound: { bore: 0.10798, stroke: 0.1016, cr: 11.25, order: [1, 8, 4, 3, 6, 5, 7, 2], valves: [98, 394, 318, 614], boost: 0, runner: 0.28, duct: 0.22, carb: 1, lope: 0.44, crank: 0.30, wide: 0.55,  // (S) bore, stroke, ratio
+          pipes: { prim: [0.90, 0.75, 0.62, 0.50, 0.35, 0.28, 0.12, 0.10], d1: 0.048, groups: [[1, 3, 5, 7], [2, 4, 6, 8]], banks: [[0], [1]], pipe: [2.0, 0.0635], uneven: 0.12, cat: 0.95, box: [0.50, 0.17, 0.75], tail: [1.8, 0.0635] }, pops: 4, gain: 0.012, exh: 1, inl: 1, block: 1e-3 } },
       gears: [2.20, 1.64, 1.27, 1.0], reverse: 2.26, final: 3.31,    // (S)
       shift: 0.27, Iin: 0.010, shaft: [14000, 130], clutch: 950, launch: 2300, eff: 0.90,
       diffR: { preload: 70, power: 0.35, coast: 0.20 },
@@ -193,9 +193,9 @@
       kRoll: 0.48, yawIndex: 0.95, CdA: 0.62, ClF: 0.03, ClR: 0.03,
       engine: { idle: 900, redline: 6000, inertia: 0.055, drag: [3.5, 0.0009], turbo: 0, cyl: 2,
         curve: [[0, 25], [1000, 42], [2000, 51], [3000, 56], [3600, 57], [4400, 55], [5200, 51.4], [5600, 48], [6000, 43], [6500, 28]],
-        /* Air-cooled twin whose pistons rise and fall together, so it fires once every turn: an even putter through one small silencer. No water round the cylinders to hush them */
-        sound: { bore: 0.076, stroke: 0.076, cr: 9.8, order: [1, 2], valves: [124, 382, 338, 596], boost: 0, runner: 0.12, duct: 0.25, crank: 0.075,  // (S) bore, stroke
-          pipes: { prim: [0.20, 0.26], d1: 0.032, groups: [[1, 2]], banks: [[0]], pipe: [0.55, 0.036], box: [0.36, 0.13, 0.6], tail: [0.22, 0.032] }, pops: 1.5, gain: 0.011, exh: 1, inl: 1.5, block: 2.5e-3 } },
+        /* Air-cooled twin whose pistons rise and fall together, so it fires once every turn: an even putter through one silencer of eight litres, packed to soak up the edge of each blast, and a thin tail that lets it out slowly. No water round the cylinders to hush them */
+        sound: { bore: 0.076, stroke: 0.076, cr: 9.8, order: [1, 2], valves: [124, 382, 338, 596], boost: 0, runner: 0.12, duct: 0.25, carb: 1, crank: 0.075,  // (S) bore, stroke
+          pipes: { prim: [0.20, 0.26], d1: 0.032, groups: [[1, 2]], banks: [[0]], pipe: [0.55, 0.036], box: [0.40, 0.16, 0.45], tail: [0.35, 0.030] }, pops: 0.3, gain: 0.013, exh: 1, inl: 1.5, block: 2.5e-3 } },
       gears: [3.70, 2.067, 1.30, 0.875], reverse: 5.14, final: 4.333, // (S) final drive: one of those offered
       shift: 0.30, Iin: 0.002, shaft: [3500, 35], clutch: 110, launch: 3600, eff: 0.92,
       diffR: { preload: 5, power: 0.05, coast: 0.05 },
