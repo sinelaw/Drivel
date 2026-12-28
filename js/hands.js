@@ -9,8 +9,9 @@
   const SLOW = 2.4, FAST = 5, EASE = [0.08, 0.22];               // reach per second at first and in full swing, and the seconds held between which it speeds up
   class Hands {
     constructor() { this.reach = 0; this.held = 0; this.side = 0; this.left = null; }
-    /* The angle that corners at the car's limit without any tyre slip, and the most the front tyres can use, both in radians at the road wheels. */
-    static geometry(car) { const s = car.spec, v = max(1, abs(car.vb[0])); return atan(s.wheelbase * s.real.skid[0] * 9.81 * car.grip / (v * v)); }
+    /* The angle that corners at the car's limit without any tyre slip, and the most the front tyres can use, both in radians at the road wheels.
+       The speed is worked out here, because a car that was just put back where a drive was saved has not filled in its vb yet. */
+    static geometry(car) { const s = car.spec, R = car.R, u = car.v, v = max(1, abs(R[0] * u[0] + R[3] * u[1] + R[6] * u[2])); return atan(s.wheelbase * s.real.skid[0] * 9.81 * car.grip / (v * v)); }
     static most(car) { const s = car.spec; return min(s.steerLock * PI / 180, Hands.geometry(car) + (s.tyre.apkF * PI / 180) * 1.05); }
     static angle(car, reach) { const most = Hands.most(car), soft = min(most, Hands.geometry(car)), r = abs(reach); return sign(reach) * (r * soft + r ** 3 * (most - soft)); }
     /* The reach that would hold the wheel where it is. The keys start from there when a thumb, a stick, the autopilot or a reset moved it, so taking over is no jerk. */
