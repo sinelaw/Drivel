@@ -27,6 +27,8 @@ fieldset{border:0;padding:0;margin:0}legend{font:400 20px/1 var(--font-title);pa
 summary{font:400 20px/44px var(--font-title);cursor:pointer}
 #keys dl{margin:0;display:grid;grid-template-columns:auto 1fr;gap:var(--space-1) var(--space-4);font-size:15px}#keys dt{color:var(--ivory)}#keys dd{margin:0;color:var(--sage)}
 
+#leaving{position:fixed;z-index:30;left:50%;bottom:calc(24px + var(--sb));transform:translateX(-50%);margin:0;padding:12px 20px;border-radius:var(--radius-plate);background:var(--leather-deep);box-shadow:inset 0 0 0 1px var(--nickel-shade),0 4px 18px #000a;font-size:17px;white-space:nowrap}
+
 /* the driver's sight: colour goes first, then the edges close in */
 #grey,#dark{position:fixed;inset:0;pointer-events:none}#grey{background:#808080;mix-blend-mode:saturation}
 #hud{position:fixed;inset:0;pointer-events:none}

@@ -92,6 +92,12 @@
     awake(true); frames = slow = 0; applyAids(); if (opt.sound && !sound) try { sound = new Sound(car.spec); } catch (e) { sound = null; } if (sound) sound.ctx.resume(); $('view').focus(); if (fresh) say(auto ? touch.ui ? 'Autopilot is driving. Steer or use the pedals to take over.' : 'Autopilot is driving. Press O to take over.' : touch.ui ? 'Slide your left thumb to steer' : T.endless ? 'W or ↑ to go. The roads never end.' : 'W or ↑ to go. Your lap starts at the line.', 3.5);
   }
   function pause() { if (mode !== 'drive') return; mode = 'pause'; awake(false); $('grey').hidden = $('dark').hidden = true; shownLoss = -1; letGo(); document.body.classList.add('menu'); $('hud').hidden = $('touch').hidden = true; $('drive').textContent = 'Resume'; if (sound) sound.update(car, 0, false); world.line.visible = false; syncMenu(); $('drive').focus(); }
+  /* The back button pauses the drive instead of leaving. From the menu, a first press only warns and the next one leaves.
+     It works by keeping two extra steps in the page's history. Browsers only respect steps added after a touch or a key, so they are topped up then. */
+  { const depth = () => history.state?.guard | 0; let t;
+    const arm = () => { for (let d = depth(); d < 2; d++) history.pushState({ guard: d + 1 }, ''); $('leaving').hidden = true; };
+    for (const n of ['click', 'pointerup', 'touchend', 'keydown']) addEventListener(n, arm, true);
+    addEventListener('popstate', () => { if (mode === 'drive') { pause(); return; } if (depth()) { history.back(); return; } $('leaving').hidden = false; clearTimeout(t); t = setTimeout(() => { $('leaving').hidden = true; }, 4000); }); }
   /* keep the screen on while driving, where the browser allows it */
   let lock = null; const awake = on => { if (!on) { lock?.then(l => l && l.release()).catch(() => { }); lock = null; } else if (!lock) try { lock = navigator.wakeLock?.request('screen').catch(() => null); } catch (e) { } };
   let msgT = 0; const say = (t, s = 2) => { $('msg').textContent = t; $('msg').classList.add('on'); msgT = s; };
