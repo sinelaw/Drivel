@@ -103,7 +103,7 @@ def frame(a):
     a = np.array(a, float); a /= np.linalg.norm(a); u = np.array([0, 0, 1.]) if abs(a[2]) < .9 else np.array([1., 0, 0]); b = np.cross(u, a); b /= np.linalg.norm(b); return np.array([a, b, np.cross(a, b)])
 
 class Car:
-    id = ''; L = 4.5; over = .9; wb = 2.6; RF = .39; RR = .39; HF = .35; HR = .35; TOP = 1.4; r_ts = .10; r_f = .10; r_r = .08; r_c = .10; r_cw = .10; r_j = .03; r_b = .03; tris = 9000; open = None; frontbox = None; rearbox = None; rearview = False; cabin = True
+    id = ''; L = 4.5; over = .9; wb = 2.6; RF = .39; RR = .39; HF = .35; HR = .35; TOP = 1.4; r_ts = .10; r_f = .10; r_r = .08; r_c = .10; r_cw = .10; r_j = .03; r_b = .03; tris = 9000; open = None; frontbox = None; rearbox = None; rearview = False; under = True; beside = 1.10; cabin = True
     def __init__(s): s.art = []; s.trim = Trim(); s.one = Trim(); s.dF, s.dR = s.over, s.over + s.wb; s.setup()
     # drawing: v is s, t, f or r
     def fill(s, v, P, c, r=.5, m=0, g=0, clip=None): s.art.append([v, 0, P, 0, c, r, m, g, clip])
@@ -127,7 +127,7 @@ class Car:
         if C: c = smax(C[0], C[1], s.r_c); c = smax(c, C[2], s.r_cw); c = smax(c, C[3], s.r_cw); c = np.maximum(c, .40 - z); o = smin(b, c, s.r_j)
         o = s.carve(o, d, y, z)
         if not full: return o
-        end = np.maximum(B[2], B[3]); W = np.stack(np.broadcast_arrays(B[0], np.maximum(B[1], B[4] - .02), end), -1)
+        end = np.maximum(B[2], B[3]); W = np.stack(np.broadcast_arrays(*((B[0], np.maximum(B[1], B[4] - .02)) if s.under else (np.maximum(B[0], B[4]), B[1])), end), -1)
         if C: W2 = np.stack(np.broadcast_arrays(C[0], np.maximum(C[1], C[2]) if s.rearview else np.maximum(np.maximum(C[1], C[2]), C[3]), C[3] if s.rearview else C[3] * 0 - .1), -1); W = np.where((c < b)[..., None], W2, W)
         return o, W
     def carve(s, o, d, y, z): return o
@@ -153,6 +153,6 @@ class Car:
     def lips(s, r=.010, inset=.004, col=(255, 255, 255), kind=6):
         """rolled edge round each wheel opening"""
         for dw, R, H in ((s.dF, s.RF, s.HF), (s.dR, s.RR, s.HR)):
-            a = np.linspace(-.45, np.pi + .45, 40); d = dw - np.cos(a) * R; z = H + np.sin(a) * R; k = z > s.B(d, .8) + .012; d, z = d[k], z[k]; y = np.full(len(d), 1.10)
+            a = np.linspace(-.45, np.pi + .45, 40); d = dw - np.cos(a) * R; z = H + np.sin(a) * R; k = z > s.B(d, .8) + .012; d, z = d[k], z[k]; y = np.full(len(d), s.beside)
             for _ in range(60): y = y - np.maximum(s.field(d + 0, y, z) * .8, 0)
             s.trim.tube(np.c_[d, y - inset, z], r, col, kind, 6, up=(0, 1, 0))
