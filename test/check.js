@@ -1,4 +1,4 @@
-/* Runs the driving tests and judges their results, for pull requests. node test/check.js [part]   parts: cars, forest, stunt, drift, endless, sound */
+/* Runs the driving tests and judges their results, for pull requests. node test/check.js [part]   parts: cars, forest, stunt, drift, endless, pace, sound */
 const { execFileSync } = require('child_process'), path = require('path'), CARS = require('../js/cars.js'), part = process.argv[2]; let bad = 0;
 const ok = (name, good, more = '') => { if (!good) bad++; console.log(good ? 'ok  ' : 'FAIL', name, more); };
 const run = (f, ...a) => { try { return execFileSync('node', [path.join(__dirname, f), ...a], { encoding: 'utf8', timeout: 240000 }); } catch (e) { ok(`${f} ${a.join(' ')} runs to the end`, false, String(e.stderr || e.message).slice(0, 600)); return ''; } };
@@ -16,5 +16,6 @@ for (const t of ['forest', 'stunt', 'drift']) if (!part || part === t) {
   if (t === 'stunt') ok('no car leaves a loop at racing speed', (s.match(/loop\d: in at/g) || []).length === CARS.length * 3 && !s.includes('LEFT THE ROAD'));
 }
 if (!part || part === 'endless') { const s = run('tour.js', 'mx5', '10'); ok('10 km of endless road without leaving it', num(s, /off the road ([\d.]+)/) <= 1 && num(s, /stopped ([\d.]+)/) <= 5 && num(s, /hardest wall ([\d.]+)/) <= 1, s.slice(0, 80)); }
+if (!part || part === 'pace') { const s = run('pace.js'); ok('the pace slider, on every kind of track', s.includes('all passed'), s.split('\n').filter(l => l.startsWith('FAIL')).join('; ')); }
 if (!part || part === 'sound') { const s = run('engine.js'); ok('engine sound model', s.includes('ok  ') && !s.includes('FAIL'), s.split('\n').filter(l => l.startsWith('FAIL')).join('; ')); const t = run('thunder.js'); ok('thunder model', t.includes('ok  ') && !t.includes('FAIL'), t.split('\n').filter(l => l.startsWith('FAIL')).join('; ')); }
 console.log(bad ? bad + ' failed' : 'all passed'); process.exit(bad ? 1 : 0);

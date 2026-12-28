@@ -4,14 +4,17 @@
    straight it weaves, so the slide never has to end.
      steering   turns the front wheels to where the car is really going, then a little either side of that to turn the nose faster or slower
      gas        keeps the rear tyres spinning, more for speed or angle, less when the angle runs away
-     handbrake  a short pull to break the rear loose when the angle is late in coming */
+     handbrake  a short pull to break the rear loose when the angle is late in coming
+   At a lower pace the slides get smaller and slower, and below a half it drives round without sliding. */
 (function (root) {
   const node = typeof module !== 'undefined', Track = node ? require('./track.js') : root.Track;
   const { PI, sin, cos, atan, atan2, sqrt, abs, min, max, sign, hypot, floor, round, exp } = Math, clamp = (v, a, b) => v < a ? a : v > b ? b : v, wrap = a => atan2(sin(a), cos(a));
   const SET = { angle: 0.738, sat: 0.00615, lead: 4.5, blur: 11.9, weave: 3.28, wave: 117, grip: 0.951, look: 0.555, swing: 1.47, yaw: 0.129, ff: 0.958, base: 0.331, kv: 0.0754, kb: 1.263, hand: 0.247, slow: 1.70, inside: 2.08, up: 19.35, room: 7 };
   class Drifter extends Track.Driver {
-    constructor(T, car, margin, set) { super(T, car, margin); this.set = { ...SET, ...set }; this.pull = 0; this.rest = 0; this.shifted = 0; this.on = { i: 0 }; this.plan(); }
+    constructor(T, car, margin, set, pace) { super(T, car, margin, pace); this.full = { ...SET, ...set }; this.pull = 0; this.rest = 0; this.shifted = 0; this.on = { i: 0 }; this.plan(); }
+    setPace(p) { super.setPace(p); this.plan(); }
     plan() {
+      const u = clamp(this.pace * 2 - 1, 0, 1); this.set = { ...this.full, angle: this.full.angle * (0.4 + 0.6 * u), grip: this.full.grip * (0.75 + 0.25 * u) };
       const T = this.t, S = this.set, N = T.N, ds = T.ds, mod = i => (i % N + N) % N, near = (A, w) => { const n = max(1, round(w / ds)), o = new Float64Array(N); let s = 0; for (let k = -n; k <= n; k++) s += A[mod(k)]; for (let i = 0; i < N; i++) { o[i] = s / (2 * n + 1); s += A[mod(i + n + 1)] - A[mod(i - n)]; } return o; };
       const k0 = near(near(T.k, 14), 14), off = new Float64Array(N);
       /* where the road runs straight, weave from side to side, a whole number of times */
@@ -25,6 +28,7 @@
     drive(dt) {
       const T = this.t, c = this.c, S = this.set, s = c.spec, v = hypot(c.vb[0], c.vb[1]), L = this.on, N = T.N, ds = T.ds; this.rest -= dt; this.shifted -= dt; c.aids.tc = c.aids.esc = c.aids.auto = false;
       const beta = atan2(c.vb[1], c.vb[0]); c.in.handbrake = 0; T.locate(c.p[0], c.p[1], 8, L, c.p[2]);
+      if (this.pace < 0.5 && abs(beta) < 0.25) { this.pull = 0; c.aids.auto = c.aids.tc = c.aids.esc = true; super.drive(dt); return; }
       if (v < 9 || abs(beta) > 1.75) { if (abs(beta) > 0.6 && v > 3) { c.in.throttle = 0; c.in.brake = 1; return; } c.aids.auto = c.aids.tc = c.aids.esc = true; super.drive(dt); const spin = c.shaft() * s.tyre.Rr.R - v; if (spin > 2) c.in.throttle *= clamp(1 - (spin - 2) * 0.3, 0.2, 1); this.find(true); return; }      // getting going, or gathering it up after a spin
       this.find(true); const at = d => (floor(L.s / ds + d / ds) % N + N) % N, here = at(0), e = (c.p[0] - this.px[here]) * -T.ty[here] + (c.p[1] - this.py[here]) * T.tx[here];
       /* the way the car travels, and the way it should: towards the path a little way ahead */
@@ -41,6 +45,6 @@
     }
   }
   const near1 = (A, i, mod) => { let m = 0; for (let k = -3; k <= 3; k++) m += A[mod(i + k)] / 7; return m; };
-  Track.Drifter = Drifter; Track.pilot = (T, car, margin) => T.def.id === 'drift' && car.spec.tuned ? new Drifter(T, car, margin) : new Track.Driver(T, car, margin);
+  Track.Drifter = Drifter; Track.pilot = (T, car, margin, pace) => T.def.id === 'drift' && car.spec.tuned ? new Drifter(T, car, margin, null, pace) : new Track.Driver(T, car, margin, pace);
   if (node) module.exports = { Drifter, SET };
 })(typeof window !== 'undefined' ? window : globalThis);
