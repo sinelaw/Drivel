@@ -59,7 +59,7 @@ summary{font:400 20px/44px var(--font-title);cursor:pointer}
 .touch #dash{left:calc(24px + var(--sl) + min(42vw,300px));right:calc(94px + min(88px,21vw) + var(--sr));bottom:calc(8px + var(--sb));width:auto;max-width:150px;margin:0 auto}
 .touch #tach{width:100%;height:auto;aspect-ratio:25/3;opacity:.9}
 .touch #nums{align-items:baseline;gap:6px;height:28px}#nums b{font-size:25px}#gear{margin-right:auto;color:var(--copper)}#unit{font-size:14px;opacity:.8}
-.touch #lamps{gap:10px;font-size:13px}.inside #tach,.inside #nums{display:none!important}
+.touch #lamps{gap:10px;font-size:13px}.inside #tach{display:none!important}
 .touch #msg{top:28%;font-size:22px}
 
 @media(max-width:760px){#gmeter{right:calc(128px + var(--sr));width:118px;height:72px}#tele{bottom:calc(150px + var(--sb));width:176px;height:160px}#dash,#dial{width:190px;height:auto}#dial{height:190px}#map{width:104px;height:104px}#tools{top:calc(122px + var(--st))}#tools button{padding:0 11px}#laps b{font-size:30px}#laps #delta{display:block;margin:4px 0 0;font-size:19px;min-height:20px}#laps p{font-size:15px}.score b{font-size:34px}}

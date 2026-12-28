@@ -146,12 +146,12 @@
         a=smoothstep(near,near+.9,D)*(1.-smoothstep(box.x*.34,box.x*.5,D))*min(1.,wide*1.6/w); q=vec2(position.x,position.y*2.-1.); p+=si*position.x*w+ax*(position.y-.5)*L; gl_Position=projectionMatrix*viewMatrix*vec4(p,1.); }`,
       fragmentShader: `varying vec2 q;varying float a;uniform vec3 col;uniform float al,soft;void main(){ float e=soft>.5?max(0.,1.-dot(q,q)):(1.-q.x*q.x)*(1.-q.y*q.y); gl_FragColor=vec4(col,a*al*e);\n#include <tonemapping_fragment>\n#include <colorspace_fragment>\n}` }));
     m.frustumCulled = false; m.renderOrder = 4; m.visible = false; scene.add(m); const W = new THREE.Vector3(), F = new THREE.Vector3(), last = new THREE.Vector3(), cv = new THREE.Vector3(); let seen = false;
-    return (cam, c, dt, inside, light) => {
+    const fall = (cam, c, dt, inside, light) => {
       const p = c.p, n = max(p.rain, p.flakes); m.visible = n > .02; if (!m.visible) { seen = false; return; } const snow = p.flakes > p.rain; g.instanceCount = floor(N * n);
       if (dt > 0) { cv.copy(cam.position).sub(last).divideScalar(dt); if (!seen || cv.length() > 130) cv.set(0, 0, 0); } last.copy(cam.position); seen = true;
       W.set(c.wind[0] * (snow ? .8 : .7), snow ? -1.5 : -8.6, -c.wind[1] * (snow ? .8 : .7)); const o = u.off.value.addScaledVector(W, dt); for (const k of ['x', 'y', 'z']) o[k] = ((o[k] % B[k]) + B[k]) % B[k];
       cam.getWorldDirection(F); u.mid.value.copy(cam.position).addScaledVector(F, 6.5); u.vel.value.copy(W).sub(cv).multiplyScalar(snow ? .010 : .021); u.time.value = c.t; u.soft.value = snow ? 1 : 0; u.wide.value = snow ? .017 : .0042; u.near.value = inside ? 1.9 : .5; u.px.value = Math.tan(cam.fov * PI / 360) * 1.1 / innerHeight; u.al.value = snow ? .95 : .5; u.col.value.set(...light).multiplyScalar(snow ? 1.7 : 2.3);
-    };
+    }; fall.mesh = m; return fall;
   }
 
   /* A bolt: a jagged path from cloud to ground with a few branches, drawn as ribbons that always face the eye */
@@ -174,7 +174,7 @@
        cams: [[CubeCamera, scene], ...] the first one draws the sky, env(): the cube to light the scene with, seen(cube): told when the sky changes, wet(p, w): colours the ground } */
   api.rig = o => {
     const { renderer, scene, U, low, skyMat, dome, pm, sunL, hemi } = o, D = dome.material.uniforms, SK = skyMat.uniforms, rainfall = drops(scene, low), bolt = bolts(scene), calm = matchMedia('(prefers-reduced-motion: reduce)').matches ? .22 : 1;
-    const first = o.cams[0][0], cubeA = first.renderTarget; const lights = o.cams.length > 1 ? o.cams.slice(1) : o.cams; let other = null, local = cubeA, env = null, job = null, c = null, flash = 0, hit = null, wait = 4, light = [1, 1, 1]; const out = { rays: 1, haze: null, thunder: [], get env() { return env; }, get flash() { return flash; }, get baking() { return !!job; } }, V = new THREE.Vector3(), Q = new THREE.Vector3(), hz = new THREE.Color();
+    const first = o.cams[0][0], cubeA = first.renderTarget; const lights = o.cams.length > 1 ? o.cams.slice(1) : o.cams; let other = null, local = cubeA, env = null, job = null, c = null, flash = 0, hit = null, wait = 4, light = [1, 1, 1]; const out = { rain: rainfall.mesh, rays: 1, haze: null, thunder: [], get env() { return env; }, get flash() { return flash; }, get baking() { return !!job; } }, V = new THREE.Vector3(), Q = new THREE.Vector3(), hz = new THREE.Color();
     const v3 = (u, a, f = 0, t) => u.value.set(a[0] + (t ? t[0] * f : 0), a[1] + (t ? t[1] * f : 0), a[2] + (t ? t[2] * f : 0));
     const air = (b, p, f, k, n) => { v3(A.murk, b.murk, f, [.16, .19, .27]); v3(A.gapC, b.gap); v3(A.dimS, p.dimS); v3(A.dimA, p.dimA, f, [.85, 1.0, 1.35]); A.wx.value.set(b.fog, p.snow, k, A.wx.value.w); A.lid.value.set(b.lid, n, b.cover); U.wet.value = p.cover; U.dens.value = scene.fog.near = o.haze * (1 + (b.dens - 1) * o.thick); scene.fog.far = p.cover; };   // b: the air, p: the light where the car is
     const places = O => { let k = 1; c.near.forEach((q, i) => { const C = q.C, f = q.fade; A.wxA.value[i].set(q.x - (O ? O[0] : 0), (O ? O[1] : 0) - q.y, q.R, q.top); A.wxB.value[i].set(...C.murk, C.thick * f); A.wxC.value[i].set(lerp(1, C.light, f), q.kind === 'snow' ? f : 0, C.streak, 1); A.wxD.value[i].set(q.foot, q.top, f, C.anvil); k *= lerp(1, lerp(1, C.light, f), 1 - smooth(.55, 1.05, q.far / q.R)); }); A.wxC.value[0].w = 1 / k; const E = c.near.map(q => q.far - q.R * 1.05), n = E.length; A.wxC.value[1].w = min(1e6, ...E); A.wxC.value[2].w = min(1e6, ...E.slice(0, max(0, n - 1))); return c.near.length; };

@@ -73,7 +73,7 @@
     $('view').addEventListener('webglcontextlost', () => { gone ||= { d: car && mode !== 'menu' ? keep() : null }; pause(); });
     $('view').addEventListener('webglcontextrestored', () => { const g = gone; gone = null; Forest.forget(); People.forget(); build(g && g.d && g.d.seed || undefined, !!(g && g.d)); if (g && g.d) restore(g.d); else invite(); });
     renderer.shadowMap.enabled = true; renderer.shadowMap.type = low ? THREE.PCFShadowMap : THREE.PCFSoftShadowMap; renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 0.92;
-    camera = new THREE.PerspectiveCamera(50, 1, 0.15, 9500); glare = new Nature.Glare(renderer); goBack();
+    camera = new THREE.PerspectiveCamera(50, 1, 0.15, 9500); glare = new Nature.Glare(renderer); mirrors = new Interior.Mirrors(renderer, low); goBack();
     $('drive').disabled = $('watch').disabled = false; invite();
     addEventListener('resize', resize); if (!window.__manual) requestAnimationFrame(frame);
   };
@@ -198,7 +198,7 @@
   function pose() {
     const g = model.group, q = car.q; g.position.set(car.p[0], car.p[1], car.p[2]); g.quaternion.set(q[1], q[2], q[3], q[0]); model.shade(car);
     car.w.forEach((w, i) => { const m = model.wheels[i]; m.hub.position.set(w.x, w.y, w.hub + w.c); m.hub.rotation.z = w.delta; m.spin.rotation.y = w.ang; m.dm.emissiveIntensity = Phys.smooth(430, 780, w.disc) * 2.4; });
-    model.tail.emissiveIntensity = car.in.brake > 0.05 ? 3.2 : soaked() ? 0.9 : 0.35; model.rev.emissiveIntensity = car.gear < 0 ? 2 : 0; model.wheel.rotation.x = -car.steer * car.spec.steerRatio;
+    model.tail.emissiveIntensity = car.in.brake > 0.05 ? 3.2 : soaked() ? 0.9 : 0.35; model.rev.emissiveIntensity = car.gear < 0 ? 2 : 0; if (model.room) model.room.wheel.rotation.x = -car.steer * car.spec.steerRatio;
   }
   const sprayC = k => { const c = climate.p.cover, d = Nature.AIRU.dimA.value; return [0.80, 0.83, 0.85].map((v, i) => min(1, lerp(v, d.getComponent(i) * 1.7, c) * k)); }, lerp = (a, b, t) => a + (b - a) * t;
   function effects(dt) {
@@ -222,7 +222,7 @@
   let camInit = false; const cp = new THREE.Vector3(), ct = new THREE.Vector3(), up = new THREE.Vector3(), head = [0, 0, 0]; let camYaw = 0, tv = -1, ride = 0; let fall = 0, loose = 0; const fallP = new THREE.Vector3(); const rideP = new THREE.Vector3(), rideT = new THREE.Vector3(), rideU = new THREE.Vector3(0, 1, 0), FR = { p: [0, 0, 0], t: [0, 0, 0], n: [0, 0, 0], l: [0, 0, 0] };
   function cameraTick(dt) {
     const R = car.R, p = car.p, v = car.speed, pt = (a) => v3(p[0] + R[0] * a[0] + R[1] * a[1] + R[2] * a[2], p[1] + R[3] * a[0] + R[4] * a[1] + R[5] * a[2], p[2] + R[6] * a[0] + R[7] * a[1] + R[8] * a[2]); let fov = 50; const cam = mode === 'drive' ? opt.cam : -1;
-    model.cockpit.visible = cam === 1; if (model.ext) model.ext.visible = cam !== 1; document.body.classList.toggle('inside', cam === 1); if (!fall) camera.up.set(0, 1, 0); const portrait = camera.aspect < 1;
+    model.inside(cam === 1); document.body.classList.toggle('inside', cam === 1); if (!fall) camera.up.set(0, 1, 0); const portrait = camera.aspect < 1;
     if (cam === -1) { orbit += dt * 0.10; const wide = innerWidth > 760, r = portrait ? 8.6 : 6.9; ct.copy(v3(p[0], p[1], p[2] + 0.1)); cp.copy(v3(p[0] + cos(orbit) * r, p[1] + sin(orbit) * r, p[2] + 1.05)); fov = portrait ? 48 : 40; camera.position.copy(cp); if (wide) camera.setViewOffset(innerWidth, innerHeight, -215, 0, innerWidth, innerHeight); else if (portrait) camera.setViewOffset(innerWidth, innerHeight, 0, innerHeight * 0.33, innerWidth, innerHeight); camera.lookAt(ct); camInit = false; }
     else {
       if (camera.view && camera.view.enabled) camera.clearViewOffset();
@@ -285,7 +285,6 @@
     $('labs').className = car.absOn > 0.5 ? 'on' : ''; $('ltc').className = car.tcOn > 0.5 ? 'on' : ''; $('lesc').className = car.escOn > 0.4 ? 'on' : ''; $('lauto').className = pilot ? 'on' : '';
     if (T.endless) drawRoadMap(); else { map.clearRect(0, 0, 280, 280); map.drawImage(base, 0, 0); const [a, b] = mp(car.p[0], car.p[1]); map.beginPath(); map.arc(a, b, 10, 0, 7); map.fillStyle = C('garnet-lit'); map.fill(); map.lineWidth = 4; map.strokeStyle = '#fff'; map.stroke(); }
     if (opt.tele && !document.body.classList.contains('touch')) drawTele();
-    if (opt.cam === 1) { const d = model.dial; d.save(); d.fillStyle = C('leather-deep'); d.fillRect(0, 0, 512, 200); d.translate(16, 8); Dial.scale(d, 480, now); d.restore(); d.textBaseline = 'alphabetic'; d.fillStyle = C('ivory'); Dial.figures(d, String(now.speed), 392, 172, 118, 400, 'right'); d.textAlign = 'left'; d.font = '400 38px ' + Dial.FACE; d.fillStyle = C('sage'); d.fillText(now.unit, 408, 172); d.fillStyle = C('copper'); d.font = '400 118px ' + Dial.FACE; d.fillText(now.gear, 36, 172); model.dialTex.needsUpdate = true; }
   }
   const heat = t => t < 60 ? [90 + (t - 20) * 1.2, 150, 215 - (t - 20) * 1.5] : t < 105 ? [120, 200, 120] : [min(255, 150 + (t - 105) * 3), max(50, 190 - (t - 105) * 3), 70];
   function drawTele() {
@@ -295,12 +294,15 @@
     g.font = '400 22px ' + f; g.fillStyle = '#ffffffd0'; g.fillText('Circle: grip available. Line: grip used.', 220, 384);
   }
 
+  /* The mirrors show the road, the land, the car and its smoke. Grass, crowd, rain and trees in 3D are left out, and the smoke's dots are sized for the small picture. */
+  let mirrors = null; const unseen = (on, was) => { const N = world.nature, h = puffs.mat.uniforms.h; if (!on) { for (const o of was.off) o.visible = true; world.flat(false); h.value = was.h; return; } const off = world.unseen().concat(people ? people.group : []).filter(o => o && o.visible); for (const o of off) o.visible = false; world.flat(true); const r = { off, h: h.value }; h.value = 200; return r; };
   let prev = 0, slow = 0, frames = 0, took = 0, first = 0, tried = false, beat = false, gone = null;
   function render(dt) {
     if (T.endless && world.recentre(car.p)) camInit = camInit && opt.cam !== 3;
     if (mode === 'drive') { advance(dt); effects(dt); } pose(); cameraTick(dt); if (mode !== 'drive') climate.tick(dt, ...car.p); skyTick(dt);
     if (mode === 'drive') { if (pilot && touch.ui) ghost(); if (world.line.visible) { driver.find(true); world.paintLine(driver.m, driver.v, car.speed); } if (!touch.ui) { gauges(); sight(dt); } else if (beat = !beat) gauges(); else sight(dt * 2); if (msgT > 0 && (msgT -= dt) <= 0) $('msg').classList.remove('on'); if (sound) sound.update(car, dt, opt.sound, opt.black ? body.loss : 0, opt.cam === 1); if (sound) { if (!roar) roar = new Weather.Sound(sound); roar.update(climate, world.sky, car.speed, opt.cam === 1); } }
-    world.tick(camera.position, dt, footprint()); if (people) people.tick(camera, v3(...car.p), dt); glare.draw(scene, camera, world.sky);
+    world.tick(camera.position, dt, footprint()); if (people) people.tick(camera, v3(...car.p), dt); const room = model.group.visible && model.room && model.room.group.visible ? model.room : null; if (room) { model.group.updateMatrixWorld(true); room.light(model.group, world.sky.dir || Nature.SUN); Interior.live(room, car, opt.mph, dt); if (mirrors.room !== room) mirrors.fit(room); }
+    glare.draw(scene, camera, world.sky); if (room) mirrors.draw(scene, model.group, camera, unseen, level);
   }
   /* A mistake in the game would otherwise only look like a frozen picture. Say what went wrong, in words that fit a screenshot. */
   let fails = 0, note = null;

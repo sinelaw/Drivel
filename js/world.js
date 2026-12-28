@@ -155,6 +155,8 @@
     out.sky = Weather.rig({ renderer, scene, U: nat.U, low, skyMat, dome, pm, sunL, hemi, sunDir, haze: 1, thick: 1, hemi0: 0.75, sun0: 5.2, cams: [[cc, sky], [eCam, eScene]], env: () => eCam.renderTarget.texture, seen: () => { nat.water.uniforms.cube.value = eCam.renderTarget.texture; },
       wet: (p, w) => { lawn.snow(p.snow); const r = out.road, s = soak ? 1 - w : 0; r.roughness = lerp(lerp(0.93, 0.24, w), 0.20, s); tint(r, 0xdde6f4, 0x8f949a, w).lerp(TC.set(0x7d8288), s); r.envMapIntensity = lerp(lerp(0.4, 0.9, w), 0.75, s); for (const m of [grassMat, boulder, ...lawn.mats]) tint(m, 0xffffff, 0xd2d8cc, w, 1.35); } });
     out.dispose = () => { lawn.dispose(); scene.traverse(o => { if (o.geometry) o.geometry.dispose(); for (const m of [].concat(o.material || [])) { for (const k in m) if (m[k] && m[k].isTexture) m[k].dispose(); for (const k in m.uniforms) { const v = m.uniforms[k].value; if (v && v.isTexture) v.dispose(); } m.dispose(); } if (o.isInstancedMesh) o.dispose(); }); out.sky.dispose(); eCam.renderTarget.dispose(); pm.dispose(); if (sunL.shadow.map) sunL.shadow.map.dispose(); };
+    /* what a mirror leaves out: see Interior.Mirrors */
+    out.unseen = () => [...lawn.rings, out.sky.rain]; out.flat = on => nat.forest.flat(on);
     out.follow = p => { sunL.target.position.copy(p); sunL.position.copy(p).addScaledVector(out.sky.dir || sunDir, 160); };
     return out;
   }
