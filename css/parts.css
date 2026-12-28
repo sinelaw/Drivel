@@ -35,6 +35,11 @@
 .rail i::before{content:"";position:absolute;inset:0;border-radius:50%;transform:rotate(var(--r,0deg));background:linear-gradient(var(--ink),var(--ink)) 50% 5px/3px 14px no-repeat,radial-gradient(circle,var(--leather) 0 29%,#0007 30% 32%,#fff5 33% 34%,#0000 35%),conic-gradient(from 20deg,var(--nickel-shade),var(--enamel) 9%,var(--nickel) 18%,var(--nickel-shade) 27%,var(--nickel) 38%,var(--enamel) 47%,var(--nickel-shade) 58%,var(--nickel) 68%,var(--enamel) 77%,var(--nickel-shade) 88%,var(--nickel) 95%,var(--nickel-shade));box-shadow:inset 0 0 0 1px #fff8,inset 0 0 0 4px #0002}
 .rail i::after{content:"";position:absolute;inset:0;border-radius:50%;box-shadow:0 3px 10px #0009}
 
+/* slider: a smaller knob on the same engraved rail. --f is where it stands, 0 to 1 */
+.slide{--f:.5;appearance:none;-webkit-appearance:none;display:block;width:100%;height:44px;margin:0;background:linear-gradient(90deg,var(--copper) calc(14px + (100% - 28px)*var(--f)),var(--ivory) 0) 50% 50%/calc(100% - 16px) 2px no-repeat;filter:drop-shadow(0 1px 2px #000a);cursor:pointer;touch-action:none}
+.slide::-webkit-slider-thumb{appearance:none;-webkit-appearance:none;width:28px;height:28px;border-radius:50%;background:radial-gradient(circle,var(--leather) 0 29%,#0007 30% 32%,#fff5 33% 34%,#0000 35%),conic-gradient(from 20deg,var(--nickel-shade),var(--enamel) 12%,var(--nickel-shade) 30%,var(--nickel) 48%,var(--enamel) 62%,var(--nickel-shade) 80%,var(--nickel));box-shadow:inset 0 0 0 1px #fff8,0 2px 6px #0009}
+.slide::-moz-range-thumb{width:28px;height:28px;border:0;border-radius:50%;background:radial-gradient(circle,var(--leather) 0 29%,#0007 30% 32%,#fff5 33% 34%,#0000 35%),conic-gradient(from 20deg,var(--nickel-shade),var(--enamel) 12%,var(--nickel-shade) 30%,var(--nickel) 48%,var(--enamel) 62%,var(--nickel-shade) 80%,var(--nickel));box-shadow:inset 0 0 0 1px #fff8,0 2px 6px #0009}
+
 /* pedals: one lever in one slot. Up is gas, down is brake, --y is the lever, --f how far each is pressed */
 .lever{--y:55%;position:relative;width:88px;height:250px;color:var(--ivory);text-shadow:0 1px 3px #000c}
 .lever::after{content:"";position:absolute;top:10px;bottom:10px;left:50%;width:10px;margin-left:-5px;border-radius:5px;background:color-mix(in srgb,var(--leather-deep) 55%,transparent);box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--nickel) 60%,transparent)}

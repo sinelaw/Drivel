@@ -1,7 +1,7 @@
-/* The autopilot drives the endless roads without drawing them, taking turnings as it finds them. node test/tour.js [car|all] [km] [seed] */
+/* The autopilot drives the endless roads without drawing them, taking turnings as it finds them. node test/tour.js [car|all] [km] [seed] [low: 1 or 0] [pace, 0 to 1] [grip] */
 const { Car } = require('../js/physics.js'), CARS = require('../js/cars.js'), { build, Driver } = require('../js/track.js');
 for (const s of CARS) {
-  if (process.argv[2] && process.argv[2] !== 'all' && s.id !== process.argv[2]) continue; const T = build('endless', +process.argv[4] || 3, !!process.argv[5]), c = new Car(s, T.ground), km = +process.argv[3] || 20, t0 = Date.now(); T.place(c, T.start); const d = new Driver(T, c, 0.92); d.find(false);
+  if (process.argv[2] && process.argv[2] !== 'all' && s.id !== process.argv[2]) continue; const T = build('endless', +process.argv[4] || 3, process.argv[5] === '1'), c = new Car(s, T.ground), km = +process.argv[3] || 20, t0 = Date.now(); c.grip = +(process.argv[7] ?? 1); T.place(c, T.start); const d = new Driver(T, c, 0.92, +(process.argv[6] ?? 0.5)); d.find(false);
   let L = {}, off = 0, hit = 0, hs = [], stuck = 0, bump = 0, t = 0, dist = 0, slow = 0, junctions = 0, inJ = false, cls = [0, 0, 0], places = {}, lost = [], jolts = [], q = c.p.slice(), planned = 0; const seen = new Set();
   for (; dist < km * 1000 && t < km * 300; t += 0.001) {
     const n = Math.round(t * 1000); if (n % 5 === 0) d.drive(0.005); c.step(0.001); if (n % 2 === 0) { const h = T.walls(c); if (h > 0.8) hs.push([Math.round(dist), +h.toFixed(1)]); hit = Math.max(hit, h); }

@@ -317,11 +317,11 @@
         tip = { r: n, w: W, i: j0 + W * (J.kind === 'joint' ? 1 : J.kind === 'end' ? 14 : 11) };
       }
     };
-    /* a touring pace, well inside what the car can do */
+    /* At the usual pace, a half, this is touring, well inside what the car can do. At full pace it uses the grip there is. */
     const pace = (d, from) => {
       const M = line.M; for (let m = max(0, from - 6); m < M; m++) { const a = max(0, m - 3), b = min(M - 1, m + 3), x1 = line.x[m] - line.x[a], y1 = line.y[m] - line.y[a], x2 = line.x[b] - line.x[m], y2 = line.y[b] - line.y[m]; line.k[m] = a === m || b === m ? 0 : wrap(atan2(y2, x2) - atan2(y1, x1)) / ((hypot(x1, y1) + hypot(x2, y2)) / 2); line.seg[m] = m < M - 1 ? hypot(line.x[m + 1] - line.x[m], line.y[m + 1] - line.y[m]) : 4; }
-      const s = d.c.spec, g = 9.81 * d.c.grip, lat = s.real.skid[0] * d.margin * 0.66, v = d.v, stop = 27.78 ** 2 / 2 / s.real.stop100[0] * d.c.grip * 0.55; from = max(0, from - 130); v.length = M;
-      for (let m = from; m < M; m++) { const a = max(0, m - 3), b = min(M - 1, m + 3), kz = abs(line.z[a] + line.z[b] - 2 * line.z[m]) / 144; v[m] = min(sqrt(4.2 / max(1e-4, kz - 0.001)), 36 * (line.mu[m] === 0.62 ? 0.6 : 1), sqrt(lat * g * line.mu[m] / max(1e-5, abs(line.k[m])))); } v[M - 1] = min(v[M - 1], 12);
+      const s = d.c.spec, p = d.ease, g = 9.81 * d.grip, lat = s.real.skid[0] * d.margin * (p < 0.5 ? 0.32 + 0.68 * p : 0.66 + 0.30 * (p - 0.5)), v = d.v, stop = 27.78 ** 2 / 2 / s.real.stop100[0] * d.grip * (p < 0.5 ? 0.2 + 0.7 * p : 0.55 + 0.3 * (p - 0.5)), top = 11 + 50 * p, lift = 1.4 + 5.6 * p; from = max(0, from - 130); v.length = M;
+      for (let m = from; m < M; m++) { const a = max(0, m - 3), b = min(M - 1, m + 3), kz = abs(line.z[a] + line.z[b] - 2 * line.z[m]) / 144; v[m] = min(sqrt(lift / max(1e-4, kz - 0.001)), top * (line.mu[m] === 0.62 ? 0.6 : 1), sqrt(lat * g * line.mu[m] / max(1e-5, abs(line.k[m])))); } v[M - 1] = min(v[M - 1], 12);
       for (let m = M - 2; m >= from; m--) { const dz = (line.z[m + 1] - line.z[m]) / max(1, line.seg[m]); v[m] = min(v[m], sqrt(v[m + 1] ** 2 + 2 * max(1, stop * line.mu[m] + 9.81 * dz) * line.seg[m])); }
     };
     const LS = {};
@@ -333,7 +333,7 @@
       if (!near) { reroute(d); return; } const m = d.m; if (hypot(line.x[m] - d.c.p[0], line.y[m] - d.c.p[1]) > 40 || tip.r.gone) { reroute(d); return; }
       if (m > 600) { for (const k of ['off', 'x', 'y', 'z', 'k', 'seg', 'mu']) line[k].splice(0, m - 60); d.v.splice(0, m - 60); line.M -= m - 60; d.m = 60; } if (line.M - d.m < 220) { const M = line.M; extend(M + 80); pace(d, M); }
     };
-    T.speeds = (car, margin = 0.93) => { const d = { c: car, margin, v: [], m: 0 }; T.pace = d; return d.v; };
+    T.speeds = (car, margin = 0.93, ease = 0.5) => { const d = { c: car, margin, ease, grip: car.grip, v: [], m: 0 }; T.pace = d; return d.v; };
 
     /* ---- a good place to begin: on a main road by the sea, with mountains near ---- */
     { let best = -1e9, B = null; for (let a = -9; a <= 9; a++) for (let b = -9; b <= 9; b++) { const l = link(a, b, 0) || link(a, b, 1); if (!l || l.cls) continue; const mx = (l.A.x + l.B.x) / 2, my = (l.A.y + l.B.y) / 2, c = feelClimate(mx, my), w = (c[0] < 300 ? 3 : c[0] < 700 ? 1.5 : 0) + c[7] * (c[0] < 600 ? 1.2 : 0) + l.A.mtn + l.B.mtn - hypot(a, b) * 0.12 + node(a, b).n * 0.15; if (w > best) { best = w; B = l; } } T.ensure((B.A.x + B.B.x) / 2, (B.A.y + B.B.y) / 2, 300); T.start = (B.run.i0 + min(60, B.run.n >> 2)) * DS; }
