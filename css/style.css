@@ -40,9 +40,10 @@ summary{font:400 20px/44px var(--font-title);cursor:pointer}
 #lamps{position:absolute;left:0;right:0;bottom:100%}#lamps{padding-bottom:var(--space-1)}#lamps i:not(.on){display:none}
 .inside #dial{display:none}
 #drift{position:absolute;left:50%;top:calc(16px + var(--st));transform:translateX(-50%)}#drift p{margin:0}
-/* how hard the autopilot drives: at the foot of the screen, or on phones one row clear of both thumbs, the car and the figures */
-#pace{position:absolute;left:50%;bottom:calc(20px + var(--sb));transform:translateX(-50%);width:240px;pointer-events:auto}#pace label{display:flex;justify-content:space-between;font-size:16px;line-height:1.2;padding:0 8px}#pace b{font-size:inherit;line-height:inherit}
-.touch #pace{display:flex;align-items:center;left:calc(12px + var(--sl));bottom:auto;top:calc(122px + var(--st));width:min(270px,64vw);transform:none}.touch #pace label{display:block;flex:none;width:72px}.touch #pace b{display:block}
+/* how hard the autopilot drives: standing at the left edge. On phones the steering pad makes room for it until the player takes over */
+#pace{position:absolute;left:calc(14px + var(--sl));top:calc(122px + var(--st));width:88px;height:clamp(150px,100vh - 350px,300px);display:flex;flex-direction:column;padding:10px 0 12px;border-radius:12px;background:color-mix(in srgb,var(--leather-deep) 62%,transparent);pointer-events:auto}
+#pace label{text-align:center;font-size:14px;line-height:1.2}#pace b{display:block;font-size:19px;line-height:1.25}#pace:has(.hot) b{color:var(--garnet-lit)}#pace .fader{flex:1;margin-top:8px}
+.auto #tsteer,.auto #thand,.auto #tup,.auto #tdown{display:none}
 #msg{position:absolute;left:50%;top:21%;transform:translateX(-50%);width:min(720px,90vw);opacity:0;transition:opacity .25s}#msg.on{opacity:1}
 
 #ktouch,.touch #kkeys{display:none!important}.touch #ktouch{display:grid!important}
@@ -65,7 +66,6 @@ summary{font:400 20px/44px var(--font-title);cursor:pointer}
 @media(max-width:640px) and (orientation:portrait){#menu{inset:auto 0 0 0;width:100%;height:68%;border-radius:var(--radius-sheet) var(--radius-sheet) 0 0;gap:var(--space-4);padding:var(--space-4) var(--space-4) calc(var(--space-6) + var(--sb))}#menu .title{font-size:34px}#go{order:-1;margin:0 calc(var(--space-4)*-1);padding:0 var(--space-4)}#menu header{order:-2}#tnote{margin-top:calc(var(--space-2)*-1)}#opts{gap:0 var(--space-4)}.switch{font-size:15px;gap:var(--space-2)}}
 @media(max-width:400px){#cars .plate,#tracks .plate,#weathers .plate{padding:var(--space-2)}#cars .plate{gap:0 var(--space-2)}#cars b,#tracks b,#weathers b{font-size:16px}#cars span{font-size:13px}}
 @media(max-height:520px){#gmeter{right:calc(112px + var(--sr));top:calc(14px + var(--st));width:108px;height:66px}.touch #msg{top:calc(128px + var(--st));font-size:19px;line-height:1}#map{width:88px;height:88px}#tools{top:calc(104px + var(--st))}.touch #tools{right:auto;left:calc(14px + var(--sl));top:calc(92px + var(--st))}.touch #laps b{font-size:27px}.touch #laps #delta{display:inline;margin:0 0 0 8px;font-size:18px}.touch #laps p{font-size:14px;margin:1px 0 0}#menu{gap:var(--space-4);padding-top:var(--space-4)}#menu .title{font-size:32px}#go{order:-1}#menu header{order:-2}.touch #drift{top:calc(10px + var(--st))}}
-@media(max-width:760px){body:not(.touch) #pace{left:calc(18px + var(--sl));transform:none}}
-@media(max-width:760px) and (orientation:portrait){.touch #pace{top:calc(240px + var(--st))}.touch:has(#pace:not([hidden])) #msg{top:calc(296px + var(--st))}}
-@media(max-height:520px){.touch #pace{left:calc(236px + var(--sl));top:calc(88px + var(--st))}.touch:has(#pace:not([hidden])) #msg{top:calc(140px + var(--st))}}
+@media(max-width:760px) and (orientation:portrait){#pace{top:calc(226px + var(--st));height:clamp(150px,100vh - 440px,300px)}.auto #msg{left:calc(50% + 50px);width:calc(100vw - 124px)}}
+@media(max-height:520px){#pace{top:auto;bottom:calc(10px + var(--sb));height:min(230px,100vh - 156px - var(--st) - var(--sb))}body:not(.touch) #pace{left:calc(250px + var(--sl))}}
 @media(prefers-reduced-motion:reduce){#msg{transition:none}}

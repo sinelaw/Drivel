@@ -196,7 +196,7 @@
        Below full pace (1) it uses less of the grip and has a top speed, except on the run-up to a loop or a jump, which need their speed. */
     const runup = new Uint8Array(M); for (const [a, b] of [...T.loops.map(q => [q.a * ds, q.b * ds]), ...T.jumps.map(j => [j.s, j.s + j.gap])]) for (let m = floor((a - 200) / ds / 2); m <= (b + 40) / ds / 2; m++) runup[(m + M) % M] = 1;
     T.speeds = (car, margin = 0.93, pace = 1) => {
-      const s = car.spec, g = 9.81 * car.grip, v = new Float32Array(M), at = p => ({ lat: s.real.skid[0] * margin * share(p), stop: 27.78 ** 2 / 2 / (s.real.stop100[0] * 1.04) * car.grip * margin * share(p), top: min(95, 11 + 84 * p ** 1.6) }), full = at(1), eased = at(pace);
+      const s = car.spec, g = 9.81 * car.grip, v = new Float32Array(M), at = p => ({ lat: s.real.skid[0] * margin * share(p), stop: 27.78 ** 2 / 2 / (s.real.stop100[0] * 1.04) * car.grip * margin * (share(p) + share(min(1, p))) / 2, top: min(95, 11 + 84 * p ** 1.6) }), full = at(1), eased = at(pace);
       const df = 0.6 * (s.ClF + s.ClR) / s.mass;
       for (let m = 0; m < M; m++) { const { lat, top } = runup[m] ? full : eased, k = max(abs(lk[m]), 1e-5), den = k - lat * df * car.grip; v[m] = den > 1e-5 ? min(top, sqrt(lat * g / den)) : top; }
       for (const q of T.loops) for (let m = floor(q.a / 2) - 4; m <= q.b / 2 + 1; m++) v[m] = q.v; for (const j of T.jumps) for (let m = -8; m <= 0; m++) v[(floor(j.lip / 2) + m + M) % M] = min(j.v, v[(floor(j.lip / 2) + m + M) % M]);
@@ -241,8 +241,8 @@
     for (let i = from; i < N0; i++) run.push(side(i, off(i))); run.push(P[0]); lay(run, false); return { P: out, RB, loops };
   }
 
-  /* The autopilot's pace runs from 0, a gentle outing, to 1, all the grip it dares to use. On the endless road it normally tours at a half, on a circuit it races. */
-  const usual = T => T.endless ? 0.5 : 1, share = p => 0.32 + 0.68 * p;
+  /* The autopilot's pace runs from 0, a gentle outing, to 1, all the grip it dares to use, and on to TOP, where it takes bends faster than the tyres can hold and runs wide. On the endless road it normally tours at a half, on a circuit it races. */
+  const usual = T => T.endless ? 0.5 : 1, TOP = 1.25, over = p => max(0, p - 1) / (TOP - 1), share = p => 0.32 + 0.68 * min(1, p) + 0.50 * over(p);
   /* Autopilot: follows the racing line and speed profile using the same controls a player has */
   class Driver {
     constructor(track, car, margin, pace = usual(track)) { this.t = track; this.c = car; this.margin = margin; this.pace = pace; this.v = track.speeds(car, margin, pace); if (track.pace) track.pace.driver = this; this.m = 0; this.i = 0; this.at = { i: 0 }; this.fr = { u: 0, d: 0, h: 0, p: [0, 0, 0], t: [0, 0, 0], n: [0, 0, 0], l: [0, 0, 0] }; }
@@ -269,11 +269,11 @@
       const st = (want + 0.055 * (kd * v - c.o[2]) + min(0, 0) + beta * 0.35 * smooth(0.05, 0.12, abs(beta))) / (c.spec.steerLock * PI / 180);
       c.in.steer += clamp(clamp(st, -1, 1) - c.in.steer, -dt * 3.5, dt * 3.5);
       let q = this.m, ah = 0; while (ah < v * 0.13) { ah += l.seg[q]; q = (q + 1) % M; }
-      const e = min(this.v[q], this.cap || 99) - c.speed, side = min(1, abs(c.gs[1]) / (c.spec.real.skid[0] * c.grip));
+      const e = min(this.v[q], (this.cap || 99) * (1 + 0.25 * over(this.pace))) - c.speed, side = min(1, abs(c.gs[1]) / (c.spec.real.skid[0] * c.grip));
       c.in.throttle = clamp(e * 0.6 + 0.25, 0, min(1 - 0.55 * side ** 3, T.loops.length ? 1 : 0.45 + 1.1 * this.pace)); c.in.brake = e < -0.5 ? clamp(-(e + 0.5) * 0.33, 0, 1) : 0; if (c.in.brake > 0) c.in.throttle = 0;
       if (c.gear < 1) c.shift(1);
     }
   }
-  const api = { build, Driver, TRACKS, usual, share };
+  const api = { build, Driver, TRACKS, usual, share, over, TOP };
   root.Track = api; if (typeof module !== 'undefined') module.exports = api;
 })(typeof window !== 'undefined' ? window : globalThis);
