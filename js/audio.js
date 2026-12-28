@@ -1,4 +1,4 @@
-/* Synthesised sound: the engine is modelled in engine.js and loose ground in offroad.js; here are tyres, wind, kerbs, scrapes and impacts, and the mix. */
+/* Synthesised sound: the engine is modelled in engine.js and loose ground in offroad.js; here are tyres, wind, kerbs, scrapes and impacts, the way in through the car's shell (cabin.js), and the mix. */
 (function () {
   const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
   class Sound {
@@ -10,31 +10,39 @@
       const gain = (to, v = 0) => { const g = A.createGain(); g.gain.value = v; g.connect(to); return g; }, filt = (type, f, q, to) => { const b = A.createBiquadFilter(); b.type = type; b.frequency.value = f; b.Q.value = q; b.connect(to); return b; };
       const loop = (buf, to) => { const s = A.createBufferSource(); s.buffer = buf; s.loop = true; s.connect(to); s.start(); this.nodes.push(s); return s; };
       /* The models run on the audio thread, or on the page where a browser has no audio worklets. name: the processor's, make: gives the same thing as an object, names: its inputs in order, time: seconds each takes to follow */
-      this.models = []; const loaded = Sound.module(A), model = (name, make, options, names, time, to) => {
+      this.models = []; const loaded = Sound.module(A), model = this.model = (name, make, options, names, time, to) => {
         const M = { want: {}, stop: null, set(k, v) { this.want[k] = v; } }, N = names.length; this.models.push(M);
         const page = () => { if (this.gone) return; const v = make(), w = M.want, s = A.createScriptProcessor(2048, 1, 2), l = new Float32Array(128), r = new Float32Array(128), q = new Array(N); s.onaudioprocess = e => { const a = e.outputBuffer.getChannelData(0), b = e.outputBuffer.getChannelData(1); if (!(w.run > .5)) { a.fill(0); b.fill(0); return; } for (let i = 0; i < 2048; i += 128) { for (let j = 0; j < N; j++) q[j] = w[names[j]] || 0; v.block(l, r, ...q); a.set(l, i); b.set(r, i); } }; s.connect(to); M.stop = () => { s.onaudioprocess = null; s.disconnect(); }; };
         const thread = () => { if (this.gone) return; const w = new AudioWorkletNode(A, name, { numberOfInputs: 0, outputChannelCount: [2], processorOptions: options }), P = {}; for (const k of [...names, 'run']) { P[k] = w.parameters.get(k); P[k].value = M.want[k] || 0; } w.connect(to); w.onprocessorerror = () => { w.disconnect(); page(); }; M.set = (k, v) => { M.want[k] = v; if (k === 'run' || k === 'cut') P[k].value = v; else P[k].setTargetAtTime(v, A.currentTime, time[k] || 0.02); }; M.stop = () => { w.port.postMessage(0); w.disconnect(); }; };
         M.ready = loaded.then(thread).catch(page); return M;
       };
+      /* What sounds outside the car goes by one of these ways: straight to the ear, or through the shell when the ear is in the car */
+      this.ways = {}; for (const k of Cabin.KINDS) { const w = this.ways[k] = { in: A.createGain(), open: gain(this.out, 1) }; w.in.connect(w.open); }
+      const { engine, road, wind } = this.ways; this.settle = Cabin.curve(spec.cabin, 'engine', 500) ** -.35; this.direct = gain(this.out, 1);   // for what is already as heard in the car
       const E = spec.engine, o = Object.assign({ cyl: E.cyl, idle: E.idle, redline: E.redline }, E.sound);
-      this.eng = model('engine', () => new Voice(o, A.sampleRate), o, ['rpm', 'load', 'boost', 'cut', 'spin'], { rpm: 0.012 }, this.out);
-      this.off = model('offroad', () => new OffRoad(null, A.sampleRate), {}, OffRoad.names, {}, this.out); this.ready = Promise.all(this.models.map(m => m.ready));
+      this.eng = model('engine', () => new Voice(o, A.sampleRate), o, ['rpm', 'load', 'boost', 'cut', 'spin'], { rpm: 0.012 }, engine.in);
+      this.off = model('offroad', () => new OffRoad(null, A.sampleRate), {}, OffRoad.names, {}, this.direct); this.ready = Promise.all(this.models.map(m => m.ready));
       const n = A.createBuffer(1, A.sampleRate * 2, A.sampleRate), d = n.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
-      this.gWind = gain(this.out); this.fWind = filt('bandpass', 500, 0.5, this.gWind); loop(n, this.fWind);
-      this.gRoad = gain(this.out); this.fRoad = filt('lowpass', 180, 0.7, this.gRoad); loop(n, this.fRoad).playbackRate.value = 0.7;
-      this.gSq = gain(this.out); this.f1 = filt('bandpass', 900, 14, this.gSq); this.f2 = filt('bandpass', 1370, 18, this.gSq); const sq = loop(n, this.f1); sq.connect(this.f2); sq.playbackRate.value = 0.9;
-      this.gGr = gain(this.out); loop(n, filt('lowpass', 620, 0.8, this.gGr)).playbackRate.value = 0.45;   // kerbs, and the body scraping the ground
+      this.gWind = gain(wind.in); this.fWind = filt('bandpass', 500, 0.5, this.gWind); loop(n, this.fWind);
+      this.gRoad = gain(road.in); this.fRoad = filt('lowpass', 180, 0.7, this.gRoad); loop(n, this.fRoad).playbackRate.value = 0.7;
+      this.gSq = gain(road.in); this.f1 = filt('bandpass', 900, 14, this.gSq); this.f2 = filt('bandpass', 1370, 18, this.gSq); const sq = loop(n, this.f1); sq.connect(this.f2); sq.playbackRate.value = 0.9;
+      this.gGr = gain(road.in); loop(n, filt('lowpass', 620, 0.8, this.gGr)).playbackRate.value = 0.45;   // kerbs, and the body scraping the ground
       this.noise = n;
     }
     /* once per page: hand the models' own source to the audio thread, by whichever route the page's rules allow */
     static module(A) {
       if (Sound.loaded && Sound.loaded.ctx === A) return Sound.loaded; if (!A.audioWorklet) return Promise.reject(Error('no worklets'));
-      const text = makeEngine.text + ';\n' + makeOffRoad.text, blob = () => { const u = URL.createObjectURL(new Blob([text], { type: 'text/javascript' })); return A.audioWorklet.addModule(u).finally(() => URL.revokeObjectURL(u)); };
-      const p = Sound.loaded = blob().catch(() => Promise.all(['js/engine.js', 'js/offroad.js'].map(f => A.audioWorklet.addModule(f)))).catch(() => A.audioWorklet.addModule('data:text/javascript,' + encodeURIComponent(text))); p.ctx = A; return p;
+      const text = makeEngine.text + ';\n' + makeOffRoad.text + ';\n' + makeRain.text, blob = () => { const u = URL.createObjectURL(new Blob([text], { type: 'text/javascript' })); return A.audioWorklet.addModule(u).finally(() => URL.revokeObjectURL(u)); };
+      const p = Sound.loaded = blob().catch(() => Promise.all(['js/engine.js', 'js/offroad.js', 'js/rain.js'].map(f => A.audioWorklet.addModule(f)))).catch(() => A.audioWorklet.addModule('data:text/javascript,' + encodeURIComponent(text))); p.ctx = A; return p;
     }
-    update(car, dt, live, loss = 0) {
+    /* The ear moves into the car, or out of it, and gets used to a third of the difference in loudness */
+    enter(inside) {
+      if (inside === this.inside) return; this.inside = inside; const A = this.ctx, t = A.currentTime, to = (g, v) => g.gain.setTargetAtTime(v, t, 0.04);
+      for (const k in this.ways) { const w = this.ways[k]; if (inside && !w.shell) { const h = Cabin.filter(this.spec.cabin, k, A.sampleRate), b = A.createBuffer(1, h.length, A.sampleRate), c = A.createConvolver(); b.copyToChannel(h, 0); c.normalize = false; c.buffer = b; w.shell = A.createGain(); w.shell.gain.value = 0; w.in.connect(w.shell); w.shell.connect(c); c.connect(this.out); } to(w.open, inside ? 0 : 1); if (w.shell) to(w.shell, inside ? this.settle : 0); }
+    }
+    update(car, dt, live, loss = 0, inside = false) {
       const A = this.ctx, t = A.currentTime, S = (p, v, k = 0.03) => p.setTargetAtTime(v, t, k), v = Math.abs(car.vb[0]), dct = car.spec.engine.sound.retard;
-      S(this.out.gain, live ? 0.8 - 0.55 * loss : 0, 0.08); S(this.ears.frequency, 20000 * 0.015 ** loss, 0.1); for (const m of this.models) m.set('run', live ? 1 : 0); if (!live) return;
+      S(this.out.gain, live ? 0.8 - 0.55 * loss : 0, 0.08); S(this.ears.frequency, 20000 * 0.015 ** loss, 0.1); for (const m of this.models) m.set('run', live ? 1 : 0); if (!live) return; this.enter(inside);
       const late = dct && (car.launching || car.shiftT > 0 && car.nextGear > car.gear && car.shiftT < 0.65 * car.spec.shift);   // the torque is cut with the spark, not the throttle
       this.eng.set('rpm', car.rpm); this.eng.set('load', late || car.cut > 0 ? car.air : car.load || 0); this.eng.set('cut', late || car.cut > 0 ? 1 : 0); this.eng.set('boost', car.boost); this.eng.set('spin', car.spin);
       S(this.gWind.gain, clamp((v / 75) ** 2, 0, 1) * 0.19); S(this.fWind.frequency, 350 + v * 9); S(this.gRoad.gain, clamp(v / 50, 0, 1) * 0.12);
@@ -42,7 +50,7 @@
       const wet = car.grip < 0.5 ? 0.06 : car.grip < 0.9 ? 0.25 : 1; S(this.gSq.gain, sq * 0.95 * wet, 0.04); S(this.f1.frequency, 820 + 160 * sq + v * 3); S(this.f2.frequency, 1270 + 260 * sq + v * 4); S(this.gGr.gain, Math.max(kb * 0.42 * (0.6 + 0.4 * Math.sin(t * v * 2)), 0.5 * Math.sqrt(car.scrape)), 0.03);
       const P = OffRoad.power(car), snow = car.grip < 0.5 ? 0.4 : 1; OffRoad.names.forEach((k, i) => this.off.set(k, k === 'v' ? v : P[i] * snow));   // snow muffles what lies under it
     }
-    thump(v) { const A = this.ctx, s = A.createBufferSource(), g = A.createGain(), f = A.createBiquadFilter(); s.buffer = this.noise; f.type = 'lowpass'; f.frequency.value = 300 + v * 60; g.gain.setValueAtTime(clamp(v / 9, 0.08, 1.4), A.currentTime); g.gain.exponentialRampToValueAtTime(0.001, A.currentTime + 0.4); s.connect(f); f.connect(g); g.connect(this.out); s.start(0, Math.random(), 0.45); }
+    thump(v) { const A = this.ctx, s = A.createBufferSource(), g = A.createGain(), f = A.createBiquadFilter(); s.buffer = this.noise; f.type = 'lowpass'; f.frequency.value = 300 + v * 60; g.gain.setValueAtTime(clamp(v / 9, 0.08, 1.4), A.currentTime); g.gain.exponentialRampToValueAtTime(0.001, A.currentTime + 0.4); s.connect(f); f.connect(g); g.connect(this.ways.road.in); s.start(0, Math.random(), 0.45); }
     dispose() { this.gone = true; this.out.gain.value = 0; this.models.forEach(m => m.stop && m.stop()); this.nodes.forEach(n => { try { n.stop(); } catch (e) { } }); this.comp.disconnect(); }
   }
   window.Sound = Sound;
