@@ -148,6 +148,56 @@
       steerLock: 52, steerRatio: 9.0,
       real: { t100: [], qm: [], top: [], stop100: [38], skid: [1.00] },       // the last two are estimates, used by the autopilot
       look: { hood: 0.52, cabin: 'coupe', colour: 0x0c4152 }
+    },
+    {
+      /* Published figures vary a lot between period tests of this car. Power and torque are what the engine gives as fitted, not the advertised gross 450 hp and 678 N.m; stop100 is worked out from Car Life's 80-0 mph in 259 ft for its sister car. */
+      id: 'mus', name: 'Muscle car', basis: 'Chevrolet Chevelle SS 454 (1970)', layout: 'RWD', engineName: '7.4 L V8',
+      blurb: 'A huge V8 that stumbles and rumbles at idle and pulls from nothing. Fast in a straight line, soft and heavy everywhere else, so brake early.',
+      mass: 1769 + 80, front: 0.57,                                  // (S) about 3,900 lb, 57/43
+      wheelbase: 2.845, trackF: 1.524, trackR: 1.519, cg: 0.54, len: 5.009, wid: 1.915, hgt: 1.336, // (S)
+      kRoll: 0.55, yawIndex: 0.98, CdA: 1.10, ClF: 0.22, ClR: 0.10,
+      engine: { idle: 700, redline: 6000, inertia: 0.30, drag: [34, 0.0080], turbo: 0, cyl: 8,
+        curve: [[0, 270], [700, 410], [1500, 505], [2500, 565], [3600, 595], [4400, 565], [5200, 503], [5600, 465], [6000, 415], [6500, 270]],
+        /* The old big-block recipe. Cross-plane crank and the firing order 1-8-4-3-6-5-7-2, so 8 and 4 fire back to back on one side and 5 and 7 on the other. Cast log
+           manifolds, where each cylinder is a different distance from the outlet. Two separate pipes with no crossover, chambered silencers and long tails, so neither side
+           smooths the other. A cam with 110 degrees between its lobes and 76 degrees of overlap: lope is the share of burnt gas at which the flame starts to fail */
+        sound: { bore: 0.10798, stroke: 0.1016, cr: 11.25, order: [1, 8, 4, 3, 6, 5, 7, 2], valves: [98, 394, 318, 614], boost: 0, runner: 0.28, duct: 0.22, lope: 0.32, crank: 0.30, wide: 0.55,  // (S) bore, stroke, ratio
+          pipes: { prim: [0.90, 0.75, 0.62, 0.50, 0.35, 0.28, 0.12, 0.10], d1: 0.048, groups: [[1, 3, 5, 7], [2, 4, 6, 8]], banks: [[0], [1]], pipe: [2.3, 0.0635], uneven: 0.12, cat: 0.95, box: [0.50, 0.17, 0.75], tail: [1.0, 0.057] }, pops: 4, gain: 0.012, exh: 1, inl: 1, block: 1e-3 } },
+      gears: [2.20, 1.64, 1.27, 1.0], reverse: 2.26, final: 3.31,    // (S)
+      shift: 0.27, Iin: 0.010, shaft: [14000, 130], clutch: 950, launch: 2300, eff: 0.90,
+      diffR: { preload: 70, power: 0.35, coast: 0.20 },
+      tyre: { F: { w: 0.205, R: 0.335, rim: 0.203 }, Rr: { w: 0.215, R: 0.335, rim: 0.203 }, muF: 0.93, muR: 0.97, kpk: 0.13, apkF: 10.0, apkR: 9.0 },
+      wheelI: 1.5, unsprung: 52,
+      springF: 31000, springR: 26000, arbF: 17000, arbR: 5000, bumpF: 1900, rebF: 3600, bumpR: 1700, rebR: 3300,
+      rcF: 0.04, rcR: 0.24, anti: 0.08, travel: 0.095,
+      brake: { torque: 5300, bias: 0.66, discF: 8.0, discR: 5.5, fade: 420 },
+      steerLock: 36, steerRatio: 18,
+      real: { t100: [6.3], qm: [13.4, 13.8], top: [201], stop100: [47.6], skid: [0.75] },   // the last is an estimate
+      look: { hood: 0.60, cabin: 'coupe', colour: 0xf0b000 }
+    },
+    {
+      /* The quickest road version of the tiny Fiat, tuned by Abarth. Nobody seems to have published its acceleration, so stop100 and skid are estimates. */
+      id: 'cin', name: 'Tiny city car', basis: 'Fiat Abarth 695 SS (1965)', layout: 'RWD', engineName: '0.7 L twin',
+      blurb: 'Two cylinders, 38 hp and less than half a tonne. Keep your foot down and do not lose speed in the bends, because it takes an age to come back.',
+      mass: 470 + 80, front: 0.44,                                   // (S) 470 kg
+      wheelbase: 1.840, trackF: 1.121, trackR: 1.135, cg: 0.48, len: 2.970, wid: 1.320, hgt: 1.325, // (S)
+      kRoll: 0.48, yawIndex: 0.95, CdA: 0.62, ClF: 0.03, ClR: 0.03,
+      engine: { idle: 900, redline: 6000, inertia: 0.055, drag: [3.5, 0.0009], turbo: 0, cyl: 2,
+        curve: [[0, 25], [1000, 42], [2000, 51], [3000, 56], [3600, 57], [4400, 55], [5200, 51.4], [5600, 48], [6000, 43], [6500, 28]],
+        /* Air-cooled twin whose pistons rise and fall together, so it fires once every turn: an even putter through one small silencer. No water round the cylinders to hush them */
+        sound: { bore: 0.076, stroke: 0.076, cr: 9.8, order: [1, 2], valves: [124, 382, 338, 596], boost: 0, runner: 0.12, duct: 0.25, crank: 0.075,  // (S) bore, stroke
+          pipes: { prim: [0.20, 0.26], d1: 0.032, groups: [[1, 2]], banks: [[0]], pipe: [0.55, 0.036], box: [0.36, 0.13, 0.6], tail: [0.22, 0.032] }, pops: 1.5, gain: 0.011, exh: 1, inl: 1.5, block: 2.5e-3 } },
+      gears: [3.70, 2.067, 1.30, 0.875], reverse: 5.14, final: 4.333, // (S) final drive: one of those offered
+      shift: 0.30, Iin: 0.002, shaft: [3500, 35], clutch: 110, launch: 3600, eff: 0.92,
+      diffR: { preload: 5, power: 0.05, coast: 0.05 },
+      tyre: { F: { w: 0.135, R: 0.254, rim: 0.158 }, Rr: { w: 0.135, R: 0.254, rim: 0.158 }, muF: 0.90, muR: 0.95, kpk: 0.12, apkF: 9.5, apkR: 8.5 },
+      wheelI: 0.30, unsprung: 17,
+      springF: 11500, springR: 15500, arbF: 5000, arbR: 0, bumpF: 520, rebF: 950, bumpR: 680, rebR: 1250,
+      rcF: 0.08, rcR: 0.10, anti: 0.08, travel: 0.080,
+      brake: { torque: 1500, bias: 0.55, discF: 3.6, discR: 3.0, fade: 420 },
+      steerLock: 34, steerRatio: 13,
+      real: { t100: [], qm: [], top: [140], stop100: [45], skid: [0.80] },
+      look: { hood: 0.30, cabin: 'bubble', colour: 0x8fc0b4 }
     }
   ];
   root.CARS = CARS;

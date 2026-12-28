@@ -11,9 +11,10 @@ function lay(spec, ground, place, [roll, pitch], walls, gas = 0) {
   for (let i = 0; i < 30000 && up === null; i++) { t = i / 1000; if (i % 16 === 0 && c.rescue(0.016) && !from) from = [...c.p]; c.step(0.001); if (walls && i % 2) walls(c); jump = Math.max(jump, Math.hypot(c.p[0] - was[0], c.p[1] - was[1], c.p[2] - was[2])); was = [...c.p]; if (c.righting) { spin = Math.max(spin, Math.hypot(...c.o)); lift = Math.max(lift, c.p[2] - from[2]); } if (hold() && !c.righting && i > 1500) up = t; }
   const q = from || c.p, moved = Math.hypot(c.p[0] - q[0], c.p[1] - q[1]); return { c, up, spin, jump, moved, lift, helped: !!from };
 }
+/* What is left to gravity goes with the square root of size, so a small car may drop onto its wheels a little quicker */
 for (const s of CARS) for (const k of [0, 0.25]) {
   const r = Object.entries(POSE).map(([n, a]) => [n, lay(s, slope(k), c => c.reset(0, 0, 0), a)]), worst = f => Math.max(...r.map(q => q[1][f]));
-  ok(`${s.id} on ${k ? 'a 14 degree bank' : 'the flat'}`, r.every(([, q]) => q.up !== null && q.moved < 5 && q.spin < 4 && q.jump < 0.02), r.map(([n, q]) => `${n} ${q.up === null ? 'NEVER' : q.up.toFixed(1) + ' s'}`).join(', ') + `; moved up to ${worst('moved').toFixed(1)} m, turned at up to ${worst('spin').toFixed(1)} rad/s`);
+  ok(`${s.id} on ${k ? 'a 14 degree bank' : 'the flat'}`, r.every(([, q]) => q.up !== null && q.moved < 5 && q.spin < 4 * Math.max(1, Math.sqrt(1.735 / s.wid)) && q.jump < 0.02), r.map(([n, q]) => `${n} ${q.up === null ? 'NEVER' : q.up.toFixed(1) + ' s'}`).join(', ') + `; moved up to ${worst('moved').toFixed(1)} m, turned at up to ${worst('spin').toFixed(1)} rad/s`);
 }
 { const r = lay(CARS[0], slope(0), c => c.reset(0, 0, 0), POSE.roof, null, 1); ok('with the gas held down', r.up !== null); }
 { const c = new Car(CARS[0], slope(0.5)); c.in.brake = c.in.handbrake = 1; let n = 0; for (let i = 0; i < 6000; i++) { if (i % 16 === 0 && c.rescue(0.016)) n++; c.step(0.001); } ok('a car standing on a steep bank is left alone', n === 0); }

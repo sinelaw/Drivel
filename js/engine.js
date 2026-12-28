@@ -22,7 +22,7 @@
         this.V = new Float64Array(N + 1); this.Ae = new Float64Array(N + 1); this.Ai = new Float64Array(N + 1);
         for (let i = 0; i <= N; i++) { const d = i * 720 / N, a = d * PI / 180; this.V[i] = Vc + A * (r * (1 - cos(a)) + l - sqrt(l * l - (r * sin(a)) ** 2)); this.Ae[i] = A * .105 * bump((d - v[0]) / (v[1] - v[0])); this.Ai[i] = A * .140 * bump((d - v[2]) / (v[3] - v[2])); }
         /* cylinders */
-        const F = () => new Float64Array(n); this.th = F(); this.p = F().fill(P0); this.m = F(); this.fresh = F(); this.Q = F(); this.bs = F(); this.bl = F().fill(1); this.old = F(); this.me = F(); this.mi = F();
+        const F = () => new Float64Array(n); this.th = F(); this.p = F().fill(P0); this.m = F(); this.fresh = F(); this.Q = F(); this.bs = F(); this.bl = F().fill(1); this.old = F(); this.me = F(); this.mi = F(); this.left = F(); this.surge = this.W = this.Wm = 0;
         const ev = e.at || e.order.map((_, i) => i * 720 / n); e.order.forEach((c, i) => { this.th[c - 1] = wrap(-ev[i]); }); for (let i = 0; i < n; i++) { this.m[i] = P0 * this.vol(this.th[i]) / (R * 400); this.old[i] = P0; }
         /* pipes and what joins them. End 2k is the way into pipe k, end 2k + 1 the way out */
         this.pipes = []; this.joins = []; this.turbines = []; this.tails = [];
@@ -34,7 +34,7 @@
           if (x.turbine) { const s = pipe(.09, x.pipe[1] * .8, 0); join(...ends, 2 * s); this.turbines.push({ a: 2 * s + 1, b: 2 * m, k: x.turbine * 1e5 / (flow / nb) ** 2, q: 0 }); } else join(...ends, 2 * m); return 2 * m + 1; });
         const box = (from, k) => { const b = pipe(x.box[0], x.box[1], 2, x.box[2]), t = pipe(x.tail[0] * (1 + .05 * k), x.tail[1], 2); join(...from, 2 * b); join(2 * b + 1, 2 * t); this.tails.push({ e: 2 * t + 1, lp: 0, k: 1 - exp(-2 * PI * 450 / (2 * PI * .6 * x.tail[1] / 2) / sr), pan: 0, jet: .012 / disc(x.tail[1]) ** 2 }); };
         if (x.cross && nb > 1) { const c = mains.map(() => pipe(.25, x.pipe[1], 1)); join(...mains, ...c.map(k => 2 * k)); c.forEach((k, i) => box([2 * k + 1], i)); } else if (x.y) box(mains, 0); else mains.forEach((m, i) => box([m], i));
-        const T = this.tails; T.forEach((t, i) => { t.pan = T.length > 1 ? (i ? .3 : -.3) : 0; });
+        const T = this.tails; T.forEach((t, i) => { t.pan = T.length > 1 ? (i ? 1 : -1) * (e.wide || .3) : 0; });
         /* intake: a runner to each cylinder, a plenum, the throttle, and the duct to the open air */
         this.run = this.th.length ? Array.from(this.th, (_, i) => pipe(e.runner * (1 + .03 * (i % 2)), sqrt(4 * A * .26 / PI), 3)) : []; this.duct = pipe(e.duct, sqrt(4 * A * n * .16 / PI), 3); this.dl = 0;
         this.Vp = Vs * n * 1.1; this.Pp = P0 * .5; this.Up = P0; this.mt = this.puff = this.jetM = this.jetS = 0; this.kb = 1 - exp(-2 * PI * 1100 / sr);
@@ -58,7 +58,9 @@
       }
       back(a, d, D, Y) { const q = a * a * 2 * d, z = q / Y; return -.5 * (sqrt(z * z + 4 * q * D) - z); }
       step(rpm) {
-        const { n, dt, V, Ae, Ai, th, p, m, arr, out, buf, D, Y, size, mask, K, kl, gl, lp, zT } = this, w = this.w = this.w + 1 & mask, dd = rpm * 6 * dt, e = this.e;
+        const { n, dt, V, Ae, Ai, th, p, m, arr, out, buf, D, Y, size, mask, K, kl, gl, lp, zT } = this, w = this.w = this.w + 1 & mask, e = this.e;
+        /* With few cylinders, or a lumpy idle, the crank surges on each push and sags in between. The average speed is still the car's */
+        if (e.crank) { const om = rpm * PI / 30, k = dt * rpm / 180; this.Wm += (this.W - this.Wm) * k; this.surge = max(-.3, min(.3, this.surge + (this.W - this.Wm) / (e.crank * om * om) - this.surge * k)); this.W = 0; } const dd = rpm * 6 * dt * (1 + this.surge);
         /* waves arriving at every pipe end; a strong pulse travels faster at its crest and so sharpens on the way */
         for (let k = 0, o = 0; k < K; k++) {
           const d0 = D[k], S = k < this.duct - n ? 2.2e-6 : 0;
@@ -81,7 +83,10 @@
           if (t > 690 && t - dd <= 690) {
             const air = max(0, this.fresh[c]), rough = .035 + .10 * (1 - min(1, air / (this.Vs * 1.0))); this.fresh[c] = 0; let on = this.cut < .5 && (this.load > .03 || rpm < e.idle * 1.35), late = 0;
             if (!on) { if (this.cut >= .5 ? e.retard : false) { on = 1; late = 1; } }   // a dual-clutch box holds the fuel on and delays the spark to cut the torque
-            this.Q[c] = on ? air * 2.55e6 * (1 + rough * (random() + random() - 1)) : 0; this.bs[c] = late ? 70 + 25 * random() : -17 + 11 * e.boost * this.boost + 8 * rough * (random() - .5) * 10; this.bl[c] = late ? 90 : 58 * (1 + rough * (random() - .3));
+            /* Lope. A cam that holds both valves open together lets burnt gas back into the cylinder at idle. Too much of it and the flame dies half way;
+               the fuel left over then feeds the next beat, which kicks harder. So the idle stumbles by itself, and cleans up with throttle and revs */
+            let burn = 1, fuel = air; if (e.lope) { fuel += this.left[c]; const stale = this.stale = 1 - min(1, fuel / m[c]); burn = 1 / (1 + exp((stale - e.lope + .03 * (random() - .5)) / .025)); this.left[c] = on ? fuel * (1 - burn) * stale : 0; }
+            this.Q[c] = on ? fuel * burn * 2.55e6 * (1 + rough * (random() + random() - 1)) : 0; this.bs[c] = late ? 70 + 25 * random() : -17 + 11 * e.boost * this.boost + 8 * rough * (random() - .5) * 10; this.bl[c] = late ? 90 : 58 * (1 + rough * (random() - .3));
             /* lifting off: fuel left on the port walls now and then lights as the exhaust valve opens */
             if (on && !late) this.wet += (this.load - this.wet) * .02; else this.wet *= 1 - 100 / (rpm * n);
             if (!on && rpm > e.redline * .42 && random() < e.pops * this.wet * 120 / (rpm * n)) { this.Q[c] = max(air, this.Vs * .2) * 2.55e6 * (.35 + .5 * random()); this.bs[c] = 118 + 30 * random(); this.bl[c] = 40; }
@@ -89,7 +94,7 @@
           let q = 0; if (this.Q[c] > 0) { const a = ((t > 600 ? t - 720 : t) - this.bs[c]) / this.bl[c]; if (a > 0 && a < 1) { const s = sin(PI * a); q = this.Q[c] * 2 * s * s / this.bl[c] * rpm * 6; } }
           q -= (180 + 1.1e-3 * pc) * this.A * 3 * (Tc - 430);
           const h = .5 * g * dV; let pn = (pc * (vm - h) + dt * ((g - 1) * q + g * H)) / (vm + h), mn = m[c] + (mi - me) * dt; if (!(pn > 4000)) pn = 4000; if (pn > this.peak) this.peak = pn; const lo = pn * v1 / (R * 3200), hi = pn * v1 / (R * 230); mn = mn < lo ? lo : mn > hi ? hi : mn;
-          knock += pn - pc; p[c] = pn; m[c] = mn; port += mi; this.me[c] = me; this.mi[c] = mi;
+          knock += pn - pc; this.W += (.5 * (pn + pc) - P0) * dV; p[c] = pn; m[c] = mn; port += mi; this.me[c] = me; this.mi[c] = mi;
         }
         /* where pipes meet: one shared pressure, and as much gas out as in */
         const J = this.joinsE; for (let j = 0; j < J.length; j++) { const q = J[j]; let a = 0, b = 0; for (let i = 0; i < q.length; i++) { const y = Y[q[i] >> 1]; a += y * arr[q[i]]; b += y; } const P = 2 * a / b; for (let i = 0; i < q.length; i++) out[q[i]] = P - arr[q[i]]; }
