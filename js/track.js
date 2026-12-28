@@ -14,7 +14,8 @@
   ];
   const STUNT = [
     [-300, 0, 0.4], [-150, 0, 0.4], [0, 0, 0.4], [150, 0, 0.4], [290, -4, 0.4], [405, -52, 0.4], [452, -150, 0.4], [455, -270, 0.4], [440, -390, 0.4], [370, -480, 0.4], [250, -505, 0.4], [120, -500, 0.4], [0, -498, 0.4], [-120, -500, 0.4],
-    [-240, -505, 0.4], [-330, -480, 0.4], [-370, -420, 0.4], [-440, -385, 0.4], [-505, -330, 0.4], [-520, -240, 0.4], [-515, -140, 0.4], [-480, -50, 0.4], [-400, -6, 0.4]
+    [-240, -500, 0.4], [-340, -500, 0.4], [-420, -500, 0.4], [-500, -500, 0.4], [-570, -500, -7], [-640, -500, -13], [-715, -498, -13.5], [-790, -465, -12], [-838, -395, -9.5], [-850, -310, -6.5], [-846, -225, -3.5],
+    [-815, -122, -1], [-755, -68, 0.4], [-700, -64, 0.4], [-650, -64, 0.4], [-606, -64, 0.4], [-600, 0, 0.4], [-550, 0, 0.4], [-500, 0, 0.4], [-440, 0, 0.4], [-380, 0, 0.4]
   ];
   const DRIFT = [
     [-300, 0, 0], [-150, 0, 0], [0, 0, 1], [90, -2, 1.5], [170, -28, 2], [205, -95, 3], [160, -152, 4], [80, -150, 5], [5, -135, 6], [-62, -160, 7], [-78, -225, 7.5], [-25, -268, 7], [50, -262, 6], [120, -285, 5], [140, -350, 4], [90, -400, 3.5],
@@ -22,12 +23,17 @@
   ];
   /* A loop's road is narrower than the circuit, tightest at the top (rt) and gentlest at the bottom (rb), like a roller coaster. shift: how far
      sideways it lets the car out, so that the way in and the way out do not meet; from: sideways offset of the road that leads in.
-     A jump's ramp is a parabola `up` m long and `h` m high, then a row of parked cars `gap` m long, then a landing slope `down` m long. v: a sensible speed. */
+     A corkscrew is the same kind of road wound at a slant: lean is the angle between the road and a plain loop, in radians, and turns how often it goes round. It lets the car out far to one side, where the
+     circuit has to go on.
+     A jump's ramp is a parabola `up` m long and `h` m high, then a row of parked cars `gap` m long, then a landing slope `down` m long. v: a sensible speed.
+     A big jump stands on the left of a wider road: the ramp's last part is straight, the gap is full of buses, and the landing is the side of a hill, which falls away as the car does.
+     Slow cars go round it on a road to the right. steep: slope of the ramp, least: the speed at the lip that just reaches the far side, run: metres of run-up. */
   const TRACKS = [
     { id: 'forest', name: 'Forest circuit', len: '3.9 km', blurb: 'Fast and flowing, with a long drop through the trees.', pts: FOREST, names: [[0.20, 'Quarry'], [0.33, 'Beacon'], [0.47, 'Long Drop'], [0.56, 'Millpond'], [0.71, 'Twist'], [0.90, 'Station']] },
-    { id: 'stunt', name: 'Stunt park', len: '2.9 km', blurb: 'Three loops, three jumps and banked bends. Only your speed presses you to a loop: lose too much on the climb and you fall.', pts: STUNT, bank: 22, maxBank: 0.32, lake: { x: -20, y: -245, rx: 185, ry: 105, z: -2.5 }, names: [[0.19, 'The Wall'], [0.40, 'Bus Stop'], [0.58, 'Kink'], [0.86, 'Last Bank']],
-      loops: [{ at: [453, -190], shift: 15, from: -15, v: 31 }, { at: [40, -499], shift: 15, from: 0, v: 31 }, { at: [-62, -499], shift: -15, from: 15, v: 31 }],
-      jumps: [{ at: [-90, 0], up: 46, h: 1.55, gap: 7.8, down: 75, v: 31 }, { at: [250, -505], up: 42, h: 1.45, gap: 5.9, down: 66, v: 28 }, { at: [-517, -190], up: 44, h: 1.5, gap: 7.8, down: 70, v: 30 }] },
+    { id: 'stunt', name: 'Stunt park', len: '3.6 km', blurb: 'Three loops, a corkscrew, three small jumps and one over nineteen buses, which takes 150 km/h. Only your speed carries you: too slow, and you fall.', pts: STUNT, bank: 22, maxBank: 0.32, lake: { x: -20, y: -245, rx: 185, ry: 105, z: -2.5 }, names: [[0.15, 'The Wall'], [0.32, 'Bus Stop'], [0.632, 'Nineteen Buses'], [0.73, 'Low Bank'], [0.822, 'Last Bank'], [0.853, 'Corkscrew']],
+      loops: [{ at: [453, -190], shift: 15, from: -15, v: 31 }, { at: [40, -499], shift: 15, from: 0, v: 31 }, { at: [-62, -499], shift: -15, from: 15, v: 31 }, { at: [-650, -64], lean: 0.60, turns: 2, rb: 18, rt: 9, from: 0, v: 31 }],
+      jumps: [{ at: [-90, 0], up: 46, h: 1.55, gap: 7.8, down: 75, v: 31 }, { at: [250, -505], up: 42, h: 1.45, gap: 5.9, down: 66, v: 28 }, { at: [-850, -290], up: 44, h: 1.5, gap: 7.8, down: 70, v: 30 },
+        { big: true, at: [-440, -500], up: 63, tip: 18, steep: 0.17, gap: 50, down: 150, v: 42, least: 39, run: 350 }] },
     { id: 'drift', name: 'Drift course', len: '2.3 km', blurb: 'Tight linked bends on soaking tarmac, so the tail slides at lower speeds. Points for angle and speed.', pts: DRIFT, soaked: true, grip: 0.62, wide: 1.5, blur: 4, lake: { x: 345, y: -330, rx: 120, ry: 110, z: 1.5 }, names: [[0.21, 'First Flick'], [0.40, 'Switchback'], [0.56, 'Pine Bend'], [0.80, 'Long Slide']] },
     /* pts here only draws the small picture in the menu: the road itself comes from roadgen.js */
     { id: 'endless', name: 'Endless roads', len: 'No limits', open: true, blurb: 'Open country without end in every direction: main roads, byroads, gravel tracks and junctions. Mountains, sea cliffs, beaches, forest, farmland and red desert. Go where you like.', pts: [[0, 0], [60, 10], [90, 50], [40, 75], [30, 110], [90, 125], [150, 105], [175, 140], [120, 170], [110, 210], [170, 225], [235, 205], [260, 245]] }
@@ -77,14 +83,27 @@
       T.gl[i] = left ? smooth(6, 12, o) : 0; T.gr[i] = left ? 0 : smooth(6, 12, o);
     }
     T.jumps = (def.jumps || []).map((j, k) => { let b = 1e9, lip = 0; for (let i = 0; i < N; i++) { const q = hypot(T.x[i] - j.at[0], T.y[i] - j.at[1]); if (!T.rib[i] && q < b) { b = q; lip = i; } } return { ...j, k, lip, s: lip * ds }; });
+    const big = T.big = T.jumps.find(j => j.big); if (big) { big.h = big.steep * (big.up + big.tip) / 2; big.top = T.z[big.lip] + big.h; }
     T.jn = new Uint8Array(N); T.near = new Uint8Array(N);                         // near: the road is narrow and walled in by a loop or a ramp
     for (const j of T.jumps) { const a = floor(j.up / ds) + 1, b = floor((j.gap + j.down) / ds) + 2; for (let i = -a; i <= b; i++) T.jn[(j.lip + i + N) % N] = j.k + 1; for (let i = -a - 8; i <= b; i++) T.near[(j.lip + i + N) % N] = 1; }
     for (const q of T.loops) for (let i = q.a - 24; i <= q.b + 20; i++) { const m = (i + N) % N; T.near[m] = 1; T.hw[m] = LOOPW; T.bank[m] = 0; }
     for (let i = 0; i < N; i++) if (T.near[i]) { T.wl[i] = T.wr[i] = T.hw[i] + 1.1; T.gl[i] = T.gr[i] = T.kl[i] = T.kr[i] = 0; }
+    if (big) for (let i = -FORK - 60; i < 260; i++) { const m = (big.lip + i + N) % N, o = aside(i * ds); if (!T.jn[m] && !o) continue; T.near[m] = 1; T.hw[m] = LANE; T.bank[m] = T.kl[m] = T.kr[m] = T.gl[m] = T.gr[m] = 0; T.wl[m] = LANE + max(1.1, 4.2 * min(1, o / SIDE)); T.wr[m] = max(LANE + 1.1, o + 4.8); }
     T.hw = avg(T.hw, 15); T.wl = avg(T.wl, 12); T.wr = avg(T.wr, 12); T.bank = avg(T.bank, 10); T.kl = avg(T.kl, 4); T.kr = avg(T.kr, 4);
     T.sm = ks;
     for (const q of T.loops) for (let i = q.a - 8; i <= q.b + 6; i++) { T.hw[i] = LOOPW; T.wl[i] = T.wr[i] = LOOPW + (T.rib[i] ? 9 : 0.5); T.bank[i] = T.sm[i] = T.k[i] = 0; }
     if (T.loops.length) T.sm = avg(T.sm, 3);
+
+    /* The big jump. x: metres past its lip. aside: how far to the right the road round it lies. lane: height of the ramp, the buses' roofs or the landing over the ground */
+    function aside(x) { const a = -big.up - 10, b = big.gap + big.down - 45; return SIDE * smooth(a - 110, a, x) * (1 - smooth(b, b + 120, x)); }
+    T.past = i => { const x = (i - big.lip) * ds; return x > T.length / 2 ? x - T.length : x < -T.length / 2 ? x + T.length : x; };
+    T.aside = i => big ? aside(T.past(i)) : 0;
+    const lane = T.lane = (x, z, roofs) => {
+      const j = big; if (x <= -j.up || x >= j.gap + j.down) return 0;
+      if (x <= 0) { const u = x + j.up, c = j.up - j.tip; return j.steep * (u < c ? u * u / 2 / c : u - c / 2); }
+      if (x < j.gap) return roofs && x > 0.7 && x < j.gap - 0.7 ? BUS : 0;
+      const e = x - j.gap, r = 60, fall = 0.135 * e + 0.075 * (e < r ? e * e / 2 / r : e - r / 2), q = j.top - 0.2 - fall - z, k = 2.3 * smooth(0, 50, e); return (q + sqrt(q * q + k * k)) / 2 * (1 - smooth(j.gap + j.down - 40, j.gap + j.down, x));       // eased into the foot of the hill
+    };
 
     const hint = new Int32Array(13), loc = { i: 0, u: 0, d: 0, s: 0 };
     T.locate = (x, y, slot, out) => {
@@ -131,7 +150,7 @@
     T.height = (i, u, d, look) => {
       const j = (i + 1) % N, L = A => A[i] + (A[j] - A[i]) * u, hw = L(T.hw), ad = abs(d), s = (i + u) * ds;
       if (T.rib[i]) return L(T.z) - 0.05;
-      let z = L(T.z) + L(T.bank) * clamp(d, -hw - 1.3, hw + 1.3); if (T.jn[i]) z += jump(T.jn[i] - 1, s, !look);
+      let z = L(T.z) + L(T.bank) * clamp(d, -hw - 1.3, hw + 1.3); if (T.jn[i]) { const j = T.jumps[T.jn[i] - 1]; if (!j.big) z += jump(j.k, s, !look); else if (!look && ad < LANE + 0.1) z += lane(T.past(i + u), z, true); }
       if (ad < hw) return z + 0.0022 * sin(s * 1.9 + d * 0.9) * sin(s * 0.37 + 1) + 0.0035 * sin(s * 0.61 + d * 0.3);
       const kerb = d > 0 ? L(T.kl) : L(T.kr), e = ad - hw;
       if (e < 1.3 && kerb > 0.02) z += kerb * (0.055 * sin(PI * min(1, e / 1.3)) + 0.010 * (sin(s * 5.2) > 0 ? 1 : 0) * smooth(0, 0.3, e));
@@ -150,13 +169,25 @@
       const nx = -(zs * l.tx - zd * l.ty), ny = -(zs * l.ty + zd * l.tx), q = 1 / sqrt(nx * nx + ny * ny + 1);
       o.z = z; o.nx = nx * q; o.ny = ny * q; o.nz = q;
       const hw = T.hw[i], e = abs(d) - hw, kerb = d > 0 ? T.kl[i] : T.kr[i];
-      if (e < 0) { o.surf = 0; o.mu = 1; o.crr = 0.012; }
+      if (e < 0 || big && T.near[i] && abs(d + T.aside(i + u)) < 3.8) { o.surf = 0; o.mu = 1; o.crr = 0.012; }
       else if (e < 1.3 && kerb > 0.3) { o.surf = 1; o.mu = 0.94; o.crr = 0.014; }
       else {
         const gravel = e > 4.5 && (d > 0 ? T.gl[i] : T.gr[i]) > 0.5;
         if (gravel) { o.surf = 3; o.mu = 0.52; o.crr = 0.24; } else { o.surf = 2; o.mu = 0.48; o.crr = 0.055; }
       }
       return o;
+    };
+    /* The big jump's own walls: a rail along each side of the ramp and the landing, their sides and the buses seen from the road below, and the two ends that face each other across the gap */
+    const sides = (car, c, z) => {
+      const i = L2.i, x = T.past(i + L2.u), px = car.p[0] - T.x[i], py = car.p[1] - T.y[i], tx = T.tx[i], ty = T.ty[i], dc = -px * ty + py * tx, xc = T.past(i) + px * tx + py * ty, z0 = T.z[i] + (T.z[(i + 1) % N] - T.z[i]) * L2.u, up = lane(x, z0, true), h = z - z0;
+      if (abs(dc) < LANE + 0.1) {
+        if (xc > 0 && xc < big.gap) {
+          const far = x - big.gap + 0.4; if (far > 0 && far < 4 && h < lane(big.gap, z0) - 0.35) return car.collide(c, -tx, -ty, far);
+          if (x < 0.4 && x > -4 && h < lane(0, z0) - 0.35) return car.collide(c, tx, ty, 0.4 - x); return 0;
+        }
+        const e = abs(L2.d) - LANE + 0.1, q = L2.d > 0 ? -1 : 1; if (up > 0.4 && e > 0 && (x < 0 || x > big.gap) && h > up - 1.5 && h < up + 1.2) return car.collide(c, -q * ty, q * tx, e); return 0;
+      }
+      const e = LANE + 0.5 - abs(L2.d), q = dc > 0 ? 1 : -1; return up > 0.4 && e > 0 && h < up - 0.1 ? car.collide(c, -q * ty, q * tx, e) : 0;
     };
     /* Push the car back if any low corner is through a wall. Returns the hardest impact speed. */
     const L2 = {};
@@ -166,7 +197,7 @@
         const b = car.corners[c], x = p[0] + R[0] * b[0] + R[1] * b[1] + R[2] * b[2], y = p[1] + R[3] * b[0] + R[4] * b[1] + R[5] * b[2], z = p[2] + R[6] * b[0] + R[7] * b[1] + R[8] * b[2];
         T.locate(x, y, 4 + c, L2, z);
         if (T.rib[L2.i]) { if (L2.rib || L2.h > -1 && L2.h < 2.5 && abs(L2.d) < LOOPW + 1) { const l = RQ.l, e = abs(L2.d) - LOOPW, q = L2.d > 0 ? -1 : 1; if (e > 0) hit = max(hit, car.collide(c, q * l[0], q * l[1], e, q * l[2])); } continue; }   // side rails
-        const wl = T.wl[L2.i], wr = T.wr[L2.i];
+        const wl = T.wl[L2.i], wr = T.wr[L2.i]; if (big && T.jn[L2.i] === big.k + 1) hit = max(hit, sides(car, c, z));
         if (L2.d > wl) hit = max(hit, car.collide(c, L2.ty, -L2.tx, L2.d - wl)); else if (L2.d < -wr) hit = max(hit, car.collide(c, -L2.ty, L2.tx, -L2.d - wr));
       }
       return hit;
@@ -194,12 +225,12 @@
     T.line = { M, off, x: X, y: Y, k: lk, seg };
     /* How fast this car can take each point of the line: cornering limit, then a backwards pass for braking.
        Below full pace (1) it uses less of the grip and has a top speed, except on the run-up to a loop or a jump, which need their speed. Above it everything is taken too fast, loops and jumps as well. */
-    const runup = new Uint8Array(M); for (const [a, b] of [...T.loops.map(q => [q.a * ds, q.b * ds]), ...T.jumps.map(j => [j.s, j.s + j.gap])]) for (let m = floor((a - 200) / ds / 2); m <= (b + 40) / ds / 2; m++) runup[(m + M) % M] = 1;
+    const runup = new Uint8Array(M); for (const [a, b, r] of [...T.loops.map(q => [q.a * ds, q.b * ds, 200]), ...T.jumps.map(j => [j.s, j.s + j.gap, max(200, j.run || 0)])]) for (let m = floor((a - r) / ds / 2); m <= (b + 40) / ds / 2; m++) runup[(m + M) % M] = 1;
     T.speeds = (car, margin = 0.93, pace = 1) => {
       const s = car.spec, g = 9.81 * car.grip, v = new Float32Array(M), at = p => ({ lat: s.real.skid[0] * margin * share(p), stop: 27.78 ** 2 / 2 / (s.real.stop100[0] * 1.04) * car.grip * margin * (share(p) + share(min(1, p))) / 2, top: min(95, 11 + 84 * p ** 1.6) }), full = at(max(1, pace)), eased = at(pace), k = haste(pace);
       const df = 0.6 * (s.ClF + s.ClR) / s.mass;
       for (let m = 0; m < M; m++) { const { lat, top } = runup[m] ? full : eased, k = max(abs(lk[m]), 1e-5), den = k - lat * df * car.grip; v[m] = den > 1e-5 ? min(top, sqrt(lat * g / den)) : top; }
-      for (const q of T.loops) for (let m = floor(q.a / 2) - 4; m <= q.b / 2 + 1; m++) v[m] = q.v * k; for (const j of T.jumps) for (let m = -8; m <= 0; m++) v[(floor(j.lip / 2) + m + M) % M] = min(j.v * k, v[(floor(j.lip / 2) + m + M) % M]);
+      for (const q of T.loops) for (let m = floor(q.a / 2) - 4; m <= q.b / 2 + 1; m++) v[m] = q.v * k; for (const j of T.jumps) for (let m = j.big ? -12 : -8; m <= (j.big ? 25 : 0); m++) v[(floor(j.lip / 2) + m + M) % M] = min(j.v * k, v[(floor(j.lip / 2) + m + M) % M]);
       for (let q = 0; q < 2; q++) for (let m = M - 1; m >= 0; m--) {
         const { lat, stop } = runup[m] ? full : eased, b = (m + 1) % M, used = min(1, (v[b] * v[b] * abs(lk[m])) / (lat * g)), dz = (T.z[(b * 2) % N] - T.z[m * 2]) / seg[m];
         v[m] = min(v[m], sqrt(v[b] ** 2 + 2 * (stop * sqrt(max(0.06, 1 - used * used)) + 9.81 * dz) * seg[m]));
@@ -208,18 +239,19 @@
     };
     T.names = def.names;
     /* A car put back on the road near a loop or a jump needs a run-up */
-    T.safe = s => { for (const f of [...T.loops.map(q => [q.a * ds, q.b * ds]), ...T.jumps.map(j => [j.s, j.s + j.gap + 6])]) { const x = s - f[0]; if (x > -110 && s < f[1] + 4) return (f[0] - 170 + T.length) % T.length; } return s; };
+    T.safe = s => { for (const f of [...T.loops.map(q => [q.a * ds, q.b * ds]), ...T.jumps.map(j => [j.s, j.s + j.gap + 6, j.run])]) { const x = s - f[0], r = f[2] || 170; if (x > 60 - r && s < f[1] + 4) return (f[0] - r + T.length) % T.length; } return s; };
     return T;
   }
 
   /* Cut the path where each loop stands and splice in a road that climbs, turns over and comes down to one side.
      The loop is a helix wound on a barrel of changing radius, so a car that enters straight needs no steering to follow it. */
+  const LANE = 6, SIDE = 11.6, BUS = 3.05, FORK = 90;                               // the big jump: half its width, how far off the road round it runs, height of a bus
   const LOOPW = 4.2, LOOPMU = 0.6;                                                 // smooth painted steel: well below tarmac
   function addLoops(P, ds, specs) {
-    const N0 = P.length, rb = 26, rt = 13, near = q => { let b = 1e9, k = 0; P.forEach((p, i) => { const d = hypot(p[0] - q[0], p[1] - q[1]); if (d < b) { b = d; k = i; } }); return k; };
+    const N0 = P.length, near = q => { let b = 1e9, k = 0; P.forEach((p, i) => { const d = hypot(p[0] - q[0], p[1] - q[1]); if (d < b) { b = d; k = i; } }); return k; };
     const L = specs.map((q, k) => ({ ...q, k, c: near(q.at) })), out = [], RB = [], loops = [], lerp = (a, b, u) => a + (b - a) * u, S = (a, b, v) => smooth(a, b, v);
     const dir = L.map(q => { const a = P[(q.c + N0 - 6) % N0], b = P[(q.c + 6) % N0], l = hypot(b[0] - a[0], b[1] - a[1]); return [(b[0] - a[0]) / l, (b[1] - a[1]) / l]; });
-    const off = i => { let k = 0; while (k < L.length && i >= L[k].c) k++; const was = k ? L[k - 1].from + L[k - 1].shift : 0, end = k ? L[k - 1].c : -999, next = k < L.length ? L[k].from : 0; return k < L.length ? (was === next ? was : lerp(was, next, S(L[k].c - 80, L[k].c - 16, i))) : lerp(was, 0, S(end + 16, end + 80, i)); };
+    const off = i => { let k = 0; while (k < L.length && i >= L[k].c) k++; const was = k ? L[k - 1].out : 0, end = k ? L[k - 1].end : -999, next = k < L.length ? L[k].from : 0; return k < L.length ? (was === next ? was : lerp(was, next, S(L[k].c - 80, L[k].c - 16, i))) : lerp(was, 0, S(end + 16, end + 80, i)); };
     const side = (i, o) => { const a = P[(i + N0 - 1) % N0], b = P[(i + 1) % N0], l = hypot(b[0] - a[0], b[1] - a[1]); return [P[i % N0][0] - (b[1] - a[1]) / l * o, P[i % N0][1] + (b[0] - a[0]) / l * o, P[i % N0][2]]; };
     const lay = (pts, last) => { const acc = [0]; for (let i = 1; i < pts.length; i++) acc.push(acc[i - 1] + hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1])); const n = round(acc[acc.length - 1] / ds); let j = 0; for (let i = 0; i < n + (last ? 1 : 0); i++) { const s = i * acc[acc.length - 1] / n; while (j < acc.length - 2 && acc[j + 1] < s) j++; const u = (s - acc[j]) / (acc[j + 1] - acc[j]); out.push(pts[j].map((v, k) => lerp(v, pts[j + 1][k], u))); } };
     let run = [P[0]], from = 1;
@@ -227,16 +259,18 @@
       for (let i = from; i < q.c; i++) run.push(side(i, off(i)));
       const t = dir[q.k], l = [-t[1], t[0]], b = P[q.c], P0 = [b[0] + l[0] * q.from, b[1] + l[1] * q.from, b[2]]; run.push(P0); lay(run, false);
       /* the shape: heading angle f against distance c round the barrel */
-      const C = [[0, 0, 0, 0]]; { let f = 0, a = 0, z = 0, c = 0; const h = 0.002; while (f < 2 * PI) { const r = rt + (rb - rt) * ((1 + cos(f)) / 2) ** 2; a += cos(f) * h * r; z += sin(f) * h * r; c += h * r; f += h; C.push([c, f, a, z]); } }
-      const total = C[C.length - 1][0], aT = C[C.length - 1][2]; let al = 0; for (let k = 0; k < 40; k++) al = Math.asin(clamp((q.shift + sin(al) * aT) / total, -0.5, 0.5));   // cos(al)*S*sin(al) - sin(al)*aT = shift, with S = total/cos(al)
+      const rb = q.rb || 26, rt = q.rt || 13, round1 = 2 * PI * (q.turns || 1), C = [[0, 0, 0, 0]]; { let f = 0, a = 0, z = 0, c = 0; const h = 0.002; while (f < round1) { const r = rt + (rb - rt) * ((1 + cos(f)) / 2) ** 2; a += cos(f) * h * r; z += sin(f) * h * r; c += h * r; f += h; C.push([c, f, a, z]); } }
+      const total = C[C.length - 1][0], aT = C[C.length - 1][2]; let al = q.lean || 0; if (!al) for (let k = 0; k < 40; k++) al = Math.asin(clamp((q.shift + sin(al) * aT) / total, -0.5, 0.5));   // cos(al)*S*sin(al) - sin(al)*aT = shift, with S = total/cos(al)
       const len = total / cos(al), n = round(len / ds), sc = n * ds / len, ec = [cos(al) * t[0] - sin(al) * l[0], cos(al) * t[1] - sin(al) * l[1]], ea = [sin(al) * t[0] + cos(al) * l[0], sin(al) * t[1] + cos(al) * l[1]], a0 = out.length; let j = 0;
       for (let i = 0; i <= n; i++) {
-        const c = total * i / n; while (j < C.length - 2 && C[j + 1][0] < c) j++; const u = clamp((c - C[j][0]) / (C[j + 1][0] - C[j][0]), 0, 1), f = i === n ? 2 * PI : lerp(C[j][1], C[j + 1][1], u), a = lerp(C[j][2], C[j + 1][2], u) * sc, z = i === n ? 0 : lerp(C[j][3], C[j + 1][3], u) * sc, w = c / cos(al) * sin(al) * sc;
+        const c = total * i / n; while (j < C.length - 2 && C[j + 1][0] < c) j++; const u = clamp((c - C[j][0]) / (C[j + 1][0] - C[j][0]), 0, 1), f = i === n ? round1 : lerp(C[j][1], C[j + 1][1], u), a = lerp(C[j][2], C[j + 1][2], u) * sc, z = i === n ? 0 : lerp(C[j][3], C[j + 1][3], u) * sc, w = c / cos(al) * sin(al) * sc;
         RB[a0 + i] = { p: [P0[0] + ec[0] * a + ea[0] * w, P0[1] + ec[1] * a + ea[1] * w, P0[2] + z], t: [cos(al) * cos(f) * ec[0] + sin(al) * ea[0], cos(al) * cos(f) * ec[1] + sin(al) * ea[1], cos(al) * sin(f)], n: [-sin(f) * ec[0], -sin(f) * ec[1], cos(f)] };
         if (i < n) out.push([RB[a0 + i].p[0], RB[a0 + i].p[1], P0[2]]);
       }
-      loops.push({ k: q.k, a: a0, b: a0 + n, v: q.v, t, l, base: P0[2], ec, ea, shift: q.shift, mid: RB[a0 + (n >> 1)].p });
-      const E = RB[a0 + n].p, fwd = (E[0] - b[0]) * t[0] + (E[1] - b[1]) * t[1]; run = [[E[0], E[1], P0[2]]]; from = q.c; while (((P[from % N0][0] - b[0]) * t[0] + (P[from % N0][1] - b[1]) * t[1]) < fwd + 1) from++;
+      const E = RB[a0 + n].p, mid = [0, 1, 2].map(k => q.lean ? (P0[k] + E[k]) / 2 : RB[a0 + (n >> 1)].p[k]); if (q.lean) mid[2] += rt + rb;
+      loops.push({ k: q.k, a: a0, b: a0 + n, v: q.v, t, l, base: P0[2], ec, ea, lean: q.lean || 0, turns: q.turns || 1, shift: q.shift || (E[0] - P0[0]) * l[0] + (E[1] - P0[1]) * l[1], mid });
+      const  fwd = (E[0] - b[0]) * t[0] + (E[1] - b[1]) * t[1]; run = [[E[0], E[1], P0[2]]]; from = q.c; while (((P[from % N0][0] - b[0]) * t[0] + (P[from % N0][1] - b[1]) * t[1]) < fwd + 1) from++;
+      q.end = q.lean ? from : q.c; q.out = q.lean ? (E[0] - P[from % N0][0]) * l[0] + (E[1] - P[from % N0][1]) * l[1] : q.from + q.shift;      // how far to the side of the circuit it lets the car out
     }
     for (let i = from; i < N0; i++) run.push(side(i, off(i))); run.push(P[0]); lay(run, false); return { P: out, RB, loops };
   }
@@ -261,18 +295,25 @@
       const l = this.t.line, c = this.c, M = l.M, T = this.t; if (T.loops.length) { T.locate(c.p[0], c.p[1], 9, this.at, c.p[2]); this.m = floor(this.at.i / 2) % M; } else if (this.find(true) > 30) this.find(false);
       for (const q of T.loops) if (this.at.i >= q.a - 14 && this.at.i <= q.b + 3) {              // on a loop "straight on" is along the ribbon, whichever way up it is
         const i = this.at.i, on = T.rib[i] ? T.ribAt(i, c.p[0], c.p[1], c.p[2], this.fr) : { t: [q.t[0], q.t[1], 0], l: [q.l[0], q.l[1], 0], d: this.at.d }, R = c.R, dot = a => R[0] * a[0] + R[3] * a[1] + R[6] * a[2], psi = atan2(dot(on.l), dot(on.t));
-        const st = clamp(-(on.d * 0.035 + psi * 0.8 + c.o[2] * 0.08) / (c.spec.steerLock * PI / 180), -1, 1); c.in.steer += clamp(st - c.in.steer, -dt * 3.5, dt * 3.5); const e = q.v * haste(this.pace) - c.speed; c.in.throttle = clamp(e * 0.6 + 0.4, 0, 1); c.in.brake = e < -2 && !T.rib[i] ? clamp(-(e + 2) * 0.2, 0, 1) : 0; if (c.gear < 1) c.shift(1); return;
+        const crab = clamp(9.81 * (on.l[2] || 0) / max(4, c.gs[2] * 9.81) * c.spec.tyre.apkF * PI / 180, -0.12, 0.12);       // on a slanted stretch it points a little uphill, or its weight would pull it down to the rail
+        const st = clamp(-(on.d * 0.035 + (psi - crab) * 0.8 + c.o[2] * 0.08) / (c.spec.steerLock * PI / 180), -1, 1); c.in.steer += clamp(st - c.in.steer, -dt * 3.5, dt * 3.5); const e = q.v * haste(this.pace) - c.speed; c.in.throttle = clamp(e * 0.6 + 0.4, 0, 1); c.in.brake = e < -2 && !T.rib[i] ? clamp(-(e + 2) * 0.2, 0, 1) : 0; if (c.gear < 1) c.shift(1); return;
       }
+      const o = T.big ? this.round() : null;
       const v = max(3, c.speed), look = 5 + v * 0.36, yaw = c.yaw; let m = this.m, acc = 0; while (acc < look && !T.rib[m * 2 % T.N]) { acc += l.seg[m]; m = (m + 1) % M; }
-      const dx = l.x[m] - c.p[0], dy = l.y[m] - c.p[1], D = hypot(dx, dy), al = atan2(dy, dx) - yaw, a = atan2(sin(al), cos(al));
+      const w = o ? T.aside(m * 2) : 0, dx = l.x[m] + T.ty[m * 2] * w - c.p[0], dy = l.y[m] - T.tx[m * 2] * w - c.p[1], D = hypot(dx, dy), al = atan2(dy, dx) - yaw, a = atan2(sin(al), cos(al));
       const L = c.spec.wheelbase, kd = 2 * sin(a) / D, want = atan(kd * L) + kd * v * v * 0.0011;
       const beta = atan2(c.vb[1], max(3, c.vb[0]));
       const st = (want + 0.055 * (kd * v - c.o[2]) + min(0, 0) + beta * 0.35 * smooth(0.05, 0.12, abs(beta))) / (c.spec.steerLock * PI / 180);
       c.in.steer += clamp(clamp(st, -1, 1) - c.in.steer, -dt * 3.5, dt * 3.5);
       let q = this.m, ah = 0; while (ah < v * 0.13) { ah += l.seg[q]; q = (q + 1) % M; }
-      const e = min(this.v[q], (this.cap || 99) * (1 + 0.25 * over(this.pace))) - c.speed, side = min(1, abs(c.gs[1]) / (c.spec.real.skid[0] * c.grip));
+      const e = min(this.v[q], o ? sqrt(c.spec.real.skid[0] * c.grip * 6.4 / 0.0057) : 99, (this.cap || 99) * (1 + 0.25 * over(this.pace))) - c.speed, side = min(1, abs(c.gs[1]) / (c.spec.real.skid[0] * c.grip));
       c.in.throttle = clamp(e * 0.6 + 0.25, 0, min(1 - 0.55 * side ** 3, T.loops.length ? 1 : 0.45 + 1.1 * this.pace)); c.in.brake = e < -0.5 ? clamp(-(e + 0.5) * 0.33, 0, 1) : 0; if (c.in.brake > 0) c.in.throttle = 0;
       if (c.gear < 1) c.shift(1);
+    }
+    /* Over the buses, or round them? Decided where the road divides, from the speed and how hard the car is still pulling. At insane pace it tries with too little. */
+    round() {
+      const T = this.t, j = T.big, c = this.c, x = T.past(this.at.i), a = -j.up - 120; if (x < a || x > j.gap + j.down + 80) { this.slow = undefined; return false; }
+      if (this.slow === undefined) this.slow = x > a + 40 ? abs(this.at.d) > LANE : c.speed ** 2 + 2 * 9.81 * (max(0, c.gs[0]) * 0.75 * -x - j.h) < (j.least * (over(this.pace) > 1 ? 0.8 : 1.02)) ** 2; return this.slow;
     }
   }
   const api = { build, Driver, TRACKS, usual, share, over, TOP, WILD: 1.25 };

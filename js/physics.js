@@ -269,12 +269,12 @@
         /* Forces into the body. Links carry part of the side load straight through (roll centre, anti-dive). */
         const ix = (Ftx - wade) * fx + Fty * lx + Fz * n0, iy = (Ftx - wade) * fy + Fty * ly + Fz * n1;
         const link = -q.side * iy * q.rc / abs(q.y) - (i < 2 ? 1 : -1) * ix * s.anti;
-        const up = Fs + link;
+        let up = Fs + link;
+
+        /* Hub moves on its own mass. Hanging at the end of its travel, as in a jump, it hangs from the body: the spring can't push the two apart any more */
+        let cdd = (Fz * n2 + Ftx * fz + Fty * lz - up) / s.unsprung - G * R[8] - this.azb; if (q.c <= -0.11 && cdd < 0) { up += cdd * s.unsprung; cdd = 0; }
         Fx += ix; Fy += iy; Fzb += up;
         Mx += q.y * up - rcz * iy; My += rcz * ix - q.x * up; Mz += rcx * iy - rcy * ix + mz;
-
-        /* Hub moves on its own mass */
-        const cdd = (Fz * n2 + Ftx * fz + Fty * lz - up) / s.unsprung - G * R[8] - this.azb;
         q.cv += clamp(cdd, -4000, 4000) * dt; q.c += q.cv * dt;
         if (q.c < -0.11) { q.c = -0.11; if (q.cv < 0) q.cv = 0; }
         if (q.c > s.travel + 0.05) { q.c = s.travel + 0.05; if (q.cv > 0) q.cv = 0; }
