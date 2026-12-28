@@ -1,0 +1,20 @@
+/* Runs the driving tests and judges their results, for pull requests. node test/check.js [part]   parts: cars, forest, stunt, drift, endless, sound */
+const { execFileSync } = require('child_process'), path = require('path'), CARS = require('../js/cars.js'), part = process.argv[2]; let bad = 0;
+const ok = (name, good, more = '') => { if (!good) bad++; console.log(good ? 'ok  ' : 'FAIL', name, more); };
+const run = (f, ...a) => { try { return execFileSync('node', [path.join(__dirname, f), ...a], { encoding: 'utf8', timeout: 240000 }); } catch (e) { ok(`${f} ${a.join(' ')} runs to the end`, false, String(e.stderr || e.message).slice(0, 600)); return ''; } };
+const num = (s, re) => +(re.exec(s) || [])[1];                          // NaN when the figure is missing, and every comparison with NaN fails
+/* Each car against the published figures of the real one, with 15% to spare. */
+if (!part || part === 'cars') for (const c of CARS) {
+  const s = run('validate.js', c.id); let n = 0;
+  for (const [, what, is, lo, hi] of s.matchAll(/(0-100|0-200|400m|top|100-0|skid) ([\d.]+) \(real ([\d.]+)(?:-([\d.]+))?\)/g)) { n++; if (!(+is > lo * .85 && +is < (hi || lo) * 1.15)) ok(`${c.id} ${what}`, false, `${is}, the real car ${lo}${hi ? ' to ' + hi : ''}`); }
+  ok(`${c.id}: ${n} figures within 15% of the real car`, n > 1); ok(`${c.id}: stands still when parked`, Math.abs(num(s, /creep (-?[\d.]+)/)) < .01 && Math.abs(num(s, /hold (-?[\d.]+)/)) < .05);
+}
+/* The autopilot, which has only the wheel, pedals and gears, gets every car round every circuit. */
+for (const t of ['forest', 'stunt', 'drift']) if (!part || part === t) {
+  const s = run('laps.js', 'all', t);
+  for (const c of CARS) { const rows = s.split('\n').filter(l => l.startsWith(c.id + ' grip')); ok(`${c.id} laps the ${t} track cleanly`, rows.length > 0 && rows.every(l => /laps [\d.]+ [\d.]+ vmax/.test(l) && num(l, /offroad s ([\d.]+)/) <= 2 && num(l, /wall hit ([\d.]+)/) <= .5), rows.map(l => l.slice(4, 60)).join(' | ')); }
+  if (t === 'stunt') ok('no car leaves a loop at racing speed', (s.match(/loop\d: in at/g) || []).length === CARS.length * 3 && !s.includes('LEFT THE ROAD'));
+}
+if (!part || part === 'endless') { const s = run('tour.js', 'mx5', '10'); ok('10 km of endless road without leaving it', num(s, /off the road ([\d.]+)/) <= 1 && num(s, /stopped ([\d.]+)/) <= 5 && num(s, /hardest wall ([\d.]+)/) <= 1, s.slice(0, 80)); }
+if (!part || part === 'sound') { const s = run('engine.js'); ok('engine sound model', s.includes('ok  ') && !s.includes('FAIL'), s.split('\n').filter(l => l.startsWith('FAIL')).join('; ')); }
+console.log(bad ? bad + ' failed' : 'all passed'); process.exit(bad ? 1 : 0);
