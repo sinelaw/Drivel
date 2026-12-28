@@ -1,0 +1,81 @@
+"""finishes and lamp drawings shared by all the cars"""
+from kit import *
+GLASS = ['#0a0f13', .04, 0]; BLACK = ['#08090a', .55, 0]; HOLE = ['#040505', .97, 0]; GLOSS = ['#07080a', .10, 0]; MESH = ['#0b0c0d', .6, .2]; SATIN = ['#24272a', .38, .4]; CHROME = ['#e6e8ea', .10, 1]; ALU = ['#a9adb0', .32, .9]; GAP = 'rgba(3,4,5,.88)'
+FRAME = ['#0d0e10', .30, 0]
+
+def window(c, v, P, trim=None, w=.012, seats=None):
+    """dark glass with a rubber edge and an optional bright surround, plus a hint of the cabin behind it"""
+    if trim: c.fill(v, outset(P, w), *trim)
+    c.fill(v, P, *GLASS)
+def bars(c, v, P, zs, w, col=SATIN, y=1.2):
+    for z in zs: c.line(v, [[-.02, z], [y, z]], w, col[0], col[1], col[2], clip=P)
+def bars_v(c, v, P, ys, w, col=SATIN, z=(0, 1.2)):
+    for y in ys: c.line(v, [[y, z[0]], [y, z[1]]], w, col[0], col[1], col[2], clip=P)
+def mesh(c, v, P, step=.022, w=.004, col='#2b2e31'):
+    y0, z0 = P.min(0); y1, z1 = P.max(0); y0 = max(y0, 0)
+    n = int((y1 - y0 + z1 - z0) / step) + 2; P = outset(P, -.020)
+    for k in range(n):
+        a = y0 - (z1 - z0) + k * step; c.line(v, [[a, z0], [a + z1 - z0, z1]], w, col, .75, 0, clip=P); c.line(v, [[a, z1], [a + z1 - z0, z0]], w, col, .75, 0, clip=P)
+def projector(c, v, p, r, clip=None, ring=True, glow=1.):
+    """a projector lamp: bright ring, dark throat, lit lens"""
+    if ring: c.dot(v, p, r * 1.28, '#c9cfd4', .14, .9, clip=clip)
+    c.dot(v, p, r * 1.10, '#101316', .2, .3, clip=clip); c.dot(v, p, r * .86, '#8f9ba5', .06, .5, clip=clip); c.dot(v, p, r * .70, '#b9c6cf', .05, .1, glow * .25, clip=clip); c.dot(v, p, r * .40, '#fbfdff', .05, 0, glow * .9, clip=clip)
+def bucket(c, v, P, edge='#0b0d0f', inside='#23282d'):
+    """the dark housing behind a clear lamp cover"""
+    c.fill(v, P, edge, .06, 0); c.fill(v, outset(P, -.008), inside, .07, .35)
+def screen(c, z0, z1, y0, y1, n=14):
+    """the windscreen outline seen from above, following the glass"""
+    a = [(float(c.CF(np.array(y), np.array(z0))), y) for y in np.linspace(0, y0, n)]; b = [(float(c.CF(np.array(y), np.array(z1))), y) for y in np.linspace(y1, 0, n)]
+    p = a + b; p = p + [(d, -y) for d, y in p[::-1]]; g = Polygon(p).buffer(0).buffer(-.03).buffer(.03); return np.array(g.exterior.coords)[:-1]
+def on_front(c, y, z, out=0.):
+    """point on the front face"""
+    d = float(c.F(np.array(float(y)), np.array(float(z)))); return [d - out, y, z]
+def on_rear(c, y, z, out=0.): d = float(c.R(np.array(float(y)), np.array(float(z)))); return [d + out, y, z]
+def surf(c, d, y, z, dirn):
+    """walk from a point along a direction (metres) until the body is met"""
+    p = np.array([d, y, z], float); u = np.array(dirn, float); u /= np.linalg.norm(u)
+    for _ in range(400):
+        f = float(c.field(*[np.array(q) for q in p]))
+        if f < .0008: break
+        p += u * max(f * .6, .0006)
+    return p
+def grille_bars(c, P, zs, r, col, kind, out=.0, n=18, flat=.6, y0=0.):
+    """real bars across an opening, following the curve of the nose"""
+    g = Polygon(P)
+    from shapely.geometry import LineString
+    for z in zs:
+        x = g.intersection(LineString([(0, z), (2, z)]))
+        if x.is_empty: continue
+        y1 = x.bounds[2]; f = c.F0 if hasattr(c, 'F0') else c.F
+        c.trim.tube([[float(f(np.array(y), np.array(z))) + .012 - out, y, z] for y in np.linspace(y0, y1, n)], r, col, kind, 5, flat)
+def mirror(c, d, y, z, sz=(.085, .105, .062), paint=True, foot=None, col=(12, 13, 14), ex=3.6):
+    """door mirror: painted shell, dark glass, stalk to the door"""
+    k = 6 if paint else 0; c.trim.ball([d, y, z], sz, (255, 255, 255), k, nu=20, nv=10, ex=ex); c.trim.ball([d + sz[0] * .55, y, z], (sz[0] * .52, sz[1] * .86, sz[2] * .82), (22, 28, 34), 2, nu=16, nv=6, ex=ex)
+    f = foot or [d - .02, y - .15, z - .09]; c.trim.tube([f, [(f[0] + d) / 2, (f[1] + y) / 2 + .01, (f[2] + z) / 2 - .012], [d, y - sz[1] * .4, z - sz[2] * .5]], .014, col, 1, 6)
+def wiper(c, a, b, side=0):
+    """from pivot a to tip b, both as [y, z] on the windscreen"""
+    p = [[float(c.CF(np.array(abs(y)), np.array(z))) - .012, y, z + .010] for y, z in zip(np.linspace(a[0], b[0], 7), np.linspace(a[1], b[1], 7))]; c.one.tube(p, .006, (9, 9, 10), 1, 4)
+
+def rim(c, v, P, r=.007, col=(228, 230, 232), kind=0, out=0., off=.002, step=3):
+    """a bead laid round an outline on the front or back face"""
+    from shapely.geometry import box
+    g = Polygon(outset(P, off)); cut = g.bounds[0] < -.001; P = np.array((g.intersection(box(0, -1, 3, 3)) if cut else g).exterior.coords)[:-1]
+    if cut: k = [i for i in range(len(P)) if P[i, 0] < 1e-6 and P[(i + 1) % len(P), 0] < 1e-6][0]; P = np.roll(P, -k - 1, 0)
+    else: P = np.r_[P, P[:1]]
+    q = [P[0]]
+    for a, b in zip(P[:-1], P[1:]):
+        n = max(1, int(np.hypot(*(b - a)) / .05)); q += [a + (b - a) * t / n for t in range(1, n + 1)]
+    q = np.array(q); f = (lambda y, z: (c.F0(y, z)) - out) if v == 'f' else (lambda y, z: (c.R0(y, z)) + out); c.trim.tube(np.c_[f(q[:, 0], q[:, 1]), q], r, col, kind, 6)
+def round_lamp(c, p, r, axis, ring=(228, 230, 232), glass=(200, 210, 216), deep=.0, kind=3, bulge=.45, lit=True):
+    """a round lamp standing in its own chrome ring"""
+    p, x = np.array(p, float), np.array(axis, float); x /= np.linalg.norm(x)
+    c.trim.lathe(p, x, [[-.05, r * 1.10], [.0, r * 1.13], [.014, r * 1.09], [.016, r * .98], [.004, r * .95]], ring, 0, 26); c.trim.ball(p + x * .002, (r * bulge, r * .97, r * .97), glass, kind, axis=x, cap=.5, nu=26, nv=6)
+    if lit: c.trim.ball(p + x * r * bulge + x * .001, (.003, r * .34, r * .34), (255, 250, 236), 4, axis=x, cap=.5, nu=14, nv=2)
+def handle(c, d0, d1, z, col=(228, 230, 232), kind=0, r=.008, rise=.004, out=.010):
+    d = np.linspace(d0, d1, 5); c.trim.tube([[q, float(c.S(np.array(q), np.array(z))) + out * np.sin(np.pi * (.12 + .76 * k / 4)), z + rise * k / 4] for k, q in enumerate(d)], r, col, kind, 6)
+def wing(c, d0, d1, w, z, th, col=(255, 255, 255), kind=6, rake=.03, n=7, bow=0., plan=0.):
+    """aerofoil across the car"""
+    t = np.linspace(0, 1, n); up = z + rake * t + th * np.sin(np.pi * t ** .6) * .6; lo = z + rake * t - th * np.sin(np.pi * t ** .8) * .5; ys = np.linspace(0, w, 9); f = lambda e: np.array([[[d0 + (d1 - d0) * q + plan * (y / w) ** 2, y, h - bow * (y / w) ** 2] for q, h in zip(t, e)] for y in ys])
+    c.trim.grid(f(up), col, kind); c.trim.grid(f(lo), col, kind, flip=True)
+    A = f(up)[-1]; B = f(lo)[-1][::-1]; c.trim.add(np.r_[A, B], np.tile([0, 1., 0], (2 * n, 1)), [[k, k + 1, 2 * n - 1 - k] for k in range(n - 1)] + [[k + 1, 2 * n - 2 - k, 2 * n - 1 - k] for k in range(n - 1)], col, kind)
+def tailpipe(c, y, z, r, out=.03): return [float(c.R(np.array(abs(y)), np.array(z))) + out, y, z, r]

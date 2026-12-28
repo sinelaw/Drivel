@@ -1,0 +1,158 @@
+"""Shape kit for the car bodies. A car is authored as a handful of surfaces, the way a designer sees it: a side surface, a top
+surface, a front and a back face, and the same again for the cabin. Each is a height function; the body is where they meet, with a
+chosen edge radius. Grilles, lamps and windows are outlines pressed into those surfaces and drawn on a sheet from the same points.
+Metres: d back from the nose, y out from the centre line, z up from the ground."""
+import numpy as np, base64, json, subprocess, os, struct
+from scipy.interpolate import PchipInterpolator
+from shapely.geometry import Polygon
+from skimage.measure import marching_cubes
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+exp, hyp = np.exp, np.hypot
+
+def cv(*p):
+    a = np.array(p, float); f = PchipInterpolator(a[:, 0], a[:, 1]); lo, hi = a[0, 0], a[-1, 0]
+    return lambda x: f(np.clip(x, lo, hi))
+def ss(a, b, x): t = np.clip((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t)
+def bell(x, c, w): return exp(-((x - c) / w) ** 2)
+def smax(a, b, k): h = np.maximum(k - np.abs(a - b), 0); return np.maximum(a, b) + h * h / (4 * k)
+def smin(a, b, k): return -smax(-a, -b, k)
+
+def rnd(pts, r=.02, sym=False):
+    """rounded outline; sym outlines touch y = 0 and are mirrored there so the centre stays flat"""
+    p = [tuple(q) for q in pts]
+    if sym: p = p + [(-a, b) for a, b in reversed(p)]
+    g = Polygon(p).buffer(0)
+    if r: g = g.buffer(-r, quad_segs=5).buffer(2 * r, quad_segs=5).buffer(-r, quad_segs=5)
+    if g.geom_type != 'Polygon': g = max(g.geoms, key=lambda q: q.area)
+    g = g.simplify(.0008); return np.array(g.exterior.coords)[:-1]
+def smooth(pts, n=8, closed=True):
+    """Catmull-Rom through the points"""
+    p = np.array(pts, float); m = len(p); out = []
+    for i in range(m if closed else m - 1):
+        a, b, c, d = (p[(i + k - 1) % m] if closed else p[min(max(i + k - 1, 0), m - 1)] for k in range(4))
+        for t in np.arange(n) / n: out.append(.5 * (2 * b + (c - a) * t + (2 * a - 5 * b + 4 * c - d) * t * t + (3 * b - a - 3 * c + d) * t ** 3))
+    if not closed: out.append(p[-1])
+    return np.array(out)
+def outset(P, r): g = Polygon(P).buffer(r, quad_segs=5); g = g if g.geom_type == 'Polygon' else max(g.geoms, key=lambda q: q.area); return np.array(g.simplify(.0006).exterior.coords)[:-1]
+
+def sdp(P, u, v):
+    """signed distance from an outline, negative inside"""
+    u, v = np.broadcast_arrays(u, v); sh = u.shape; u, v = u.ravel(), v.ravel(); d = np.full(u.shape, 1e9); ins = np.zeros(u.shape, bool)
+    for a, b in zip(P, np.roll(P, -1, 0)):
+        e = b - a; wx, wy = u - a[0], v - a[1]; t = np.clip((wx * e[0] + wy * e[1]) / max(e @ e, 1e-12), 0, 1); d = np.minimum(d, (wx - e[0] * t) ** 2 + (wy - e[1] * t) ** 2)
+        c = (a[1] <= v) != (b[1] <= v)
+        if abs(e[1]) > 1e-12: ins ^= c & (u < a[0] + (v - a[1]) / e[1] * e[0])
+    return (np.where(ins, -1, 1) * np.sqrt(d)).reshape(sh)
+def press(P, u, v, depth, edge=.012):
+    """0 outside an outline, falling to depth just inside it"""
+    if abs(depth) <= .010: return 0 * u * v                 # glass sits flush; its frame is drawn
+    return depth * ss(-.010, -.010 - edge, sdp(P, u, v))   # the wall falls inside the drawn outline, so the edge stays crisp
+
+class Trim:
+    """small separate parts. kinds: 0 chrome, 1 satin black, 2 gloss black, 3 lens glass, 4 lamp glow, 5 rubber, 6 paint, 7 red lens, 8 reverse lamp"""
+    def __init__(s): s.P, s.N, s.C, s.K, s.I, s.n = [], [], [], [], [], 0
+    def add(s, P, N, I, col, kind):
+        P, N = np.asarray(P, float), np.asarray(N, float); N = N / np.maximum(np.linalg.norm(N, axis=1, keepdims=True), 1e-9); I = np.asarray(I).reshape(-1, 3)
+        f = np.cross(P[I[:, 1]] - P[I[:, 0]], P[I[:, 2]] - P[I[:, 0]]); bad = (f * N[I].mean(1)).sum(1) < 0; I = I.copy(); I[bad] = I[bad][:, ::-1]
+        s.P.append(P); s.N.append(N); s.C.append(np.tile(col, (len(P), 1))); s.K.append(np.full(len(P), kind)); s.I.append(I + s.n); s.n += len(P)
+    def grid(s, G, col, kind, close=False, flip=False):
+        """a sheet of points [rows, cols, 3] with smooth normals"""
+        G = np.asarray(G, float); r, c = G.shape[:2]; du = np.gradient(G, axis=0) if r > 2 else np.repeat((G[1:] - G[:1]), r, 0); dv = np.gradient(G, axis=1) if not close else (np.roll(G, -1, 1) - np.roll(G, 1, 1)); N = np.cross(du, dv); N = -N if flip else N
+        I = []; m = c if close else c - 1
+        for i in range(r - 1):
+            for j in range(m): k, l = i * c + j, i * c + (j + 1) % c; I += [[k, l, k + c], [l, l + c, k + c]]
+        s.add(G.reshape(-1, 3), N.reshape(-1, 3), I, col, kind)
+    def tube(s, pts, r, col, kind, seg=6, flat=1.):
+        p = np.array(pts, float); t = np.gradient(p, axis=0) if len(p) > 2 else np.repeat(p[1:] - p[:1], 2, 0); t /= np.linalg.norm(t, axis=1, keepdims=True) + 1e-9
+        up = np.where(np.abs(t[:, 2:]) > .9, [[1., 0, 0]], [[0, 0, 1.]]); a = np.cross(t, up); a /= np.linalg.norm(a, axis=1, keepdims=True); b = np.cross(t, a); q = np.arange(seg) / seg * 2 * np.pi
+        N = a[:, None] * np.cos(q)[None, :, None] + b[:, None] * np.sin(q)[None, :, None]; G = p[:, None] + (a[:, None] * np.cos(q)[None, :, None] + b[:, None] * np.sin(q)[None, :, None] * flat) * r; I = []
+        for i in range(len(p) - 1):
+            for j in range(seg): k, l = i * seg + j, i * seg + (j + 1) % seg; I += [[k, l, k + seg], [l, l + seg, k + seg]]
+        s.add(G.reshape(-1, 3), N.reshape(-1, 3), I, col, kind)
+        for e, sg in ((0, -1), (-1, 1)): s.add(G[e], np.tile(t[e] * sg, (seg, 1)), [[0, k, k + 1] for k in range(1, seg - 1)], col, kind)
+    def ball(s, c, r, col, kind, axis=None, cap=1., nu=18, nv=8, ex=2.):
+        """ellipsoid; with an axis it is a dome facing that way. ex above 2 squares it off"""
+        r = np.broadcast_to(r, 3); u = np.arange(nu + 1) / nu * 2 * np.pi; v = np.linspace(0, np.pi * cap, nv + 1); f = lambda x: np.sign(x) * np.abs(x) ** (2 / ex)
+        G = np.stack([np.cos(v)[:, None] * np.ones(nu + 1), f(np.sin(v)[:, None] * np.cos(u)), f(np.sin(v)[:, None] * np.sin(u))], -1); N = G / r; G = G * r
+        if axis is not None: M = frame(axis); G, N = G @ M, N @ M
+        I = []
+        for i in range(nv):
+            for j in range(nu): k = i * (nu + 1) + j; I += [[k, k + 1, k + nu + 1], [k + 1, k + nu + 2, k + nu + 1]]
+        s.add((G + c).reshape(-1, 3), N.reshape(-1, 3), I, col, kind)
+    def lathe(s, c, axis, prof, col, kind, nu=24):
+        """profile of [distance along axis, radius]"""
+        p = np.array(prof, float); t = np.gradient(p, axis=0); u = np.arange(nu + 1) / nu * 2 * np.pi; M = frame(axis)
+        G = np.stack([p[:, :1] * np.ones(nu + 1), p[:, 1:] * np.cos(u), p[:, 1:] * np.sin(u)], -1) @ M + c; N = np.stack([-t[:, 1:] * np.ones(nu + 1), t[:, :1] * np.cos(u), t[:, :1] * np.sin(u)], -1) @ M; I = []
+        for i in range(len(p) - 1):
+            for j in range(nu): k = i * (nu + 1) + j; I += [[k, k + 1, k + nu + 1], [k + 1, k + nu + 2, k + nu + 1]]
+        s.add(G.reshape(-1, 3), N.reshape(-1, 3), I, col, kind)
+    def disc(s, c, axis, r, col, kind, nu=24): s.lathe(c, axis, [[0, r], [0.0004, r * .5], [0.0005, 1e-4]], col, kind, nu)
+    def slab(s, A, B, col, kind):
+        """solid between two matching outlines"""
+        A, B = np.array(A, float), np.array(B, float); m = len(A); ce = (A.mean(0) + B.mean(0)) / 2
+        for Q, O in ((A, B), (B, A)):
+            n = np.cross(Q[1] - Q[0], Q[2] - Q[0]); n = n if n @ (Q.mean(0) - O.mean(0)) > 0 else -n; s.add(Q, np.tile(n, (m, 1)), [[0, k, k + 1] for k in range(1, m - 1)], col, kind)
+        for i in range(m):
+            j = (i + 1) % m; Q = np.array([A[i], A[j], B[j], B[i]]); n = np.cross(Q[1] - Q[0], Q[3] - Q[0]); n = n if n @ (Q.mean(0) - ce) > 0 else -n; s.add(Q, np.tile(n, (4, 1)), [[0, 1, 2], [0, 2, 3]], col, kind)
+    def box(s, c, sz, col, kind, ax=None):
+        h = np.array(sz) / 2; q = np.array([[-1, -1], [1, -1], [1, 1], [-1, 1]]); A = np.c_[-np.ones(4), q] * h; B = np.c_[np.ones(4), q] * h
+        if ax is not None: M = frame(ax); A, B = A @ M, B @ M
+        s.slab(A + c, B + c, col, kind)
+def frame(a):
+    a = np.array(a, float); a /= np.linalg.norm(a); u = np.array([0, 0, 1.]) if abs(a[2]) < .9 else np.array([1., 0, 0]); b = np.cross(u, a); b /= np.linalg.norm(b); return np.array([a, b, np.cross(a, b)])
+
+class Car:
+    id = ''; L = 4.5; over = .9; wb = 2.6; RF = .39; RR = .39; HF = .35; HR = .35; TOP = 1.4; r_ts = .10; r_f = .10; r_r = .08; r_c = .10; r_cw = .10; r_j = .03; r_b = .03; tris = 9000; open = None; frontbox = None; rearbox = None; rearview = False; cabin = True
+    def __init__(s): s.art = []; s.trim = Trim(); s.one = Trim(); s.dF, s.dR = s.over, s.over + s.wb; s.setup()
+    # drawing: v is s, t, f or r
+    def fill(s, v, P, c, r=.5, m=0, g=0, clip=None): s.art.append([v, 0, P, 0, c, r, m, g, clip])
+    def line(s, v, P, w, c='#060708', r=.7, m=0, g=0, clip=None, curved=True, closed=False): s.art.append([v, 2 if closed else 1, smooth(P, 6, closed) if curved and len(P) > 2 else np.array(P, float), w, c, r, m, g, clip])
+    def dot(s, v, c, r, col, ro=.3, m=0, g=0, clip=None, sq=1.): q = np.arange(28) / 28 * 2 * np.pi; s.fill(v, np.c_[c[0] + np.cos(q) * r, c[1] + np.sin(q) * r * sq], col, ro, m, g, clip)
+    def arch(s, d, z, amp, lip=.10):
+        o = 0
+        for dw, R, H, a in ((s.dF, s.RF, s.HF, amp[0]), (s.dR, s.RR, s.HR, amp[1])): r = hyp(d - dw, (z - H)); o = o + a * exp(-(np.maximum(r - R, 0) / lip) ** 1.6) * ss(H - .30, H - .05, z)
+        return o
+    def parts(s, d, y, z):
+        """the surfaces: [side, top, end, bottom] of the body and of the cabin, as distances (negative inside)"""
+        n = lambda f, u, v: 1 / np.sqrt(1 + ((f(u + .004, v) - f(u - .004, v)) / .008) ** 2 + ((f(u, v + .004) - f(u, v - .004)) / .008) ** 2)
+        nn = lambda f, u, v: np.maximum(n(f, u, v), .25)
+        bs = (y - s.S(d, z)) * nn(s.S, d, z); bt = (z - s.T(d, y)) * nn(s.T, d, y); bf = (s.F(y, z) - d) * nn(s.F, y, z); br = (d - s.R(y, z)) * nn(s.R, y, z); bb = s.B(d, y) - z
+        B = [bs, bt, bf, br, bb]
+        if not s.cabin: return B, None
+        cs = (y - s.CS(d, np.maximum(z, s.belt)) + .9 * np.maximum(s.belt - z, 0)) * nn(s.CS, d, z); ct = (z - s.CT(d, y)) * nn(s.CT, d, y); cf = (s.CF(y, z) - d) * nn(s.CF, y, z); cr = (d - s.CR(y, z)) * nn(s.CR, y, z)
+        return B, [cs, ct, cf, cr]
+    def field(s, d, y, z, full=False):
+        B, C = s.parts(d, y, z); b = smax(B[0], B[1], s.r_ts); b = smax(b, B[2], s.r_f); b = smax(b, B[3], s.r_r); b = smax(b, B[4], s.r_b); o = b
+        if C: c = smax(C[0], C[1], s.r_c); c = smax(c, C[2], s.r_cw); c = smax(c, C[3], s.r_cw); c = np.maximum(c, .40 - z); o = smin(b, c, s.r_j)
+        o = s.carve(o, d, y, z)
+        if not full: return o
+        end = np.maximum(B[2], B[3]); W = np.stack(np.broadcast_arrays(B[0], np.maximum(B[1], B[4] - .02), end), -1)
+        if C: W2 = np.stack(np.broadcast_arrays(C[0], np.maximum(C[1], C[2]) if s.rearview else np.maximum(np.maximum(C[1], C[2]), C[3]), C[3] if s.rearview else C[3] * 0 - .1), -1); W = np.where((c < b)[..., None], W2, W)
+        return o, W
+    def carve(s, o, d, y, z): return o
+    def bake(s, h=.0125):
+        D, Y, Z = np.arange(-.04, s.L + .05, h), np.arange(0, 1.12, h), np.arange(.06, s.TOP + .06, h); V = s.field(D[:, None, None], Y[None, :, None], Z[None, None, :]); V = np.broadcast_to(V, (len(D), len(Y), len(Z))).astype(np.float32)
+        P, I, N, _ = marching_cubes(V, 0, spacing=(h, h, h)); P = P + [D[0], 0, Z[0]]
+        f = '/tmp/_car_%s' % s.id; P.astype('f4').tofile(f + '.p'); N.astype('f4').tofile(f + '.n'); I.astype('u4').tofile(f + '.i'); subprocess.run(['node', os.path.join(HERE, 'simplify.mjs'), f, str(s.tris)], check=True)
+        P = np.fromfile(f + '.p2', 'f4').reshape(-1, 3).astype(float); I = np.fromfile(f + '.i2', 'u4').reshape(-1, 3); mid = P[:, 1] < 1e-4
+        def grad(P, e=.0015): return np.stack([(s.field(*(P + np.eye(3)[k] * e).T) - s.field(*(P - np.eye(3)[k] * e).T)) / (2 * e) for k in range(3)], 1)
+        g = grad(P); l = (g ** 2).sum(1); st = np.clip(s.field(*P.T) / np.maximum(l, .2), -.006, .006); P = P - g * st[:, None]; P[mid, 1] = 0; g = grad(P, .003); g[mid, 1] = 0; N = g / np.linalg.norm(g, axis=1, keepdims=True)
+        fn = np.cross(P[I[:, 1]] - P[I[:, 0]], P[I[:, 2]] - P[I[:, 0]]); fl = (fn * N[I].mean(1)).sum(1) < 0; 
+        if fl.mean() > .5: I = I[:, ::-1]
+        W = s.field(*P.T, full=True)[1]; W = np.clip(W - W.max(1, keepdims=True), -.12, 0); return s.pack(P, N, W, I)
+    def pack(s, P, N, W, I):
+        b = lambda a, t: base64.b64encode(np.ascontiguousarray(a).astype(t).tobytes()).decode(); T = [s.trim, s.one]; q = lambda a, e, t: np.concatenate([np.zeros(e)] + a) if a else np.zeros(e, t)
+        def tr(t): return None if not t.P else dict(p=b(np.round(np.concatenate(t.P) * 5000), '<i2'), n=b(np.round(np.concatenate(t.N) * 127), 'i1'), c=b(np.clip(np.round(np.concatenate(t.C)), 0, 255), 'u1'), k=b(np.concatenate(t.K), 'u1'), i=b(np.concatenate(t.I), '<u2'))
+        art = [[v, k, [round(x * 1000) for x in np.asarray(P2).ravel().tolist()], round(w * 1000, 1), c, r, m, g] + ([[round(x * 1000) for x in np.asarray(cl).ravel().tolist()]] if cl is not None else []) for v, k, P2, w, c, r, m, g, cl in s.art]
+        out = dict(L=s.L, over=s.over, p=b(np.round(P * 5000), '<i2'), n=b(np.round(N * 127), 'i1'), w=b(np.round(W * 1000), 'i1'), i=b(I, '<u2'), trim=tr(s.trim), one=tr(s.one), art=art, **s.meta()); print(s.id, 'verts', len(P), 'tris', len(I), 'trim tris', sum(len(i) for t in T for i in t.I), 'KB', len(json.dumps(out)) // 1024, flush=True); return out
+    belt = .90; cut = .55; floor = .16; view = None; plate = None; exhaust = []; cock = 0
+    def meta(s): return dict(arch=[s.RF, s.RR], fb=s.frontbox, rb=s.rearbox, open=s.open, floor=s.floor, view=s.view, plate=s.plate_at(), exhaust=s.exhaust, cock=s.cock, cut=s.cut)
+    def plate_at(s):
+        y, z = np.meshgrid(np.linspace(0, .235, 7), s.plate[1] + np.linspace(-.06, .06, 5)); return [round(float(s.R(y, z).max()) + .007, 4), s.plate[1], 0]
+    def lips(s, r=.010, inset=.004, col=(255, 255, 255), kind=6):
+        """rolled edge round each wheel opening"""
+        for dw, R, H in ((s.dF, s.RF, s.HF), (s.dR, s.RR, s.HR)):
+            a = np.linspace(-.45, np.pi + .45, 40); d = dw - np.cos(a) * R; z = H + np.sin(a) * R; k = z > s.B(d, .8) + .012; d, z = d[k], z[k]; y = np.full(len(d), 1.10)
+            for _ in range(60): y = y - np.maximum(s.field(d + 0, y, z) * .8, 0)
+            s.trim.tube(np.c_[d, y - inset, z], r, col, kind, 6)

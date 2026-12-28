@@ -1,0 +1,271 @@
+/* The circuits: each is a smoothed closed path with elevation, camber, kerbs, grass, gravel and walls. The stunt park adds ramps and loops.
+   ground() is what the tyres feel; world.js draws its meshes from the same height function. */
+(function (root) {
+  const { hypot, sin, cos, atan2, min, max, abs, floor, round, sqrt, PI, sign, atan } = Math;
+  const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
+  const smooth = (a, b, v) => { v = clamp((v - a) / (b - a), 0, 1); return v * v * (3 - 2 * v); };
+  const DS = 2;
+  // x, y, height. Every circuit starts along y = 0, where the grandstand is.
+  const FOREST = [
+    [-300, 0, 0], [-100, 0, 0.5], [100, 0, 1.5], [300, 0, 3], [480, -6, 5], [600, -62, 7], [634, -170, 9], [648, -285, 13],
+    [715, -385, 18], [790, -490, 21], [765, -615, 23], [650, -668, 27], [535, -655, 30], [440, -705, 27], [385, -790, 20], [338, -858, 14], [306, -884, 12], [276, -868, 11], [266, -826, 10.5],
+    [256, -735, 10], [238, -640, 11], [212, -550, 14], [135, -465, 19], [100, -360, 20], [5, -292, 16], [-130, -300, 12], [-280, -332, 9],
+    [-430, -352, 7], [-560, -322, 5], [-606, -215, 3], [-545, -95, 1], [-430, -12, 0]
+  ];
+  const STUNT = [
+    [-300, 0, 0.4], [-150, 0, 0.4], [0, 0, 0.4], [150, 0, 0.4], [290, -4, 0.4], [405, -52, 0.4], [452, -150, 0.4], [455, -270, 0.4], [440, -390, 0.4], [370, -480, 0.4], [250, -505, 0.4], [120, -500, 0.4], [0, -498, 0.4], [-120, -500, 0.4],
+    [-240, -505, 0.4], [-330, -480, 0.4], [-370, -420, 0.4], [-440, -385, 0.4], [-505, -330, 0.4], [-520, -240, 0.4], [-515, -140, 0.4], [-480, -50, 0.4], [-400, -6, 0.4]
+  ];
+  const DRIFT = [
+    [-300, 0, 0], [-150, 0, 0], [0, 0, 1], [90, -2, 1.5], [170, -28, 2], [205, -95, 3], [160, -152, 4], [80, -150, 5], [5, -135, 6], [-62, -160, 7], [-78, -225, 7.5], [-25, -268, 7], [50, -262, 6], [120, -285, 5], [140, -350, 4], [90, -400, 3.5],
+    [10, -395, 4], [-70, -365, 5], [-150, -330, 6], [-185, -262, 6], [-170, -185, 5], [-215, -122, 4], [-290, -125, 3], [-345, -180, 2], [-410, -200, 1], [-462, -150, 0.5], [-455, -65, 0], [-395, -10, 0]
+  ];
+  /* A loop's road is narrower than the circuit, tightest at the top (rt) and gentlest at the bottom (rb), like a roller coaster. shift: how far
+     sideways it lets the car out, so that the way in and the way out do not meet; from: sideways offset of the road that leads in.
+     A jump's ramp is a parabola `up` m long and `h` m high, then a row of parked cars `gap` m long, then a landing slope `down` m long. v: a sensible speed. */
+  const TRACKS = [
+    { id: 'forest', name: 'Forest circuit', len: '3.9 km', blurb: 'Fast and flowing, with a long drop through the trees.', pts: FOREST, names: [[0.20, 'Quarry'], [0.33, 'Beacon'], [0.47, 'Long Drop'], [0.56, 'Millpond'], [0.71, 'Twist'], [0.90, 'Station']] },
+    { id: 'stunt', name: 'Stunt park', len: '2.9 km', blurb: 'Three loops, three jumps and banked bends. Only your speed presses you to a loop: lose too much on the climb and you fall.', pts: STUNT, bank: 22, maxBank: 0.32, lake: { x: -20, y: -245, rx: 185, ry: 105, z: -2.5 }, names: [[0.19, 'The Wall'], [0.40, 'Bus Stop'], [0.58, 'Kink'], [0.86, 'Last Bank']],
+      loops: [{ at: [453, -190], shift: 15, from: -15, v: 31 }, { at: [40, -499], shift: 15, from: 0, v: 31 }, { at: [-62, -499], shift: -15, from: 15, v: 31 }],
+      jumps: [{ at: [-90, 0], up: 46, h: 1.55, gap: 7.8, down: 75, v: 31 }, { at: [250, -505], up: 42, h: 1.45, gap: 5.9, down: 66, v: 28 }, { at: [-517, -190], up: 44, h: 1.5, gap: 7.8, down: 70, v: 30 }] },
+    { id: 'drift', name: 'Drift course', len: '2.3 km', blurb: 'Tight linked bends on soaking tarmac, so the tail slides at lower speeds. Points for angle and speed.', pts: DRIFT, soaked: true, grip: 0.62, wide: 1.5, blur: 4, lake: { x: 345, y: -330, rx: 120, ry: 110, z: 1.5 }, names: [[0.21, 'First Flick'], [0.40, 'Switchback'], [0.56, 'Pine Bend'], [0.80, 'Long Slide']] },
+    /* pts here only draws the small picture in the menu: the road itself comes from roadgen.js */
+    { id: 'endless', name: 'Endless roads', len: 'No limits', open: true, blurb: 'Open country without end in every direction: main roads, byroads, gravel tracks and junctions. Mountains, sea cliffs, beaches, forest, farmland and red desert. Go where you like.', pts: [[0, 0], [60, 10], [90, 50], [40, 75], [30, 110], [90, 125], [150, 105], [175, 140], [120, 170], [110, 210], [170, 225], [235, 205], [260, 245]] }
+  ];
+
+  function build(id = 'forest', seed = 1, low = false) {
+    const def = TRACKS.find(t => t.id === id); if (def.open) { const T = (root.RoadGen || require('./roadgen.js')).build(seed, low ? 6.4 : 4); T.def = def; return T; }
+    const PTS = def.pts, n = PTS.length, raw = [];
+    for (let i = 0; i < n; i++) {
+      const a = PTS[(i + n - 1) % n], b = PTS[i], c = PTS[(i + 1) % n], d = PTS[(i + 2) % n];
+      for (let k = 0; k < 60; k++) {
+        const t = k / 60, t2 = t * t, t3 = t2 * t;
+        raw.push([0, 1, 2].map(j => 0.5 * (2 * b[j] + (c[j] - a[j]) * t + (2 * a[j] - 5 * b[j] + 4 * c[j] - d[j]) * t2 + (3 * b[j] - a[j] - 3 * c[j] + d[j]) * t3)));
+      }
+    }
+    const resample = (P, ds) => {
+      const N = P.length, acc = [0]; for (let i = 0; i < N; i++) { const a = P[i], b = P[(i + 1) % N]; acc.push(acc[i] + hypot(b[0] - a[0], b[1] - a[1])); }
+      const L = acc[N], M = round(L / ds), out = []; let j = 0;
+      for (let i = 0; i < M; i++) { const s = i * L / M; while (acc[j + 1] < s) j++; const u = (s - acc[j]) / (acc[j + 1] - acc[j]), a = P[j], b = P[(j + 1) % N]; out.push(a.map((v, k) => v + (b[k] - v) * u)); }
+      return [out, L / M];
+    };
+    const blur = (P, r, times, dims) => {
+      for (let q = 0; q < times; q++) {
+        const N = P.length, sum = dims.map(k => { let s = 0; for (let j = -r; j <= r; j++) s += P[(j + N) % N][k]; return s; }), out = P.map(p => p.slice());
+        for (let i = 0; i < N; i++) dims.forEach((k, a) => { out[i][k] = sum[a] / (2 * r + 1); sum[a] += P[(i + r + 1) % N][k] - P[(i - r + N) % N][k]; });
+        P = out;
+      }
+      return P;
+    };
+    let [P] = resample(raw, DS); P = blur(P, def.blur || 7, 3, [0, 1]); P = blur(P, 22, 3, [2]);
+    let ds; [P, ds] = resample(P, DS);
+    const ribs = def.loops ? addLoops(P, ds, def.loops) : null; if (ribs) P = ribs.P;
+    const N = P.length, F = () => new Float32Array(N), T = { N, ds, length: N * ds, x: F(), y: F(), z: F(), tx: F(), ty: F(), k: F(), bank: F(), hw: F(), wl: F(), wr: F(), kl: F(), kr: F(), gl: F(), gr: F() };
+    for (let i = 0; i < N; i++) { T.x[i] = P[i][0]; T.y[i] = P[i][1]; T.z[i] = P[i][2]; const a = P[(i + N - 1) % N], b = P[(i + 1) % N], l = hypot(b[0] - a[0], b[1] - a[1]); T.tx[i] = (b[0] - a[0]) / l; T.ty[i] = (b[1] - a[1]) / l; }
+    T.def = def; T.rib = new Uint8Array(N); T.loops = []; T.RB = []; if (ribs) { T.loops = ribs.loops; T.RB = ribs.RB; for (const q of T.loops) for (let i = q.a; i <= q.b; i++) { T.tx[i] = q.t[0]; T.ty[i] = q.t[1]; if (i < q.b) T.rib[i] = q.k + 1; } }
+    const at = (A, i) => A[(i % N + N) % N];
+    for (let i = 0; i < N; i++) { let d = atan2(at(T.ty, i + 2), at(T.tx, i + 2)) - atan2(at(T.ty, i - 2), at(T.tx, i - 2)); if (d > PI) d -= 2 * PI; if (d < -PI) d += 2 * PI; T.k[i] = d / (4 * ds); }
+    const avg = (A, r) => { const o = F(); for (let i = 0; i < N; i++) { let s = 0; for (let j = -r; j <= r; j++) s += at(A, i + j); o[i] = s / (2 * r + 1); } return o; };
+    const ks = avg(T.k, 12), kw = avg(T.k, 22), ahead = F();
+    for (let i = 0; i < N; i++) { let s = 0; for (let j = 0; j < 40; j++) s += at(T.k, i - j); ahead[i] = s / 40; }   // run-off sits after the turn-in
+    for (let i = 0; i < N; i++) {
+      T.bank[i] = clamp(-ks[i] * (def.bank || 5.5), -(def.maxBank || 0.07), def.maxBank || 0.07);   // camber leans into the turn
+      const s = i * ds, start = s < 520 || s > T.length - 260; T.hw[i] = (start ? 7 : 6) + (def.wide || 0);
+      const o = clamp(abs(kw[i] + ahead[i]) / 2 * 1900, 0, 20), left = kw[i] + ahead[i] < 0;
+      T.wl[i] = T.hw[i] + 6 + (left ? o : 0); T.wr[i] = T.hw[i] + 6 + (left ? 0 : o);
+      T.kl[i] = smooth(0.004, 0.007, abs(ks[i])); T.kr[i] = T.kl[i];
+      T.gl[i] = left ? smooth(6, 12, o) : 0; T.gr[i] = left ? 0 : smooth(6, 12, o);
+    }
+    T.jumps = (def.jumps || []).map((j, k) => { let b = 1e9, lip = 0; for (let i = 0; i < N; i++) { const q = hypot(T.x[i] - j.at[0], T.y[i] - j.at[1]); if (!T.rib[i] && q < b) { b = q; lip = i; } } return { ...j, k, lip, s: lip * ds }; });
+    T.jn = new Uint8Array(N); T.near = new Uint8Array(N);                         // near: the road is narrow and walled in by a loop or a ramp
+    for (const j of T.jumps) { const a = floor(j.up / ds) + 1, b = floor((j.gap + j.down) / ds) + 2; for (let i = -a; i <= b; i++) T.jn[(j.lip + i + N) % N] = j.k + 1; for (let i = -a - 8; i <= b; i++) T.near[(j.lip + i + N) % N] = 1; }
+    for (const q of T.loops) for (let i = q.a - 24; i <= q.b + 20; i++) { const m = (i + N) % N; T.near[m] = 1; T.hw[m] = LOOPW; T.bank[m] = 0; }
+    for (let i = 0; i < N; i++) if (T.near[i]) { T.wl[i] = T.wr[i] = T.hw[i] + 1.1; T.gl[i] = T.gr[i] = T.kl[i] = T.kr[i] = 0; }
+    T.hw = avg(T.hw, 15); T.wl = avg(T.wl, 12); T.wr = avg(T.wr, 12); T.bank = avg(T.bank, 10); T.kl = avg(T.kl, 4); T.kr = avg(T.kr, 4);
+    T.sm = ks;
+    for (const q of T.loops) for (let i = q.a - 8; i <= q.b + 6; i++) { T.hw[i] = LOOPW; T.wl[i] = T.wr[i] = LOOPW + (T.rib[i] ? 9 : 0.5); T.bank[i] = T.sm[i] = T.k[i] = 0; }
+    if (T.loops.length) T.sm = avg(T.sm, 3);
+
+    const hint = new Int32Array(12), loc = { i: 0, u: 0, d: 0, s: 0 };
+    T.locate = (x, y, slot, out) => {
+      let i = hint[slot], moved = 0;
+      for (let k = 0; k < 60; k++) {
+        const a = (x - T.x[i]) * T.tx[i] + (y - T.y[i]) * T.ty[i];
+        if (a > ds * 1.001) { const m = max(1, min(40, floor(a / ds * 0.8))); i = (i + m) % N; moved += m; } else if (a < 0) { const m = max(1, min(40, floor(-a / ds * 0.8))); i = (i - m + N) % N; moved += m; } else break;
+      }
+      let dx = x - T.x[i], dy = y - T.y[i];
+      if (dx * dx + dy * dy > 3600) { let b = 1e12; for (let j = 0; j < N; j += 4) { const q = (x - T.x[j]) ** 2 + (y - T.y[j]) ** 2; if (q < b) { b = q; i = j; } } dx = x - T.x[i]; dy = y - T.y[i]; }
+      hint[slot] = i;
+      const j = (i + 1) % N, u = clamp((dx * T.tx[i] + dy * T.ty[i]) / ds, 0, 1), px = T.x[i] + (T.x[j] - T.x[i]) * u, py = T.y[i] + (T.y[j] - T.y[i]) * u;
+      const tx = T.tx[i] + (T.tx[j] - T.tx[i]) * u, ty = T.ty[i] + (T.ty[j] - T.ty[i]) * u;
+      out.i = i; out.u = u; out.s = (i + u) * ds; out.d = -(x - px) * ty + (y - py) * tx; out.tx = tx; out.ty = ty; return out;
+    };
+    /* On a circuit with loops the search follows the road in three dimensions, and looks further when a point has left the road. */
+    if (T.loops.length) T.locate = (x, y, slot, out, z) => {
+      let i = hint[slot];
+      const along = i => { const q = T.RB[i]; return T.rib[i] && z !== undefined ? (x - q.p[0]) * q.t[0] + (y - q.p[1]) * q.t[1] + (z - q.p[2]) * q.t[2] : (x - T.x[i]) * T.tx[i] + (y - T.y[i]) * T.ty[i]; };
+      const walk = () => { for (let k = 0; k < 60; k++) { const a = along(i), far = !T.rib[i] && !T.rib[(i + 24) % N] && !T.rib[(i - 24 + N) % N] ? 24 : 1; if (a > ds * 1.008) i = (i + max(1, min(far, floor(a / ds * 0.8)))) % N; else if (a < 0) i = (i - max(1, min(far, floor(-a / ds * 0.8))) + N) % N; else break; } };
+      walk(); let lost = false;
+      if (T.rib[i] && z !== undefined) { rib(i, x, y, z, RQ); lost = RQ.h > 5 || RQ.h < -1.5 || abs(RQ.d) > LOOPW + 2; } else lost = (x - T.x[i]) ** 2 + (y - T.y[i]) ** 2 > 900;
+      if (lost) { let b = 1e12, zz = z === undefined ? T.z[i] : z; for (let j = 0; j < N; j += 2) { const q = T.rib[j] ? T.RB[j].p : null, D = q ? (x - q[0]) ** 2 + (y - q[1]) ** 2 + (zz - q[2]) ** 2 : (x - T.x[j]) ** 2 + (y - T.y[j]) ** 2 + (zz - T.z[j]) ** 2; if (D < b) { b = D; i = j; } } walk(); }
+      hint[slot] = i; const j = (i + 1) % N;
+      if (T.rib[i]) { rib(i, x, y, z === undefined ? T.RB[i].p[2] : z, RQ); out.i = i; out.u = RQ.u; out.s = (i + RQ.u) * ds; out.d = RQ.d; out.h = RQ.h; out.rib = RQ.h > -1.5 && RQ.h < 5 && abs(RQ.d) < LOOPW + 0.25; out.tx = T.tx[i]; out.ty = T.ty[i]; return out; }
+      const dx = x - T.x[i], dy = y - T.y[i], u = clamp((dx * T.tx[i] + dy * T.ty[i]) / ds, 0, 1), px = T.x[i] + (T.x[j] - T.x[i]) * u, py = T.y[i] + (T.y[j] - T.y[i]) * u, tx = T.tx[i] + (T.tx[j] - T.tx[i]) * u, ty = T.ty[i] + (T.ty[j] - T.ty[i]) * u;
+      out.i = i; out.u = u; out.s = (i + u) * ds; out.d = -(x - px) * ty + (y - py) * tx; out.tx = tx; out.ty = ty; out.rib = false; return out;
+    };
+    /* Where a point sits against the loop's surface between nodes i and i + 1: how far along (u), across (d) and above it (h), with the local axes */
+    const RQ = { u: 0, d: 0, h: 0, p: [0, 0, 0], t: [0, 0, 0], n: [0, 0, 0], l: [0, 0, 0] };
+    const frame = T.frame = (i, u, o) => {
+      const A = T.RB[i], B = T.RB[i + 1], u2 = u * u, u3 = u2 * u, a = 2 * u3 - 3 * u2 + 1, b = (u3 - 2 * u2 + u) * ds, c = 3 * u2 - 2 * u3, e = (u3 - u2) * ds, a1 = 6 * u2 - 6 * u, b1 = 3 * u2 - 4 * u + 1, e1 = 3 * u2 - 2 * u, { p, t, n, l } = o;
+      for (let k = 0; k < 3; k++) { p[k] = a * A.p[k] + b * A.t[k] + c * B.p[k] + e * B.t[k]; t[k] = a1 * (A.p[k] - B.p[k]) / ds + b1 * A.t[k] + e1 * B.t[k]; n[k] = A.n[k] + (B.n[k] - A.n[k]) * u; }
+      const q = 1 / hypot(t[0], t[1], t[2]); t[0] *= q; t[1] *= q; t[2] *= q; const w = n[0] * t[0] + n[1] * t[1] + n[2] * t[2]; for (let k = 0; k < 3; k++) n[k] -= w * t[k]; const m = 1 / hypot(n[0], n[1], n[2]); n[0] *= m; n[1] *= m; n[2] *= m;
+      l[0] = n[1] * t[2] - n[2] * t[1]; l[1] = n[2] * t[0] - n[0] * t[2]; l[2] = n[0] * t[1] - n[1] * t[0]; return o;
+    };
+    const rib = T.ribAt = (i, x, y, z, o) => {
+      let u = clamp(((x - T.RB[i].p[0]) * T.RB[i].t[0] + (y - T.RB[i].p[1]) * T.RB[i].t[1] + (z - T.RB[i].p[2]) * T.RB[i].t[2]) / ds, 0, 1); for (let q = 0; q < 2; q++) { frame(i, u, o); u = clamp(u + ((x - o.p[0]) * o.t[0] + (y - o.p[1]) * o.t[1] + (z - o.p[2]) * o.t[2]) / ds, 0, 1); }
+      const dx = x - o.p[0], dy = y - o.p[1], dz = z - o.p[2]; o.u = u; o.h = dx * o.n[0] + dy * o.n[1] + dz * o.n[2]; o.d = dx * o.l[0] + dy * o.l[1] + dz * o.l[2]; return o;
+    };
+    /* extra height on a jump, s metres round the lap. roofs: count the roofs of the parked cars as ground */
+    const jump = (k, s, roofs) => { const j = T.jumps[k]; let x = s - j.s; if (x > T.length / 2) x -= T.length; if (x < -T.length / 2) x += T.length; if (x <= -j.up) return 0; if (x <= 0) return j.h * ((x + j.up) / j.up) ** 2; const roof = roofs ? j.h - 0.3 : 0; if (x < 0.5) return j.h + (roof - j.h) * x / 0.5; if (x < j.gap - 0.5) return roof; if (x < j.gap) return roof + (j.h - 0.05 - roof) * (x - j.gap + 0.5) / 0.5; const e = (x - j.gap) / j.down; return e >= 1 ? 0 : (j.h - 0.05) * (1 - e * e * (3 - 2 * e)); };
+    T.inGap = i => { if (!T.jn[i]) return null; const j = T.jumps[T.jn[i] - 1], x = (i - j.lip) * ds; return x > 0 && x < j.gap ? j : null; };
+    T.height = (i, u, d, look) => {
+      const j = (i + 1) % N, L = A => A[i] + (A[j] - A[i]) * u, hw = L(T.hw), ad = abs(d), s = (i + u) * ds;
+      if (T.rib[i]) return L(T.z) - 0.05;
+      let z = L(T.z) + L(T.bank) * clamp(d, -hw - 1.3, hw + 1.3); if (T.jn[i]) z += jump(T.jn[i] - 1, s, !look);
+      if (ad < hw) return z + 0.0022 * sin(s * 1.9 + d * 0.9) * sin(s * 0.37 + 1) + 0.0035 * sin(s * 0.61 + d * 0.3);
+      const kerb = d > 0 ? L(T.kl) : L(T.kr), e = ad - hw;
+      if (e < 1.3 && kerb > 0.02) z += kerb * (0.055 * sin(PI * min(1, e / 1.3)) + 0.010 * (sin(s * 5.2) > 0 ? 1 : 0) * smooth(0, 0.3, e));
+      const g = smooth(0.9, 3, e);
+      return z + g * (0.022 * sin(s * 1.13 + d * 0.4) + 0.018 * sin(s * 0.47 - d * 1.3) - 0.03) + (e > 4 ? min(0.5, (e - 4) * 0.02) : 0);
+    };
+    T.vis = (i, u, d) => T.height(i, u, d, true);                                  // what is drawn: the parked cars are separate, so the gap shows as a gap
+    T.ground = (x, y, slot, o, Z) => {
+      const l = T.locate(x, y, slot, loc, Z); o.rib = false;
+      if (T.rib[l.i]) {
+        if (l.rib && Z !== undefined) { o.rib = true; o.h = l.h; o.z = Z; [o.nx, o.ny, o.nz] = RQ.n; o.mu = LOOPMU; o.crr = 0.012; o.surf = 0; return o; }
+        o.z = T.z[l.i] - 0.05; o.nx = o.ny = 0; o.nz = 1; o.mu = 0.75; o.crr = 0.02; o.surf = 2; return o;      // the concrete pad under the loop
+      }
+      const i = l.i, j = (i + 1) % N, u = l.u, d = l.d;
+      const z = T.height(i, u, d), zs = u < 0.85 ? (T.height(i, u + 0.12, d) - z) / (0.12 * ds) : (z - T.height(i, u - 0.12, d)) / (0.12 * ds), zd = (T.height(i, u, d + 0.06) - z) / 0.06;
+      const nx = -(zs * l.tx - zd * l.ty), ny = -(zs * l.ty + zd * l.tx), q = 1 / sqrt(nx * nx + ny * ny + 1);
+      o.z = z; o.nx = nx * q; o.ny = ny * q; o.nz = q;
+      const hw = T.hw[i], e = abs(d) - hw, kerb = d > 0 ? T.kl[i] : T.kr[i];
+      if (e < 0) { o.surf = 0; o.mu = 1; o.crr = 0.012; }
+      else if (e < 1.3 && kerb > 0.3) { o.surf = 1; o.mu = 0.94; o.crr = 0.014; }
+      else {
+        const gravel = e > 4.5 && (d > 0 ? T.gl[i] : T.gr[i]) > 0.5;
+        if (gravel) { o.surf = 3; o.mu = 0.52; o.crr = 0.24; } else { o.surf = 2; o.mu = 0.48; o.crr = 0.055; }
+      }
+      return o;
+    };
+    /* Push the car back if any low corner is through a wall. Returns the hardest impact speed. */
+    const L2 = {};
+    T.walls = car => {
+      let hit = 0; const R = car.R, p = car.p;
+      for (let c = 0; c < 4; c++) {
+        const b = car.corners[c], x = p[0] + R[0] * b[0] + R[1] * b[1] + R[2] * b[2], y = p[1] + R[3] * b[0] + R[4] * b[1] + R[5] * b[2], z = p[2] + R[6] * b[0] + R[7] * b[1] + R[8] * b[2];
+        T.locate(x, y, 4 + c, L2, z);
+        if (T.rib[L2.i]) { if (L2.rib || L2.h > -1 && L2.h < 2.5 && abs(L2.d) < LOOPW + 1) { const l = RQ.l, e = abs(L2.d) - LOOPW, q = L2.d > 0 ? -1 : 1; if (e > 0) hit = max(hit, car.collide(c, q * l[0], q * l[1], e, q * l[2])); } continue; }   // side rails
+        const wl = T.wl[L2.i], wr = T.wr[L2.i];
+        if (L2.d > wl) hit = max(hit, car.collide(c, L2.ty, -L2.tx, L2.d - wl)); else if (L2.d < -wr) hit = max(hit, car.collide(c, -L2.ty, L2.tx, -L2.d - wr));
+      }
+      return hit;
+    };
+    T.place = (car, s, d = 0) => {
+      const i = floor(((s / ds) % N + N) % N); hint.fill(i);
+      car.reset(T.x[i] - T.ty[i] * d, T.y[i] + T.tx[i] * d, atan2(T.ty[i], T.tx[i]));
+    };
+
+    /* Racing line: relax the path towards minimum curvature inside the track edges */
+    const M = floor(N / 2), off = new Float32Array(M), X = new Float64Array(M), Y = new Float64Array(M);
+    for (const step of [16, 8, 4, 2, 1]) for (let it = 0; it < 220; it++) for (let m = 0; m < M; m++) {
+      const i = m * 2, a = (m - step + M) % M, b = (m + step) % M, nx = -T.ty[i], ny = T.tx[i];
+      const ax = T.x[a * 2] - T.ty[a * 2] * off[a], ay = T.y[a * 2] + T.tx[a * 2] * off[a], bx = T.x[b * 2] - T.ty[b * 2] * off[b], by = T.y[b * 2] + T.tx[b * 2] * off[b];
+      const w = T.near[i] ? 0.2 : T.hw[i] - 1.25, t = ((ax + bx) / 2 - T.x[i]) * nx + ((ay + by) / 2 - T.y[i]) * ny; off[m] = clamp(off[m] + (t - off[m]) * 0.9, -w, w);
+    }
+    for (let q = 0; q < 3; q++) { const c = off.slice(); for (let m = 0; m < M; m++) off[m] = (c[(m + M - 1) % M] + 2 * c[m] + c[(m + 1) % M]) / 4; }
+    for (let m = 0; m < M; m++) { X[m] = T.x[m * 2] - T.ty[m * 2] * off[m]; Y[m] = T.y[m * 2] + T.tx[m * 2] * off[m]; }
+    const lk = new Float32Array(M), seg = new Float32Array(M);
+    for (let m = 0; m < M; m++) {
+      const a = (m - 3 + M) % M, b = (m + 3) % M, x1 = X[m] - X[a], y1 = Y[m] - Y[a], x2 = X[b] - X[m], y2 = Y[b] - Y[m];
+      let d = atan2(y2, x2) - atan2(y1, x1); if (d > PI) d -= 2 * PI; if (d < -PI) d += 2 * PI; lk[m] = d / ((hypot(x1, y1) + hypot(x2, y2)) / 2); seg[m] = hypot(X[(m + 1) % M] - X[m], Y[(m + 1) % M] - Y[m]);
+    }
+    for (const q of T.loops) for (let m = floor(q.a / 2) - 5; m <= q.b / 2 + 5; m++) { lk[m] = 0; seg[m] = 2 * ds; }
+    T.line = { M, off, x: X, y: Y, k: lk, seg };
+    /* How fast this car can take each point of the line: cornering limit, then a backwards pass for braking */
+    T.speeds = (car, margin = 0.93) => {
+      const s = car.spec, g = 9.81 * car.grip, lat = s.real.skid[0] * margin, v = new Float32Array(M), stop = 27.78 ** 2 / 2 / (s.real.stop100[0] * 1.04) * car.grip * margin;
+      const df = 0.6 * (s.ClF + s.ClR) / s.mass;
+      for (let m = 0; m < M; m++) { const k = max(abs(lk[m]), 1e-5), den = k - lat * df * car.grip; v[m] = den > 1e-5 ? min(95, sqrt(lat * g / den)) : 95; }
+      for (const q of T.loops) for (let m = floor(q.a / 2) - 4; m <= q.b / 2 + 1; m++) v[m] = q.v; for (const j of T.jumps) for (let m = -8; m <= 0; m++) v[(floor(j.lip / 2) + m + M) % M] = min(j.v, v[(floor(j.lip / 2) + m + M) % M]);
+      for (let q = 0; q < 2; q++) for (let m = M - 1; m >= 0; m--) {
+        const b = (m + 1) % M, used = min(1, (v[b] * v[b] * abs(lk[m])) / (lat * g)), dz = (T.z[(b * 2) % N] - T.z[m * 2]) / seg[m];
+        v[m] = min(v[m], sqrt(v[b] ** 2 + 2 * (stop * sqrt(max(0.06, 1 - used * used)) + 9.81 * dz) * seg[m]));
+      }
+      return v;
+    };
+    T.names = def.names;
+    /* A car put back on the road near a loop or a jump needs a run-up */
+    T.safe = s => { for (const f of [...T.loops.map(q => [q.a * ds, q.b * ds]), ...T.jumps.map(j => [j.s, j.s + j.gap + 6])]) { const x = s - f[0]; if (x > -110 && s < f[1] + 4) return (f[0] - 170 + T.length) % T.length; } return s; };
+    return T;
+  }
+
+  /* Cut the path where each loop stands and splice in a road that climbs, turns over and comes down to one side.
+     The loop is a helix wound on a barrel of changing radius, so a car that enters straight needs no steering to follow it. */
+  const LOOPW = 4.2, LOOPMU = 0.6;                                                 // smooth painted steel: well below tarmac
+  function addLoops(P, ds, specs) {
+    const N0 = P.length, rb = 26, rt = 13, near = q => { let b = 1e9, k = 0; P.forEach((p, i) => { const d = hypot(p[0] - q[0], p[1] - q[1]); if (d < b) { b = d; k = i; } }); return k; };
+    const L = specs.map((q, k) => ({ ...q, k, c: near(q.at) })), out = [], RB = [], loops = [], lerp = (a, b, u) => a + (b - a) * u, S = (a, b, v) => smooth(a, b, v);
+    const dir = L.map(q => { const a = P[(q.c + N0 - 6) % N0], b = P[(q.c + 6) % N0], l = hypot(b[0] - a[0], b[1] - a[1]); return [(b[0] - a[0]) / l, (b[1] - a[1]) / l]; });
+    const off = i => { let k = 0; while (k < L.length && i >= L[k].c) k++; const was = k ? L[k - 1].from + L[k - 1].shift : 0, end = k ? L[k - 1].c : -999, next = k < L.length ? L[k].from : 0; return k < L.length ? (was === next ? was : lerp(was, next, S(L[k].c - 80, L[k].c - 16, i))) : lerp(was, 0, S(end + 16, end + 80, i)); };
+    const side = (i, o) => { const a = P[(i + N0 - 1) % N0], b = P[(i + 1) % N0], l = hypot(b[0] - a[0], b[1] - a[1]); return [P[i % N0][0] - (b[1] - a[1]) / l * o, P[i % N0][1] + (b[0] - a[0]) / l * o, P[i % N0][2]]; };
+    const lay = (pts, last) => { const acc = [0]; for (let i = 1; i < pts.length; i++) acc.push(acc[i - 1] + hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1])); const n = round(acc[acc.length - 1] / ds); let j = 0; for (let i = 0; i < n + (last ? 1 : 0); i++) { const s = i * acc[acc.length - 1] / n; while (j < acc.length - 2 && acc[j + 1] < s) j++; const u = (s - acc[j]) / (acc[j + 1] - acc[j]); out.push(pts[j].map((v, k) => lerp(v, pts[j + 1][k], u))); } };
+    let run = [P[0]], from = 1;
+    for (const q of L) {
+      for (let i = from; i < q.c; i++) run.push(side(i, off(i)));
+      const t = dir[q.k], l = [-t[1], t[0]], b = P[q.c], P0 = [b[0] + l[0] * q.from, b[1] + l[1] * q.from, b[2]]; run.push(P0); lay(run, false);
+      /* the shape: heading angle f against distance c round the barrel */
+      const C = [[0, 0, 0, 0]]; { let f = 0, a = 0, z = 0, c = 0; const h = 0.002; while (f < 2 * PI) { const r = rt + (rb - rt) * ((1 + cos(f)) / 2) ** 2; a += cos(f) * h * r; z += sin(f) * h * r; c += h * r; f += h; C.push([c, f, a, z]); } }
+      const total = C[C.length - 1][0], aT = C[C.length - 1][2]; let al = 0; for (let k = 0; k < 40; k++) al = Math.asin(clamp((q.shift + sin(al) * aT) / total, -0.5, 0.5));   // cos(al)*S*sin(al) - sin(al)*aT = shift, with S = total/cos(al)
+      const len = total / cos(al), n = round(len / ds), sc = n * ds / len, ec = [cos(al) * t[0] - sin(al) * l[0], cos(al) * t[1] - sin(al) * l[1]], ea = [sin(al) * t[0] + cos(al) * l[0], sin(al) * t[1] + cos(al) * l[1]], a0 = out.length; let j = 0;
+      for (let i = 0; i <= n; i++) {
+        const c = total * i / n; while (j < C.length - 2 && C[j + 1][0] < c) j++; const u = clamp((c - C[j][0]) / (C[j + 1][0] - C[j][0]), 0, 1), f = i === n ? 2 * PI : lerp(C[j][1], C[j + 1][1], u), a = lerp(C[j][2], C[j + 1][2], u) * sc, z = i === n ? 0 : lerp(C[j][3], C[j + 1][3], u) * sc, w = c / cos(al) * sin(al) * sc;
+        RB[a0 + i] = { p: [P0[0] + ec[0] * a + ea[0] * w, P0[1] + ec[1] * a + ea[1] * w, P0[2] + z], t: [cos(al) * cos(f) * ec[0] + sin(al) * ea[0], cos(al) * cos(f) * ec[1] + sin(al) * ea[1], cos(al) * sin(f)], n: [-sin(f) * ec[0], -sin(f) * ec[1], cos(f)] };
+        if (i < n) out.push([RB[a0 + i].p[0], RB[a0 + i].p[1], P0[2]]);
+      }
+      loops.push({ k: q.k, a: a0, b: a0 + n, v: q.v, t, l, base: P0[2], ec, ea, shift: q.shift, mid: RB[a0 + (n >> 1)].p });
+      const E = RB[a0 + n].p, fwd = (E[0] - b[0]) * t[0] + (E[1] - b[1]) * t[1]; run = [[E[0], E[1], P0[2]]]; from = q.c; while (((P[from % N0][0] - b[0]) * t[0] + (P[from % N0][1] - b[1]) * t[1]) < fwd + 1) from++;
+    }
+    for (let i = from; i < N0; i++) run.push(side(i, off(i))); run.push(P[0]); lay(run, false); return { P: out, RB, loops };
+  }
+
+  /* Autopilot: follows the racing line and speed profile using the same controls a player has */
+  class Driver {
+    constructor(track, car, margin) { this.t = track; this.c = car; this.v = track.speeds(car, margin); if (track.pace) track.pace.driver = this; this.m = 0; this.i = 0; this.at = { i: 0 }; this.fr = { u: 0, d: 0, h: 0, p: [0, 0, 0], t: [0, 0, 0], n: [0, 0, 0], l: [0, 0, 0] }; }
+    find(near) {
+      if (this.t.steer) { const q = this.t.pace; q.m = this.m; this.t.steer(q, near); this.m = q.m; }                    // on the road network the way ahead is made as it is needed
+      const l = this.t.line, c = this.c; let b = 1e12, r = near ? 25 : l.M, best = this.m;
+      for (let k = near ? -8 : 0; k < r; k++) { const m = ((this.m + k) % l.M + l.M) % l.M, q = (l.x[m] - c.p[0]) ** 2 + (l.y[m] - c.p[1]) ** 2; if (q < b) { b = q; best = m; } }
+      this.m = best; return sqrt(b);
+    }
+    drive(dt) {
+      const l = this.t.line, c = this.c, M = l.M, T = this.t; if (T.loops.length) { T.locate(c.p[0], c.p[1], 9, this.at, c.p[2]); this.m = floor(this.at.i / 2) % M; } else if (this.find(true) > 30) this.find(false);
+      for (const q of T.loops) if (this.at.i >= q.a - 14 && this.at.i <= q.b + 3) {              // on a loop "straight on" is along the ribbon, whichever way up it is
+        const i = this.at.i, on = T.rib[i] ? T.ribAt(i, c.p[0], c.p[1], c.p[2], this.fr) : { t: [q.t[0], q.t[1], 0], l: [q.l[0], q.l[1], 0], d: this.at.d }, R = c.R, dot = a => R[0] * a[0] + R[3] * a[1] + R[6] * a[2], psi = atan2(dot(on.l), dot(on.t));
+        const st = clamp(-(on.d * 0.035 + psi * 0.8 + c.o[2] * 0.08) / (c.spec.steerLock * PI / 180), -1, 1); c.in.steer += clamp(st - c.in.steer, -dt * 3.5, dt * 3.5); const e = q.v - c.speed; c.in.throttle = clamp(e * 0.6 + 0.4, 0, 1); c.in.brake = e < -2 && !T.rib[i] ? clamp(-(e + 2) * 0.2, 0, 1) : 0; if (c.gear < 1) c.shift(1); return;
+      }
+      const v = max(3, c.speed), look = 5 + v * 0.36, yaw = c.yaw; let m = this.m, acc = 0; while (acc < look && !T.rib[m * 2 % T.N]) { acc += l.seg[m]; m = (m + 1) % M; }
+      const dx = l.x[m] - c.p[0], dy = l.y[m] - c.p[1], D = hypot(dx, dy), al = atan2(dy, dx) - yaw, a = atan2(sin(al), cos(al));
+      const L = c.spec.wheelbase, kd = 2 * sin(a) / D, want = atan(kd * L) + kd * v * v * 0.0011;
+      const beta = atan2(c.vb[1], max(3, c.vb[0]));
+      const st = (want + 0.055 * (kd * v - c.o[2]) + min(0, 0) + beta * 0.35 * smooth(0.05, 0.12, abs(beta))) / (c.spec.steerLock * PI / 180);
+      c.in.steer += clamp(clamp(st, -1, 1) - c.in.steer, -dt * 3.5, dt * 3.5);
+      let q = this.m, ah = 0; while (ah < v * 0.13) { ah += l.seg[q]; q = (q + 1) % M; }
+      const e = min(this.v[q], this.cap || 99) - c.speed, side = min(1, abs(c.gs[1]) / (c.spec.real.skid[0] * c.grip));
+      c.in.throttle = clamp(e * 0.6 + 0.25, 0, 1 - 0.55 * side ** 3); c.in.brake = e < -0.5 ? clamp(-(e + 0.5) * 0.33, 0, 1) : 0; if (c.in.brake > 0) c.in.throttle = 0;
+      if (c.gear < 1) c.shift(1);
+    }
+  }
+  const api = { build, Driver, TRACKS };
+  root.Track = api; if (typeof module !== 'undefined') module.exports = api;
+})(typeof window !== 'undefined' ? window : globalThis);

@@ -1,0 +1,289 @@
+/* Game loop, input, cameras and display. The physics runs in 1 ms steps, whatever the frame rate. */
+{
+  const $ = id => document.getElementById(id), { sin, cos, PI, min, max, abs, atan, atan2, hypot, floor, sqrt, sign, exp } = Math, clamp = Phys.clamp;
+  const store = { get(k, d) { try { return JSON.parse(localStorage.getItem('drivel.' + k)) ?? d; } catch (e) { return d; } }, set(k, v) { try { localStorage.setItem('drivel.' + k, JSON.stringify(v)); } catch (e) { } } };
+  const coarse = matchMedia('(pointer: coarse)').matches, low = coarse || (navigator.hardwareConcurrency || 8) <= 4;
+  const opt = Object.assign({ car: 'mx5', track: 'forest', auto: true, abs: true, tc: true, esc: true, line: false, weather: '', sound: true, mph: false, tele: true, cam: 0, fx: true, black: true }, store.get('opt', {}));
+  if (!Weather.TYPES[opt.weather]) opt.weather = opt.wet ? 'rain' : 'clear'; delete opt.wet; if (!opt.skies) { opt.skies = 1; if (opt.weather === 'clear') opt.weather = 'mixed'; store.set('opt', opt); } const climate = new Weather.Climate(opt.weather); let roar = null;
+  if (!Track.TRACKS.some(t => t.id === opt.track)) opt.track = 'forest'; if (!CARS.some(c => c.id === opt.car)) opt.car = 'mx5';
+  let renderer, scene, camera, T, world, car, model, driver, marks, puffs, sound, glare, mode = 'menu', pilot = false, acc = 0, orbit = 0.4; const body = new Body();
+  let people = null;
+  const lap = { t: 0, on: false, valid: true, prev: 0, last: null, trace: [], best: null, ref: null }, L = {}, keys = new Set(), touch = { steer: 0, gas: 0, brake: 0, hand: 0, ui: coarse };
+  /* soaked: the road is wet, from rain or because the course is watered */
+  const soaked = () => climate.p.water > 0.5 || !!(T && T.def.soaked) && !white(), white = () => climate.p.snow > 0.5, grip = () => min(T.def.grip || 1, climate.p.grip), kind = () => opt.weather === 'clear' || opt.weather === 'rain' && T.def.soaked ? '' : '.' + (opt.weather === 'rain' ? 'wet' : opt.weather), bestKey = () => 'best.' + opt.car + (opt.track === 'forest' ? '' : '.' + opt.track) + kind(), driftKey = () => 'drift.' + opt.track + '.' + opt.car + kind();
+  /* The autopilot plans for the grip there is, and slows for deep water, gusts and what it can see */
+  let planned = 0; const plan = () => { const g = car.grip, c = climate.p; car.grip = g * c.plan; if (!driver || driver.c !== car || driver.t !== T) driver = Track.pilot(T, car, 0.92); else { const m = driver.m; driver = Track.pilot(T, car, 0.92); driver.m = m; if (pilot) driver.find(false); } car.grip = g; driver.cap = c.cap; planned = g * c.plan; };
+  const forecast = () => { car.grip = grip(); car.wind = climate.wind; car.film = climate.p.film > 0.02 ? climate.film : null; if (driver) driver.cap = climate.p.cap; if (driver && (pilot || world && world.line.visible) && abs(car.grip * climate.p.plan - planned) > (T.endless ? 0.08 : 0.05)) plan(); };          // a new plan takes a moment, so only for those who look at it
+  /* On the endless road the drawing origin (T.O) moves along with the car, so that numbers stay small. */
+  const v3 = (x, y, z) => T && T.O ? new THREE.Vector3(x - T.O[0], z, T.O[1] - y) : new THREE.Vector3(x, z, -y);
+
+  /* menu */
+  /* each track shows its own outline, drawn from the points it is built from */
+  const outline = t => { const P = t.pts, x0 = min(...P.map(p => p[0])), x1 = max(...P.map(p => p[0])), y0 = min(...P.map(p => p[1])), y1 = max(...P.map(p => p[1])), k = 1 / max(x1 - x0, y1 - y0), q = P.map(p => [((p[0] - (x0 + x1) / 2) * k * 44 + 26), (26 - (p[1] - (y0 + y1) / 2) * k * 44)]), n = q.length; let d = ''; q.forEach((b, i) => { if (t.open && i === n - 1) return; const at = k => t.open ? q[clamp(k, 0, n - 1)] : q[(k + n) % n], a = at(i - 1), c = at(i + 1), e = at(i + 2), f = v => v.toFixed(1); d += (i ? '' : `M${f(b[0])} ${f(b[1])}`) + `C${f(b[0] + (c[0] - a[0]) / 6)} ${f(b[1] + (c[1] - a[1]) / 6)} ${f(c[0] - (e[0] - b[0]) / 6)} ${f(c[1] - (e[1] - b[1]) / 6)} ${f(c[0])} ${f(c[1])}`; }); return `<svg viewBox="0 0 52 52" aria-hidden="true"><path d="${d}${t.open ? '' : 'Z'}"/></svg>`; };
+  $('tracks').insertAdjacentHTML('beforeend', Track.TRACKS.map(t => `<label class="plate"><input type="radio" name="track" id="track-${t.id}" value="${t.id}">${outline(t)}<b>${t.name}</b><span>${t.len}</span></label>`).join(''));
+  $('weathers').insertAdjacentHTML('beforeend', Object.entries(Weather.TYPES).map(([k, w]) => `<label class="plate"><input type="radio" name="weather" id="weather-${k}" value="${k}"><b>${w.name}</b><span>${w.note}</span></label>`).join(''));
+  $('cars').insertAdjacentHTML('beforeend', CARS.map(c => `<label class="plate"><input type="radio" name="car" id="car-${c.id}" value="${c.id}"><i class="chip" style="background-color:#${c.look.colour.toString(16).padStart(6, '0')}"></i><b>${c.name}</b><span>${c.layout}</span></label>`).join(''));
+  const RESULT = { mx5: 6.6, ctr: 5.9, gt3: 3.5, gtr: 3.2, sup: 2.9, drf: 5.9 };                       // 0-100 km/h as measured in test/validate.js
+  const showSpec = () => { const c = CARS.find(c => c.id === opt.car), kw = max(...c.engine.curve.map(([r, t]) => r <= c.engine.redline ? r * t / 9549 : 0)); $('spec').innerHTML = `<p>${c.blurb} ${c.swap ? 'Based on the ' + c.basis + ', with ' + c.swap + '.' : 'Built from ' + c.basis + ' figures.'}</p><dl><div><dt>Power</dt><dd>${Math.round(kw * 1.341)} hp</dd></div><div><dt>Weight</dt><dd>${c.mass - 80} kg</dd></div><div><dt>0–100 km/h</dt><dd>${RESULT[c.id]} s</dd></div><div><dt>Engine</dt><dd>${c.engineName}</dd></div></dl>`; };
+  const flags = { oauto: 'auto', oabs: 'abs', otc: 'tc', oesc: 'esc', oline: 'line', osound: 'sound', omph: 'mph', oblack: 'black', ofx: 'fx' };
+  const syncMenu = () => { $('car-' + opt.car).checked = $('track-' + opt.track).checked = $('weather-' + opt.weather).checked = true; for (const k in flags) $(k).checked = opt[flags[k]]; $('unit').textContent = opt.mph ? 'mph' : 'km/h'; showSpec(); $('tnote').textContent = Track.TRACKS.find(t => t.id === opt.track).blurb; };
+  /* A drift car comes with traction and stability control off. The driver's own choice returns with the next car. */
+  const carAids = () => { const a = CARS.find(c => c.id === opt.car).aids; if (a && !opt.kept) { opt.kept = { tc: opt.tc, esc: opt.esc }; Object.assign(opt, a); } else if (!a && opt.kept) { Object.assign(opt, opt.kept); opt.kept = null; } applyAids(); };
+  $('tracks').addEventListener('change', e => { opt.track = e.target.value; store.set('opt', opt); syncMenu(); if (renderer) loadTrack(); });
+  $('weathers').addEventListener('change', e => { opt.weather = e.target.value; store.set('opt', opt); climate.set(opt.weather); if (T) { world.sky.set(climate); forecast(); plan(); newLap(true); loadBest(); marks.last.fill(null); } });
+  /* What the phone can keep up with. 0 is everything; then glare goes, then mist and grass, then sharpness, a step at a time. It is remembered, and the next visit tries one step better. */
+  const full = min(devicePixelRatio || 1, low ? 1.5 : 2), lowest = 2 + Math.ceil(Math.log(0.75 / full) / Math.log(0.82)); let level = clamp((store.get('level', 0) | 0) - 1, 0, lowest);
+  const applyFx = () => { if (glare) { glare.on = opt.fx && level < 1; world.nature.setExtras(opt.fx && level < 2); if (people) people.cap = level < 2 ? people.most ??= people.cap : 6; const r = max(min(0.75, full), full * 0.82 ** max(0, level - 2)); if (r !== ratio) { ratio = r; resize(); } } };
+  const applyAids = () => { if (car) { car.aids.auto = opt.auto; car.aids.abs = opt.abs; car.aids.tc = opt.tc || pilot; car.aids.esc = opt.esc || pilot; } if (world) world.line.visible = opt.line && mode === 'drive'; };
+  $('cars').addEventListener('change', e => { opt.car = e.target.value; carAids(); store.set('opt', opt); syncMenu(); showSpec(); if (T) { spawn(); if (mode === 'pause') { mode = 'menu'; $('drive').textContent = 'Drive'; } } });
+  for (const k in flags) $(k).addEventListener('change', e => { opt[flags[k]] = e.target.checked; store.set('opt', opt); $('unit').textContent = opt.mph ? 'mph' : 'km/h'; applyAids(); if (k === 'ofx') { level = 0; store.set('level', 0); applyFx(); } });
+  $('drive').onclick = () => start(false); $('watch').onclick = () => start(true); syncMenu();
+
+  /* set-up */
+  const loadBest = () => { if (T.endless) { trip.best = trip.saved = store.get('farthest', 0); lap.best = lap.ref = null; showDrift(); return; } const b = store.get(bestKey(), null); lap.best = b && b.t; lap.ref = b && b.trace; $('best').textContent = fmt(lap.best); drift.best = store.get(driftKey(), 0); drift.total = 0; showDrift(); };
+  const fmt = t => t == null ? '–' : `${floor(t / 60)}:${(t % 60).toFixed(3).padStart(6, '0')}`;
+  const newLap = clear => { lap.t = 0; lap.valid = true; lap.auto = false; lap.trace = []; if (clear) { lap.on = false; } $('delta').textContent = ''; };
+  function spawn() {
+    const spec = CARS.find(c => c.id === opt.car); if (model) { model.free(); world.W.remove(model.group); model.group.traverse(o => { if (o.geometry) o.geometry.dispose(); }); }
+    car = new Phys.Car(spec, T.ground); forecast(); applyAids(); model = CarModel.build(spec, spec.look.colour); world.W.add(model.group); plan();
+    if (sound) { sound.dispose(); sound = roar = null; } body.wake(); T.place(car, T.start ?? T.length - 14, 0); lap.prev = T.start ?? T.length - 14; trip.from = trip.far = 0; trip.at = null; trip.own = 0; trip.zone = ''; lap.last = null; $('last').textContent = '–'; newLap(true); loadBest(); for (let i = 0; i < 400; i++) car.step(0.001); camInit = false; marks.last.fill(null);
+  }
+  const boot = () => {
+    if (!window.THREE) { $('drive').textContent = 'Could not load the 3D library'; return; }
+    try { renderer = new THREE.WebGLRenderer({ canvas: $('view'), antialias: false, powerPreference: 'high-performance' }); } catch (e) { $('drive').textContent = 'This browser has no 3D graphics'; return; }
+    renderer.debug.checkShaderErrors = false;                                         // asking after each one makes the phone wait for it
+    /* A phone may take the graphics memory away while another app is in front. Then everything drawn in advance has to be drawn again. */
+    $('view').addEventListener('webglcontextlost', () => { gone ||= { d: car && mode !== 'menu' ? keep() : null }; pause(); });
+    $('view').addEventListener('webglcontextrestored', () => { const g = gone; gone = null; Forest.forget(); People.forget(); build(g && g.d && g.d.seed || undefined); if (g && g.d) restore(g.d); });
+    renderer.shadowMap.enabled = true; renderer.shadowMap.type = low ? THREE.PCFShadowMap : THREE.PCFSoftShadowMap; renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 0.92;
+    camera = new THREE.PerspectiveCamera(50, 1, 0.15, 9500); glare = new Nature.Glare(renderer); build();
+    $('drive').disabled = $('watch').disabled = false; $('drive').textContent = 'Drive'; 
+    addEventListener('resize', resize); if (!window.__manual) requestAnimationFrame(frame);
+  };
+  /* one circuit with its scenery and crowd. The last one is thrown away first, so a phone never holds two. */
+  function build(seed = 1 + floor(Math.random() * 1e6)) {
+    if (world) { people = null; if (model) model.free(); world.dispose(); model = null; } T = Track.build(opt.track, seed, low); scene = new THREE.Scene(); world = (T.endless ? Country : World).make(renderer, scene, T, low); marks = new World.Marks(world.W); puffs = new World.Puffs(world.W); climate.set(opt.weather, T); world.sky.set(climate); applyFx(); spawn(); world.boards(driver.v); settleDown(); drawMapBase(); resize(); applyAids();
+    $('klast').textContent = T.endless ? 'Height' : 'Last'; $('kbest').textContent = T.endless ? 'Farthest' : 'Best'; $('watch').textContent = T.endless ? 'Watch the drive' : 'Watch a lap';
+    if (T.endless) { world.settle(v3(...car.p), low ? 1800 : 2500); return; }                               // no crowd out there
+    const mine = scene; setTimeout(() => { if (mine === scene) People.load({ scene, renderer, T, low, land: world.land, U: world.nature.U }).then(p => { if (mine === scene) { people = p; applyFx(); } }); }, 60);
+  }
+  /* Scenery never moves, so three.js need not work out thousands of positions again for every frame. */
+  const settleDown = () => { scene.updateMatrixWorld(true); scene.matrixAutoUpdate = world.W.matrixAutoUpdate = false; for (const o of world.W.children) if (o !== model.group && o !== marks.mesh && o !== puffs.mesh && o !== world.line) o.traverse(q => { q.matrixAutoUpdate = q.matrixWorldAutoUpdate = false; }); };
+  let building = 0;
+  function loadTrack() { const n = ++building; mode = 'menu'; $('drive').disabled = $('watch').disabled = true; $('drive').textContent = 'Preparing the track'; setTimeout(() => { if (n !== building) return; build(); $('drive').disabled = $('watch').disabled = false; $('drive').textContent = 'Drive'; }, 80); }
+  let ratio = 0; const resize = () => { const w = innerWidth, h = innerHeight; renderer.setPixelRatio(ratio); renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix(); puffs.mat.uniforms.h.value = h * ratio; };
+  function start(auto) {
+    const fresh = mode === 'menu'; keys.clear(); mode = 'drive'; pilot = auto; document.body.classList.remove('menu'); $('hud').hidden = false; $('touch').hidden = !touch.ui; $('tup').hidden = $('tdown').hidden = opt.auto; $('tele').hidden = !opt.tele; car.in.throttle = car.in.brake = 0; if (auto) { opt.cam = opt.cam === 0 ? 0 : opt.cam; driver.find(false); }
+    awake(true); frames = slow = 0; applyAids(); if (opt.sound && !sound) try { sound = new Sound(car.spec); } catch (e) { sound = null; } if (sound) sound.ctx.resume(); $('view').focus(); if (fresh) say(auto ? touch.ui ? 'Autopilot is driving. Move the pedal slider to take over.' : 'Autopilot is driving. Press O to take over.' : touch.ui ? 'Slide your left thumb to steer' : T.endless ? 'W or ↑ to go. The roads never end.' : 'W or ↑ to go. Your lap starts at the line.', 3.5);
+  }
+  function pause() { if (mode !== 'drive') return; mode = 'pause'; awake(false); $('grey').hidden = $('dark').hidden = true; shownLoss = -1; letGo(); document.body.classList.add('menu'); $('hud').hidden = $('touch').hidden = true; $('drive').textContent = 'Resume'; if (sound) sound.update(car, 0, false); world.line.visible = false; syncMenu(); $('drive').focus(); }
+  /* keep the screen on while driving, where the browser allows it */
+  let lock = null; const awake = on => { if (!on) { lock?.then(l => l && l.release()).catch(() => { }); lock = null; } else if (!lock) try { lock = navigator.wakeLock?.request('screen').catch(() => null); } catch (e) { } };
+  let msgT = 0; const say = (t, s = 2) => { $('msg').textContent = t; $('msg').classList.add('on'); msgT = s; };
+  const reset = auto => { if (auto === true) body.still(); else body.wake(); T.locate(car.p[0], car.p[1], 11, L, car.p[2]); let at = T.safe(L.s); const q = auto === true && pilot && T.loops.find(q => abs(q.a * T.ds - 170 - at) < 1); if (q && q === fell) at = q.b * T.ds + 6; fell = q && q !== fell ? q : null; T.place(car, at, 0); down = 0; fall = 0; drift.run = 0; lap.valid = false; acc = 0; camInit = false; marks.last.fill(null); if (pilot) driver.find(false); };
+
+  /* input */
+  const once = { KeyC: () => { opt.cam = (opt.cam + 1) % 4; store.set('opt', opt); camInit = false; say(['Chase', 'Driver', 'Bonnet', 'Trackside'][opt.cam], 0.9); }, KeyT: () => { opt.tele = !opt.tele; $('tele').hidden = !opt.tele; store.set('opt', opt); }, KeyL: () => { opt.line = !opt.line; applyAids(); store.set('opt', opt); }, KeyO: () => { pilot = !pilot; drift.run = drift.total = 0; applyAids(); if (pilot) driver.find(false); car.in.throttle = car.in.brake = 0; say(pilot ? 'Autopilot on' : 'You have control', 1.2); }, KeyR: reset, KeyP: pause, Escape: pause, KeyQ: () => man(-1), KeyE: () => man(1) };
+  const man = d => { if (!car.aids.auto) car.shift(car.gear + d); };
+  addEventListener('keydown', e => { if (e.ctrlKey || e.metaKey || e.altKey) return; if (mode !== 'drive') { if (mode === 'pause' && (e.code === 'KeyP' || e.code === 'Escape')) start(pilot); return; } if (/^(Arrow|Space)/.test(e.code)) e.preventDefault(); if (!e.repeat && once[e.code]) once[e.code](); keys.add(e.code); });
+  addEventListener('keyup', e => keys.delete(e.code)); addEventListener('blur', () => { keys.clear(); letGo(); }); document.addEventListener('visibilitychange', () => { if (document.hidden) pause(); });
+  /* Buttons act when the finger lands: browsers drop the click event while another finger is held down. */
+  const tap = (id, f) => { $(id).addEventListener('pointerdown', e => { if (e.button) return; e.preventDefault(); f(); $('view').focus({ preventScroll: true }); }); $(id).addEventListener('click', e => { if (e.detail === 0) f(); }); };
+  tap('bcam', once.KeyC); tap('breset', reset); $('bpause').onclick = pause; $('bpause').addEventListener('pointerup', e => { if (e.pointerType === 'touch') { e.preventDefault(); pause(); } }); tap('tup', () => man(1)); tap('tdown', () => man(-1));
+
+  /* Touch. Each finger is followed by its own id, so steering, pedals and handbrake work together. */
+  const fingers = (el, f) => { const on = new Map(), go = e => { on.set(e.pointerId, e); f(on); }, end = e => { if (on.delete(e.pointerId)) f(on); }; el.addEventListener('pointerdown', e => { e.preventDefault(); try { el.setPointerCapture(e.pointerId); } catch (x) { } go(e); }); el.addEventListener('pointermove', e => { if (on.has(e.pointerId)) go(e); }); for (const n of ['pointerup', 'pointercancel', 'lostpointercapture']) el.addEventListener(n, end); return () => { on.clear(); f(on); }; };
+  /* Steering is measured from where the thumb lands, so there is no need to look down for the middle of the pad. */
+  let steerId = null, origin = 0;
+  const freeSteer = fingers($('tsteer'), on => {
+    const el = $('tsteer'), knob = el.firstElementChild; if (!on.has(steerId)) steerId = null; el.classList.toggle('on', on.size > 0); if (!on.size) { touch.steer = 0; knob.style.transform = ''; knob.style.setProperty('--r', '0deg'); return; }
+    const b = el.getBoundingClientRect(), half = b.width / 2, reach = min(half * 0.84, 84), first = steerId == null; if (first) steerId = on.keys().next().value; const x = on.get(steerId).clientX - b.left - half; if (first) origin = clamp(x, -half * 0.3, half * 0.3);
+    const d = clamp((x - origin) / reach, -1, 1); touch.steer = -sign(d) * abs(d) ** 1.35; knob.style.transform = `translateX(${clamp(origin + d * reach, -half + 34, half - 34)}px)`; knob.style.setProperty('--r', `${d * 115}deg`);
+  });
+  /* One slider for both pedals: above the middle is gas, below it is brake, with a narrow band between where the car coasts.
+     Let go and it springs back to the middle. Two fingers can hold both ends at once, for launch control. */
+  const freePedals = fingers($('tpedals'), on => {
+    const el = $('tpedals'), b = el.getBoundingClientRect(), mid = b.height * 0.55, dead = b.height * 0.035, end = 18; let gas = 0, br = 0, at = mid;
+    for (const e of on.values()) { at = clamp(e.clientY - b.top, end, b.height - end); gas = max(gas, clamp((mid - dead - at) / (mid - dead - end), 0, 1)); br = max(br, clamp((at - mid - dead) / (b.height - end - mid - dead), 0, 1)); }
+    touch.gas = gas ** 1.25; touch.brake = br; el.classList.toggle('on', on.size > 0); el.style.setProperty('--y', on.size ? `${at}px` : '55%'); $('tgas').style.setProperty('--f', gas); $('tbrake').style.setProperty('--f', br);
+  });
+  const freeHand = fingers($('thand'), on => { touch.hand = on.size ? 1 : 0; $('thand').classList.toggle('on', on.size > 0); });
+  function letGo() { freeSteer(); freePedals(); freeHand(); }
+  const showTouch = () => { touch.ui = true; document.body.classList.add('touch'); if (mode === 'drive') $('touch').hidden = false; };
+  if (coarse) showTouch(); else addEventListener('pointerdown', e => { if (e.pointerType === 'touch' && !touch.ui) showTouch(); }, true);
+  for (const n of ['touchstart', 'touchmove', 'contextmenu', 'gesturestart']) for (const id of ['touch', 'view']) $(id).addEventListener(n, e => e.preventDefault(), { passive: false });
+  let revT = 0, padPrev = [];
+  function controls(dt) {
+    const k = (...c) => c.some(x => keys.has(x)), i = car.in; let st = (k('KeyA', 'ArrowLeft') ? 1 : 0) - (k('KeyD', 'ArrowRight') ? 1 : 0), gas = k('KeyW', 'ArrowUp') ? 1 : 0, br = k('KeyS', 'ArrowDown') ? 1 : 0, hb = max(k('Space') ? 1 : 0, touch.hand), analog = false;
+    if (touch.steer) { st = touch.steer; analog = true; } gas = max(gas, touch.gas); br = max(br, touch.brake);
+    let gp = null; try { gp = [...(navigator.getGamepads?.() || [])].find(g => g && g.connected); } catch (e) { }
+    if (gp) { const x = gp.axes[0] || 0, b = n => gp.buttons[n]?.value || 0; if (abs(x) > 0.06) { st = -sign(x) * ((abs(x) - 0.06) / 0.94) ** 1.6; analog = true; } gas = max(gas, b(7)); br = max(br, b(6)); hb = max(hb, b(0)); [[4, () => man(-1)], [5, () => man(1)], [3, once.KeyC], [1, reset]].forEach(([n, f]) => { if (b(n) > 0.5 && !padPrev[n]) f(); padPrev[n] = b(n) > 0.5; }); }
+    if (opt.black && body.out > 0) { if (!pilot) i.throttle = i.brake = i.steer = i.handbrake = 0; return; }      // nobody is holding the controls
+    if (pilot) { if (gas || br || st) { pilot = false; drift.run = drift.total = 0; applyAids(); say('You have control', 1.2); } else return; }
+    /* In a slide the front wheels swing towards the way the car is travelling, as they do when a driver lets the wheel run. */
+    /* Full lock at speed would only skid the front tyres, so a key press asks for the most the tyres can use. */
+    const s = car.spec, v = max(1, abs(car.vb[0])), lock = s.steerLock * PI / 180, use = min(lock, atan(s.wheelbase * s.real.skid[0] * 9.81 * car.grip / (v * v)) + (s.tyre.apkF * PI / 180) * 1.05);
+    const beta = car.vb[0] > 5 ? atan2(car.vb[1], car.vb[0]) : 0, caught = clamp((abs(beta) - 0.05) * 12, 0, 1), self = s.selfSteer, help = clamp((beta * (self ? 1.1 : 0.80) - car.o[2] * 0.16) * caught, self ? -0.9 : -0.55, self ? 0.9 : 0.55), want = clamp((st * use * (self ? 1 - 0.3 * caught : 1) + help) / lock, -1, 1);
+    const rate = max(caught * (self ? 8 : 5), (analog ? 4.5 : st === 0 ? 2.8 : sign(st) !== sign(i.steer) ? 3.6 : 1.5) * (analog ? 1 : clamp(use / lock * 1.6, 0.22, 1))); i.steer += clamp(want - i.steer, -rate * dt, rate * dt);
+    if (car.aids.auto) { if (car.gear >= 0 && br > 0.4 && gas < 0.1 && car.vb[0] < 0.5) { revT += dt; if (revT > 0.35) car.shift(-1); } else if (car.gear < 0 && gas > 0.2 && br < 0.1 && car.vb[0] > -1) car.shift(1); else revT = 0; if (car.gear < 0 || car.shiftT > 0 && car.nextGear < 0) [gas, br] = [br * 0.6, gas]; }
+    i.throttle += clamp(gas - i.throttle, -dt * 9, dt * (analog || gp || touch.gas ? 12 : 5)); i.brake += clamp(br - i.brake, -dt * 12, dt * (gp ? 14 : touch.brake ? 9 : 5.5)); i.handbrake = hb;
+  }
+
+  /* one slice of simulated time */
+  function advance(dt) {
+    controls(dt); const news = climate.tick(dt, ...car.p); if (news) say(news, 2.5); forecast(); acc = min(acc + dt, 0.1); let hit = 0, n = 0, knock = 0;
+    while (acc >= 0.001) { if (pilot && n % 5 === 0) driver.drive(0.005); car.step(0.001); if (T.wear) for (const w of car.w) if (w.g.hole && w.Fz > 0) knock = max(knock, abs(w.cv)); if (n % 2 === 0) hit = max(hit, T.walls(car)); body.step(0.001, car.v, car.R); acc -= 0.001; n++; lap.t += 0.001; }
+    if (body.out > 0 && !fainted) { if (opt.black) say(body.why === 'hit' ? 'Knocked out by the impact' : 'Blacked out: too much g for too long', 3.5); fainted = true; } else if (body.out <= 0 && fainted) { fainted = false; if (opt.black && !pilot) say('You’re coming round', 1.8); }
+    if (hit > 0.8 && sound) sound.thump(hit);
+    rest -= dt; if (knock > 0.5 && rest <= 0) { rest = 0.13; if (sound) sound.thump(knock * 1.6); }                 // as loud as the wheel is thrown up or down by the hole
+    T.locate(car.p[0], car.p[1], 11, L, car.p[2]); const s = L.s, len = T.length; if (T.def.id === 'drift') scoreDrift(dt);
+    /* on its roof, or stuck somewhere it can't drive out of: put it back after a moment */
+    down = car.speed < 2 && hypot(...car.v) < 2 && (car.R[8] < 0.35 || T.rib[L.i]) ? down + dt : 0; if (down > 2.2) { reset(true); say('Back on the road', 1.5); }
+    if (T.endless) { journey(s, dt); return; }
+    if (lap.prev > len * 0.9 && s < len * 0.1) { if (lap.on) finish(); lap.on = true; newLap(false); } else if (lap.prev < len * 0.1 && s > len * 0.9) { lap.on = false; } lap.prev = s;
+    stuck = pilot && car.speed < 1 && lap.t > 1 && body.out <= 0 ? stuck + dt : 0; if (stuck > 4) { stuck = 0; reset(true); say('Back on the road', 1.5); }      // the autopilot dug itself into the gravel
+    if (pilot) lap.auto = true;
+    if (lap.on) { const b = floor(s / len * 200); if (lap.trace[b] == null) { lap.trace[b] = lap.t; if (lap.ref && lap.ref[b] != null && b > 1) { const d = lap.t - lap.ref[b]; $('delta').textContent = (d >= 0 ? '+' : '−') + abs(d).toFixed(2); $('delta').style.color = d > 0 ? '#ffb39c' : '#a9f0b2'; } } if (lap.valid && car.w.every(w => w.g.surf >= 2)) { lap.valid = false; say('Off track. This lap won’t count.', 2); } }
+  }
+  /* The endless road has no laps: count the distance, name each new place, and bring back a car that is lost in the sea or far from the road. */
+  const trip = { new: 0, at: null, from: 0, own: 0, far: 0, best: 0, zone: '', saved: 0 }, km = m => opt.mph ? (m / 1609).toFixed(1) + ' mi' : (m / 1000).toFixed(1) + ' km';
+  function journey(s, dt) {
+    { const on = abs(L.d) < T.hw[L.i] + 3, [x, y] = car.p, go = trip.at ? hypot(x - trip.at[0], y - trip.at[1]) : 0; if (!trip.at || go > 60) trip.at = [x, y]; else if (go > 5) { trip.at = [x, y]; if (on) { trip.far += go; if (!pilot) trip.own += go; } } } const gone = trip.own; if (gone > trip.best) { trip.best = gone; if (gone - trip.saved > 200) { trip.saved = gone; store.set('farthest', Math.round(gone)); } }
+    const z = T.zone(s).name; trip.new = z !== trip.zone ? trip.new + dt : 0; if (!trip.zone || trip.new > 2.5) { if (trip.zone) say(z, 2.2); trip.zone = z; trip.new = 0; }
+    if (car.p[2] < -0.7) { reset(); say('Out of the sea', 1.5); } else if (abs(L.d) > 420) { reset(); say('Back on the road', 1.5); }
+  }
+  function finish() { lap.last = lap.t; $('last').textContent = fmt(lap.t) + (lap.valid ? '' : ' (off track)'); if (lap.valid && !lap.auto && (lap.best == null || lap.t < lap.best)) { lap.best = lap.t; lap.ref = lap.trace.slice(); store.set(bestKey(), { t: lap.t, trace: lap.ref }); $('best').textContent = fmt(lap.t); say('Best lap ' + fmt(lap.t), 3); } else say(fmt(lap.t), 2.5); }
+
+  /* Drift points: tail angle times speed, while the car slides on the road. Hold the slide to bank it; spin or leave the road and it is lost. */
+  let stuck = 0, fell = null, down = 0, rest = 0, fainted = false; const drift = { run: 0, calm: 0, total: 0, best: 0 }, showDrift = () => { const on = !!T && T.def.id === 'drift'; $('drift').hidden = !on; if (on) { $('dnow').textContent = Math.round(drift.total + drift.run).toLocaleString('en'); $('dbest').textContent = Math.round(drift.best).toLocaleString('en'); $('drift').classList.toggle('on', drift.run > 0); } };
+  function scoreDrift(dt) {
+    const a = abs(atan2(car.vb[1], abs(car.vb[0]))) * 57.3, off = car.w.filter(w => w.g.surf >= 2).length > 2, sliding = car.vb[0] > 0 && car.speed > 6 && a > 9;
+    if (off || a > 75 && car.speed > 3 || car.vb[0] < -2) { if (drift.run > 150) say(off ? 'Off the road. Points lost' : 'Spun. Points lost', 1.4); drift.run = 0; drift.calm = 0; }
+    else if (sliding) { drift.run += dt * a * car.speed * 0.45; drift.calm = 0; }
+    else if (drift.run > 0 && (drift.calm += dt) > 0.9) { if (drift.run > 100) say('+' + Math.round(drift.run).toLocaleString('en'), 1.2); drift.total += drift.run; drift.run = 0; if (!pilot && drift.total > drift.best) { drift.best = drift.total; store.set(driftKey(), drift.best); } }
+    showDrift();
+  }
+
+  /* draw the car where the physics put it */
+  function pose() {
+    const g = model.group, q = car.q; g.position.set(car.p[0], car.p[1], car.p[2]); g.quaternion.set(q[1], q[2], q[3], q[0]);
+    car.w.forEach((w, i) => { const m = model.wheels[i]; m.hub.position.set(w.x, w.y, w.hub + w.c); m.hub.rotation.z = w.delta; m.spin.rotation.y = w.ang; m.dm.emissiveIntensity = Phys.smooth(430, 780, w.disc) * 2.4; });
+    model.tail.emissiveIntensity = car.in.brake > 0.05 ? 3.2 : soaked() ? 0.9 : 0.35; model.rev.emissiveIntensity = car.gear < 0 ? 2 : 0; model.wheel.rotation.x = -car.steer * car.spec.steerRatio;
+  }
+  const sprayC = k => { const c = climate.p.cover, d = Nature.AIRU.dimA.value; return [0.80, 0.83, 0.85].map((v, i) => min(1, lerp(v, d.getComponent(i) * 1.7, c) * k)); }, lerp = (a, b, t) => a + (b - a) * t;
+  function effects(dt) {
+    const R = car.R; car.w.forEach((w, i) => {
+      const x = car.p[0] + R[0] * w.x + R[1] * w.y, y = car.p[1] + R[3] * w.x + R[4] * w.y, z = w.g.z + 0.012, hard = w.g.surf < 2, a = w.Fz < 100 || w.g.rib ? 0 : white() ? clamp(car.speed / 3, 0, 0.42) : hard ? clamp((w.slip - 0.95) * 0.5, 0, 0.62) * clamp(w.slide / 1.5, 0, 1) * (soaked() ? 0.12 : 1) : clamp(car.speed / 12, 0, 0.45); marks.add(i, x, y, z, R[0], R[3], w.width * 0.9, a, white() ? [0.20, 0.22, 0.25] : hard ? [0.025, 0.025, 0.027] : [0.13, 0.10, 0.06]);
+      const r = Math.random(), rate = dt * 60;
+      if (white()) { if (car.speed > 5 && r < clamp(car.speed / 30 + w.slide / 12, 0, 0.8) * rate) puffs.add([x - R[0] * 0.3, y - R[3] * 0.3, z + 0.15], [car.v[0] * 0.4 + (Math.random() - 0.5) * 1.5, car.v[1] * 0.4 + (Math.random() - 0.5) * 1.5, 1.2], 0.9, clamp(car.speed / 160 + w.slide / 40, 0.05, 0.34), sprayC(1.15), 1.1); }
+      else if (hard && !soaked() && w.slide > 3.5 && w.Fz > 500 && r < min(0.75, w.slide / 14) * rate) puffs.add([x, y, z + 0.12], [car.v[0] * 0.18 + (Math.random() - 0.5), car.v[1] * 0.18 + (Math.random() - 0.5), 0.5], 0.75, clamp(w.slide / 30, 0.06, 0.36), [0.80, 0.80, 0.80], 1.5);
+      else if (!hard && car.speed > 6 && r < 0.4 * rate) puffs.add([x, y, z + 0.1], [car.v[0] * 0.25, car.v[1] * 0.25, 0.9], 0.7, w.g.surf === 3 ? 0.42 : 0.16, w.g.surf === 3 ? [0.62, 0.53, 0.40] : [0.36, 0.32, 0.20], 1.4);
+      else if (soaked() && hard && w.slide > 3 && w.Fz > 500 && r < 0.8 * rate) puffs.add([x, y, z + 0.15], [car.v[0] * 0.35 + (Math.random() - 0.5) * 2, car.v[1] * 0.35 + (Math.random() - 0.5) * 2, 1.6], 1.0, clamp(w.slide / 45, 0.05, 0.24), sprayC(1), 1.1);
+      else if (soaked() && hard && car.speed > 14 && r < min(0.95, 0.6 + w.water * 0.15) * rate) puffs.add([x - R[0] * 0.4, y - R[3] * 0.4, z + 0.2], [car.v[0] * 0.55, car.v[1] * 0.55, 1.4 + w.water * 0.35], 0.9 + min(0.8, w.water * 0.16), clamp(car.speed / 400 * (1 + w.water * 0.3), 0.03, 0.15), sprayC(0.95), 1.0);
+    }); marks.flush(); puffs.tick(dt);
+  }
+
+  const lamp = { p: new THREE.Vector3(), d: new THREE.Vector3(), u: new THREE.Vector3() };
+  /* where the car stands and which way it points, so that grass under it lies flat */
+  const under = new THREE.Vector4(), footprint = () => { const p = v3(...car.p), R = car.R, l = hypot(R[0], R[3]) || 1; return under.set(p.x, p.z, R[0] / l, -R[3] / l); };
+  const skyTick = dt => { const R = car.R, p = car.p, n = car.nose - 0.1; lamp.p.copy(v3(p[0] + R[0] * n, p[1] + R[3] * n, p[2] + R[6] * n + 0.12)); lamp.d.set(R[0], R[6], -R[3]); lamp.u.set(R[2], R[8], -R[5]); world.sky.tick(camera, dt, lamp, mode === 'drive' && opt.cam === 1); };
+
+  /* cameras */
+  let camInit = false; const cp = new THREE.Vector3(), ct = new THREE.Vector3(), up = new THREE.Vector3(), head = [0, 0, 0]; let camYaw = 0, tv = -1, ride = 0; let fall = 0, loose = 0; const fallP = new THREE.Vector3(); const rideP = new THREE.Vector3(), rideT = new THREE.Vector3(), rideU = new THREE.Vector3(0, 1, 0), FR = { p: [0, 0, 0], t: [0, 0, 0], n: [0, 0, 0], l: [0, 0, 0] };
+  function cameraTick(dt) {
+    const R = car.R, p = car.p, v = car.speed, pt = (a) => v3(p[0] + R[0] * a[0] + R[1] * a[1] + R[2] * a[2], p[1] + R[3] * a[0] + R[4] * a[1] + R[5] * a[2], p[2] + R[6] * a[0] + R[7] * a[1] + R[8] * a[2]); let fov = 50; const cam = mode === 'drive' ? opt.cam : -1;
+    model.cockpit.visible = cam === 1; if (model.ext) model.ext.visible = cam !== 1; document.body.classList.toggle('inside', cam === 1); if (!fall) camera.up.set(0, 1, 0); const portrait = camera.aspect < 1;
+    if (cam === -1) { orbit += dt * 0.10; const wide = innerWidth > 760, r = portrait ? 8.6 : 6.9; ct.copy(v3(p[0], p[1], p[2] + 0.1)); cp.copy(v3(p[0] + cos(orbit) * r, p[1] + sin(orbit) * r, p[2] + 1.05)); fov = portrait ? 48 : 40; camera.position.copy(cp); if (wide) camera.setViewOffset(innerWidth, innerHeight, -215, 0, innerWidth, innerHeight); else if (portrait) camera.setViewOffset(innerWidth, innerHeight, 0, innerHeight * 0.33, innerWidth, innerHeight); camera.lookAt(ct); camInit = false; }
+    else {
+      if (camera.view && camera.view.enabled) camera.clearViewOffset();
+      if (cam === 0) {
+        const dir = v > 4 && car.vb[0] > 0 ? atan2(car.v[1], car.v[0]) : car.yaw; let y = car.yaw, d = atan2(sin(dir - y), cos(dir - y)); y += d * 0.55 * clamp(v / 12, 0, 1); if (!camInit) { camYaw = y; camInit = true; head[0] = 0; } camYaw += atan2(sin(y - camYaw), cos(y - camYaw)) * (1 - exp(-dt * 7)); head[0] += (car.gs[0] - head[0]) * (1 - exp(-dt * 4));
+        const D = 5.5 + head[0] * 0.55 + v * 0.008 + (portrait ? 1.6 : 0), H = 1.55; T.locate(p[0] - cos(camYaw) * D, p[1] - sin(camYaw) * D, 10, L2); const gz = T.surface ? T.surface(p[0] - cos(camYaw) * D, p[1] - sin(camYaw) * D) : T.height(L2.i, L2.u, clamp(L2.d, -T.wr[L2.i], T.wl[L2.i])); cp.copy(v3(p[0] - cos(camYaw) * D, p[1] - sin(camYaw) * D, max(p[2] + H - 0.42, gz + 0.7))); ct.copy(v3(p[0] + cos(camYaw) * 3.2, p[1] + sin(camYaw) * 3.2, p[2] + 0.55)); fov = 52 + v * 0.16 + (portrait ? 12 : 0);
+        /* on a loop the camera runs along the road behind the car, and turns over with it */
+        if (T.loops.length) {
+          T.locate(p[0], p[1], 11, L2, p[2]); const q = T.loops.find(q => L2.i >= q.a - 3 && L2.i < q.b + 5), on = q && (L2.rib || !T.rib[L2.i]) && !fall;
+          /* off the road and dropping: cut to a camera standing beside the loop, which watches the car come down */
+          loose = car.w.every(w => w.Fz < 1) ? loose + dt : 0; if (loose > 0.18 && car.R[8] < 0.6 && T.rib[L2.i] && !fall && T.loops[T.rib[L2.i] - 1]) { fall = 0.01; const q0 = T.loops[T.rib[L2.i] - 1], g = -sign(q0.shift) * 27, m = q0.mid; fallP.copy(v3(m[0] + q0.l[0] * g + q0.t[0] * 9, m[1] + q0.l[1] * g + q0.t[1] * 9, q0.base + 11)); } if (fall && ((fall += dt) > 5 || car.R[8] > 0.8 && loose === 0 && fall > 1)) { fall = 0; camInit = false; ride = 0; }
+          ride += ((on ? 1 : 0) - ride) * (1 - exp(-dt * (on ? 6 : 4)));
+          if (on) { const s2 = L2.s / T.ds - (D + 0.6) / T.ds, f = s2 < q.a ? { p: [T.RB[q.a].p[0] + q.t[0] * (s2 - q.a) * T.ds, T.RB[q.a].p[1] + q.t[1] * (s2 - q.a) * T.ds, q.base], n: [0, 0, 1], l: [q.l[0], q.l[1], 0] } : s2 >= q.b ? { p: [T.RB[q.b].p[0] + q.t[0] * (s2 - q.b) * T.ds, T.RB[q.b].p[1] + q.t[1] * (s2 - q.b) * T.ds, q.base], n: [0, 0, 1], l: [q.l[0], q.l[1], 0] } : T.frame(floor(s2), s2 % 1, FR), d = clamp(L2.d, -3, 3); rideP.copy(v3(f.p[0] + f.n[0] * 1.75 + f.l[0] * d, f.p[1] + f.n[1] * 1.75 + f.l[1] * d, f.p[2] + f.n[2] * 1.75 + f.l[2] * d)); rideT.copy(pt([2.2, 0, 0.75])); rideU.set(f.n[0] + R[2], f.n[2] + R[8], -f.n[1] - R[5]).normalize(); }
+          if (ride > 0.01) { cp.lerp(rideP, ride); ct.lerp(rideT, ride); camera.up.lerp(rideU, ride).normalize(); if (on) camYaw = atan2(q.t[1], q.t[0]); } else ride = 0;
+          if (fall) { cp.copy(fallP); ct.copy(v3(p[0], p[1], p[2])); camera.up.set(0, 1, 0); fov = portrait ? 62 : 42; }
+        }
+      } else if (cam === 3) {
+        T.locate(p[0], p[1], 10, L2, p[2]); let n = floor(L2.s / 170 + 0.5); if (T.network) { const r = T.runOf(L2.i), k = clamp(Math.round((L2.i - r.i0) / 85) * 85, min(18, r.n >> 1), max(r.n - 19, r.n >> 1)); n = (r.i0 + k) * 2 / 170; } for (const q of T.loops) if (n * 170 > q.a * T.ds - 30 && n * 170 < q.b * T.ds + 20) n = (q.a * T.ds - 45) / 170; if (n !== tv || !camInit) { tv = n; camInit = true; } const i = Math.round(((n * 170) % T.length) / T.ds) % T.N, side = T.sm[i] < 0 ? 1 : -1, d = side * ((side > 0 ? T.wl[i] : T.wr[i]) + 1.4); cp.copy(v3(T.x[i] - T.ty[i] * d, T.y[i] + T.tx[i] * d, T.height(i, 0, d) + 2.7)); ct.copy(v3(p[0], p[1], p[2] + 0.1)); fov = clamp(2 * atan(5.2 / cp.distanceTo(ct)) * 57.3, 9, 62);
+      } else {
+        const e = cam === 1 ? model.eye : model.bonnetEye; if (!camInit) { head.fill(0); camInit = true; } const k = 1 - exp(-dt * 9); head[0] += (car.gs[0] - head[0]) * k; head[1] += (car.gs[1] - head[1]) * k; const h = cam === 1 ? 1 : 0.3; cp.copy(pt([e[0] - head[0] * 0.030 * h, e[1] - head[1] * 0.028 * h, e[2]])); const look = cam === 1 ? clamp(car.steer * 0.35, -0.12, 0.12) : 0; ct.copy(pt([e[0] + 10 * cos(look), e[1] + 10 * sin(look), e[2] - (cam === 1 ? 1.05 : 0.75)])); up.set(R[2], R[8], -R[5]); if (!car.w[0].g.rib && !car.w[2].g.rib) up.y += 0.8; camera.up.copy(up.normalize()); fov = cam === 1 ? (portrait ? 84 : 66) : 62;
+      }
+      camera.position.copy(cp); camera.lookAt(ct);
+    }
+    if (abs(camera.fov - fov) > 0.05) { camera.fov += (fov - camera.fov) * (cam === 3 ? min(1, dt * 8) : 1); camera.updateProjectionMatrix(); }
+    world.follow(v3(...p));
+  }
+  const L2 = {};
+
+  /* instruments */
+  const map = $('map').getContext('2d'), base = document.createElement('canvas'); let mp;
+  /* On the endless roads the map shows the kilometre around the car, with the way ahead pointing up. The roads are drawn north up on a larger sheet, again whenever the car has gone 90 m, and the sheet is turned. */
+  const sheet = document.createElement('canvas'), MK = 0.17, MS = 640; let sheetAt = null;
+  function drawSheet() {
+    const o = sheetAt = [car.p[0], car.p[1]], g = sheet.getContext('2d'), far = MS / 2 / MK; o.T = T; sheet.width = sheet.height = MS; g.lineJoin = g.lineCap = 'round'; const P = [[], [], []];
+    for (const r of T.runs) { if (r.kind || r.box[0] > o[0] + far || r.box[2] < o[0] - far || r.box[1] > o[1] + far || r.box[3] < o[1] - far) continue; P[r.cls].push(r); } o.n = T.runs.size;
+    for (const back of [1, 0]) for (const c of [2, 1, 0]) { g.beginPath(); for (const r of P[c]) for (let i = r.i0, first = true; ; i = min(r.i1, i + 6)) { const x = MS / 2 + (T.x[i] - o[0]) * MK, y = MS / 2 - (T.y[i] - o[1]) * MK; first ? g.moveTo(x, y) : g.lineTo(x, y); first = false; if (i === r.i1) break; } g.setLineDash(!back && c === 2 ? [7, 6] : []); g.lineWidth = [5, 3.4, 2.6][c] + (back ? 5 : 0); g.strokeStyle = back ? '#0006' : C(c === 0 ? 'ivory' : c === 1 ? 'sage' : 'copper'); g.stroke(); }
+  }
+  function drawRoadMap() {
+    if (!sheetAt || sheetAt.T !== T || hypot(car.p[0] - sheetAt[0], car.p[1] - sheetAt[1]) > 90 || sheetAt.n !== T.runs.size && Math.random() < 0.03) drawSheet();
+    map.clearRect(0, 0, 280, 280); map.save(); map.beginPath(); map.arc(140, 140, 136, 0, 7); map.fillStyle = Dial.alpha(C('leather-deep'), 0.42); map.fill(); map.clip(); const a = camYaw;
+    map.save(); map.translate(140, 185); map.rotate(a - PI / 2); map.drawImage(sheet, -MS / 2 - (car.p[0] - sheetAt[0]) * MK, -MS / 2 + (car.p[1] - sheetAt[1]) * MK); map.restore();
+    map.translate(140, 185); map.rotate(a - car.yaw); map.beginPath(); map.moveTo(0, -15); map.lineTo(10, 11); map.lineTo(-10, 11); map.closePath(); map.fillStyle = C('garnet-lit'); map.fill(); map.lineWidth = 3; map.strokeStyle = '#fff'; map.stroke(); map.restore();
+  }
+  function drawMapBase() { if (T.endless) return; base.width = base.height = 280; const g = base.getContext('2d'), x0 = min(...T.x), x1 = max(...T.x), y0 = min(...T.y), y1 = max(...T.y), k = 244 / max(x1 - x0, y1 - y0), ox = (280 - (x1 - x0) * k) / 2, oy = (280 - (y1 - y0) * k) / 2; mp = (x, y) => [ox + (x - x0) * k, 280 - oy - (y - y0) * k]; const path = () => { g.beginPath(); for (let i = 0; i <= T.N; i += 4) g.lineTo(...mp(T.x[i % T.N], T.y[i % T.N])); g.closePath(); }; g.lineJoin = 'round'; path(); g.strokeStyle = '#0007'; g.lineWidth = 12; g.stroke(); path(); g.strokeStyle = C('ivory'); g.lineWidth = 5; g.stroke(); const [a, b] = mp(T.x[0], T.y[0]); g.fillStyle = C('garnet-lit'); g.fillRect(a - 3, b - 12, 6, 24); }
+  const gm = $('gmeter').getContext('2d'); let peak = 0, peakT = 0, shown = [0, 0, 1], shownLoss = -1;
+  function sight(dt) {
+    const f = body.feel, k = 1 - exp(-dt * 14); for (let i = 0; i < 3; i++) shown[i] += (f[i] - shown[i]) * k; const z = shown[2]; if (z > peak || (peakT -= dt) < 0) { peak = z; peakT = 3; }
+    Dial.gees(gm, 288, { x: shown[1], y: -shown[0], z, all: hypot(...shown), peak, state: body.loss > 0.55 || z > 5 ? 2 : body.loss > 0.02 || z > 4 ? 1 : 0 });
+    const l = opt.black && mode === 'drive' ? body.loss : 0; if (abs(l - shownLoss) < 0.004 && l !== 0 && l !== 1 || l === shownLoss) return; shownLoss = l; const g = $('grey'), d = $('dark'); g.hidden = d.hidden = l === 0;
+    if (l) { g.style.opacity = min(1, l * 1.5); const r = (1 - l) * 105; d.style.background = l === 1 ? '#000' : `radial-gradient(ellipse farthest-corner,#0000 ${r - 12}%,rgb(0 0 0/${min(1, l * 1.8)}) ${r + 34}%)`; }
+  }
+  const flat = $('tach').getContext('2d'), round = $('dial').getContext('2d'), tele = $('tele').getContext('2d'), C = Dial.col;
+  function gauges() {
+    const e = car.spec.engine, now = { rpm: car.rpm, max: e.redline, red: e.redline * 0.94, unit: opt.mph ? 'mph' : 'km/h' };
+    const n = car.shiftT > 0 ? car.nextGear : car.gear; now.gear = n < 0 ? 'R' : n === 0 ? 'N' : n; now.speed = Math.round(car.speed * (opt.mph ? 2.237 : 3.6)); $('gear').textContent = now.gear; $('speed').textContent = now.speed; if (touch.ui) Dial.scale(flat, 400, now); else if (opt.cam !== 1) Dial.dial(round, 480, now); if (T.endless) { $('now').textContent = km(max(0, trip.far - trip.from)); $('last').textContent = opt.mph ? Math.round(car.p[2] * 3.281) + ' ft' : Math.round(car.p[2]) + ' m'; $('best').textContent = km(trip.best); } else $('now').textContent = fmt(lap.on ? lap.t : 0);
+    if (touch.ui) {                                                               // a slider turns amber while its tyres are past their best grip, or an aid is holding them there
+      const past = d => car.w.some(q => d * q.kap > q.kpk * 1.15), mv = abs(car.vb[0]) > 3;
+      $('tbrake').classList.toggle('slip', touch.brake > 0 && mv && (car.absOn > 0.5 || past(-1))); $('tgas').classList.toggle('slip', touch.gas > 0 && (car.tcOn > 0.5 || past(1)));
+    }
+    $('labs').className = car.absOn > 0.5 ? 'on' : ''; $('ltc').className = car.tcOn > 0.5 ? 'on' : ''; $('lesc').className = car.escOn > 0.4 ? 'on' : ''; $('lauto').className = pilot ? 'on' : '';
+    if (T.endless) drawRoadMap(); else { map.clearRect(0, 0, 280, 280); map.drawImage(base, 0, 0); const [a, b] = mp(car.p[0], car.p[1]); map.beginPath(); map.arc(a, b, 10, 0, 7); map.fillStyle = C('garnet-lit'); map.fill(); map.lineWidth = 4; map.strokeStyle = '#fff'; map.stroke(); }
+    if (opt.tele && !document.body.classList.contains('touch')) drawTele();
+    if (opt.cam === 1) { const d = model.dial; d.save(); d.fillStyle = C('leather-deep'); d.fillRect(0, 0, 512, 200); d.translate(16, 8); Dial.scale(d, 480, now); d.restore(); d.textBaseline = 'alphabetic'; d.fillStyle = C('ivory'); Dial.figures(d, String(now.speed), 392, 172, 118, 400, 'right'); d.textAlign = 'left'; d.font = '400 38px ' + Dial.FACE; d.fillStyle = C('sage'); d.fillText(now.unit, 408, 172); d.fillStyle = C('copper'); d.font = '400 118px ' + Dial.FACE; d.fillText(now.gear, 36, 172); model.dialTex.needsUpdate = true; }
+  }
+  const heat = t => t < 60 ? [90 + (t - 20) * 1.2, 150, 215 - (t - 20) * 1.5] : t < 105 ? [120, 200, 120] : [min(255, 150 + (t - 105) * 3), max(50, 190 - (t - 105) * 3), 70];
+  function drawTele() {
+    const g = tele; g.clearRect(0, 0, 440, 400); g.fillStyle = Dial.alpha(C('leather-deep'), 0.56); g.beginPath(); g.roundRect ? g.roundRect(0, 0, 440, 400, 12) : g.rect(0, 0, 440, 400); g.fill(); g.lineCap = 'round'; const f = Dial.FACE;
+    car.w.forEach((w, i) => { const x = i % 2 ? 316 : 124, y = i < 2 ? 92 : 278, r = sqrt(max(0, w.muNow * w.Fz || 0)) * 0.74, c = heat(w.T), cap = max(1, w.muNow * w.Fz * 1.05), use = hypot(w.Fx, w.Fy) / cap; g.save(); g.translate(x, y); g.fillStyle = `rgb(${c.map(Math.round)})`; g.globalAlpha = 0.95; g.save(); g.rotate(-w.delta); g.fillRect(-13, -36, 26, 72); g.restore(); g.globalAlpha = 1; g.beginPath(); g.arc(0, 0, r, 0, 7); g.lineWidth = 4; g.strokeStyle = w.slip > 1.35 ? C('garnet-lit') : '#ffffffb0'; g.stroke(); g.beginPath(); g.moveTo(0, 0); g.lineTo(-w.Fy / cap * r, -w.Fx / cap * r); g.lineWidth = 9; g.strokeStyle = C('leather-deep'); g.stroke(); g.lineWidth = 5; g.strokeStyle = '#fff'; g.stroke(); g.fillStyle = '#fff'; g.font = '400 25px ' + f; g.textAlign = i % 2 ? 'left' : 'right'; g.fillText(Math.round(w.T) + '°', i % 2 ? 62 : -62, i < 2 ? -52 : 76); const s = clamp((w.c + 0.05) / 0.13, 0, 1) * 60; g.fillStyle = '#ffffff40'; g.fillRect(i % 2 ? 84 : -92, -30, 8, 60); g.fillStyle = C('copper'); g.fillRect(i % 2 ? 84 : -92, 30 - s, 8, s); g.restore(); });
+    g.strokeStyle = '#ffffff50'; g.lineWidth = 3; g.beginPath(); g.arc(220, 185, 46, 0, 7); g.stroke(); g.beginPath(); g.arc(220, 185, 23, 0, 7); g.stroke(); g.fillStyle = C('garnet-lit'); g.beginPath(); g.arc(220 + clamp(car.gs[1] * 38, -60, 60), 185 + clamp(car.gs[0] * 38, -60, 60), 8, 0, 7); g.fill(); g.fillStyle = '#fff'; g.textAlign = 'center'; g.font = '400 25px ' + f; g.fillText(hypot(car.gs[0], car.gs[1]).toFixed(2) + ' g', 220, 262);
+    g.font = '400 22px ' + f; g.fillStyle = '#ffffffd0'; g.fillText('Circle: grip available. Line: grip used.', 220, 384);
+  }
+
+  let prev = 0, slow = 0, frames = 0, pace = 0, first = 0, tried = false, beat = false, gone = null;
+  function render(dt) {
+    if (T.endless && world.recentre(car.p)) camInit = camInit && opt.cam !== 3;
+    if (mode === 'drive') { advance(dt); effects(dt); } pose(); cameraTick(dt); if (mode !== 'drive') climate.tick(dt, ...car.p); skyTick(dt);
+    if (mode === 'drive') { if (world.line.visible) { driver.find(true); world.paintLine(driver.m, driver.v, car.speed); } if (!touch.ui) { gauges(); sight(dt); } else if (beat = !beat) gauges(); else sight(dt * 2); if (msgT > 0 && (msgT -= dt) <= 0) $('msg').classList.remove('on'); if (sound) sound.update(car, dt, opt.sound, opt.black ? body.loss : 0); if (sound) { if (!roar) roar = new Weather.Sound(sound); roar.update(climate, world.sky, car.speed, opt.cam === 1); } }
+    world.tick(camera.position, dt, footprint()); if (people) people.tick(camera, v3(...car.p), dt); glare.draw(scene, camera, world.sky);
+  }
+  /* A mistake in the game would otherwise only look like a frozen picture. Say what went wrong, in words that fit a screenshot. */
+  let fails = 0, note = null;
+  const trouble = e => { if (note) return; console.error(e); note = document.createElement('div'); note.id = 'trouble'; note.setAttribute('role', 'alert'); const at = String(e && e.stack || '').match(/[\w.-]+\.js[^\s:]*:\d+:\d+/), b = document.createElement('button'); b.textContent = 'Reload the game'; b.onclick = () => location.reload(); note.append('The game stopped because of an error. Please send a screenshot of this: ' + (e && e.message || e) + (at ? ' (' + at[0].replace(/\?[^:]*/, '') + ')' : ''), b); document.body.append(note); };
+  function frame(t) {
+    requestAnimationFrame(frame); if (gone) return; const raw = (t - prev) / 1000, dt = min(0.05, raw); if (raw < (mode === 'drive' ? 0.0005 : mode === 'pause' ? 0.12 : 0.03)) return; prev = t; try { render(dt); fails = 0; } catch (e) { if (++fails > 2) trouble(e); return; }      // behind the menu a few pictures a second will do
+    if (mode !== 'drive' || ++frames < 30) return; pace += (min(raw, 0.1) - pace) * (frames === 30 ? 1 : 0.04); slow = clamp(slow + (raw > 0.024 ? 1 : -0.6), 0, 60); if (slow < 60 || tried) return;
+    /* Too slow: give something up. If giving up everything did not help, the picture is not what holds the frames back (a phone saving power stops at 30 a second), so take it all back. */
+    slow = frames = 0; if (level === 0) first = pace; if (level < lowest) level++; else { tried = true; if (first && pace > first * 0.92) level = 0; } store.set('level', level); applyFx();
+  }
+  /* A new version of the page reloads it: put the driver back where they were. */
+  const keep = () => ({ track: opt.track, seed: T.seed, s: L.s, p: car.p, q: car.q, v: car.v, o: car.o, we: car.we, gear: car.gear, om: car.w.map(w => w.om) }), hot = window.claude?.hot; hot?.snapshot?.(() => car && mode !== 'menu' ? keep() : {});
+  const restore = d => { if (!d || !d.p || !car || d.track && d.track !== opt.track) return; if (T.endless) { if (!d.seed) return; if (d.seed !== T.seed) build(d.seed); T.ensure(d.p[0], d.p[1], 400); } Object.assign(car, { p: d.p, q: d.q, v: d.v, o: d.o, we: d.we, gear: d.gear, nextGear: d.gear }); car.w.forEach((w, i) => { w.om = d.om[i]; }); car.og = car.shaft(); car.rot(); lap.valid = false; T.locate(car.p[0], car.p[1], 11, L, car.p[2]); lap.prev = L.s; if (T.endless) { world.recentre(car.p); world.settle(v3(...car.p), 1500); } mode = 'pause'; $('drive').textContent = 'Resume'; };
+  window.sim = { climate, plan, weather(k) { opt.weather = k; climate.set(k); world.sky.set(climate); forecast(); plan(); }, get driver() { return driver; }, get world() { return world; }, build, restore, render, get people() { return people; }, count() { const i = renderer.info; i.autoReset = false; i.reset(); glare.draw(scene, camera, world.sky); i.autoReset = true; return [i.render.calls, i.render.triangles]; }, get gl() { return glare; }, get W() { return world.W; }, get sc() { return scene; }, look(...a) { camera.clearViewOffset(); camera.up.set(0, 1, 0); camera.position.copy(v3(a[0], a[1], a[2])); camera.lookAt(v3(a[3], a[4], a[5])); camera.fov = a[6] || 50; camera.updateProjectionMatrix(); world.tick(camera.position, 0, footprint()); if (people) people.tick(camera, v3(...car.p), .2); glare.draw(scene, camera, world.sky); }, quick: dt => { advance(dt); effects(dt); cameraTick(dt); }, start, opt, once, keys, loadTrack, soaked, drift, reset, get cam() { return camera; }, get car() { return car; }, get lap() { return lap; }, get T() { return T; }, get mode() { return mode; }, get info() { return renderer.info.render; }, set orbit(v) { orbit = v; }, pilot(v) { pilot = v; if (v) driver.find(false); }, body, place(s) { body.wake(); T.place(car, s); camInit = false; driver.find(false); } };
+  setTimeout(() => { boot(); if (hot?.ready) hot.ready(restore); else restore(hot?.data); }, 30);
+}

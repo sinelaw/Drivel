@@ -1,0 +1,9 @@
+/* The ESC certification swerve (FMVSS 126 sine with dwell: 80 km/h, 0.7 Hz, half-second hold), full lock at speed, and a slalom flick. */
+const { at, hold, slip, roll } = require('./corner.js'), CARS = require('../js/cars.js'), D = 180 / Math.PI;
+for (const s of CARS) {
+  // steering that gives 0.3 g at 80 km/h
+  let A = 0; { const c = at(s, 80, true); while (Math.abs(c.gs[1]) < .3) { A += 1e-5; c.in.steer = A; hold(c, 80 / 3.6); c.step(.001); } }
+  for (const aids of [true, false]) { const R = []; for (const k of [1.5, 3, 4.5, 6.5]) { const c = at(s, 80, aids), amp = Math.min(1, A * k), T = 1 / .7; let y0 = 0, peak = 0, m = 0, lat = 0, tr = [0, 0]; for (let i = 0; i < 4500; i++) { const t = i / 1000, q = .75 * T; c.in.steer = t < q ? amp * Math.sin(2 * Math.PI * .7 * t) : t < q + .5 ? -amp : t < T + .5 ? amp * Math.sin(2 * Math.PI * .7 * (t - .5)) : 0; c.in.throttle = 0; c.step(.001); if (t > T / 2 && t < T + .5) peak = Math.max(peak, Math.abs(c.o[2])); if (Math.abs(t - 1.07) < .0006) lat = c.p[1]; if (Math.abs(t - T - 1.5) < .0006) tr[0] = Math.abs(c.o[2]) / peak; if (Math.abs(t - T - 2.25) < .0006) tr[1] = Math.abs(c.o[2]) / peak; m = Math.max(m, Math.abs(slip(c))); } R.push(`x${k}: yaw left ${(tr[0] * 100).toFixed(0)}%/${(tr[1] * 100).toFixed(0)}% slide ${m.toFixed(0)}° moved ${Math.abs(lat).toFixed(1)} m`); } console.log(s.id, aids ? 'aids on ' : 'aids off', R.join(' | ')); }
+  // full lock held at speed: the front should wash out and turn less than the best angle does
+  const o = []; for (const k of [100, 160]) for (const lock of [.12, .2, .35, 1]) { const c = at(s, k, false); let g = 0, n = 0; for (let i = 0; i < 1600; i++) { c.in.steer = Math.min(lock, i / 400); hold(c, k / 3.6); c.step(.001); if (i > 900) { g += Math.abs(c.gs[1]); n++; } } o.push(`${k}@${(lock * s.steerLock).toFixed(0)}° ${(g / n).toFixed(2)}g slide ${Math.abs(slip(c)).toFixed(0)}`); } console.log(s.id, 'steer angle:', o.join('  '));
+}

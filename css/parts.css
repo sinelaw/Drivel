@@ -1,0 +1,57 @@
+/* The parts of the style book. Round things are held, straight things are read. Every value comes from a token. */
+.machined{background:radial-gradient(circle at 50% 50%,var(--leather) 0 30%,#0006 31% 33%,#0000 34%),conic-gradient(from 20deg,var(--nickel-shade),var(--enamel) 9%,var(--nickel) 18%,var(--nickel-shade) 27%,var(--nickel) 38%,var(--enamel) 47%,var(--nickel-shade) 58%,var(--nickel) 68%,var(--enamel) 77%,var(--nickel-shade) 88%,var(--nickel) 95%,var(--nickel-shade));box-shadow:inset 0 0 0 1px #fff6,inset 0 0 0 3px #0002,0 2px 8px #0008}
+.title{font:400 40px/1 var(--font-title);color:var(--ivory);margin:0}
+
+/* plate: a choice that is read, then picked. The picked one is inlaid with enamel */
+.plate{position:relative;display:block;border-radius:var(--radius-plate);box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--nickel) 24%,transparent);color:var(--ivory);font:400 15px/1.3 var(--font-text);cursor:pointer;padding:var(--space-3);transition:background-color .18s,color .18s}
+.plate:hover{background:var(--leather-raised)}
+.plate b{display:block;font:400 18px/1.2 var(--font-title)}.plate span{color:var(--sage);transition:color .18s}
+.plate:has(:checked){background:var(--enamel);color:var(--ink);box-shadow:none}.plate:has(:checked) span{color:#4d5a52}
+.plate input{position:absolute;opacity:0;width:1px;height:1px}
+.plate svg{display:block;fill:none;stroke:var(--nickel);stroke-width:1.4;stroke-linejoin:round}.plate:has(:checked) svg{stroke:var(--ink);stroke-width:1.8}
+.chip{display:block;width:26px;height:26px;border-radius:50%;box-shadow:inset 0 0 0 2px var(--nickel),inset 0 0 0 3px #0005,inset 0 5px 7px #ffffff3d,inset 0 -5px 7px #0005}
+
+/* switch: a machined pin in a milled slot */
+.switch{display:flex;align-items:center;justify-content:space-between;gap:var(--space-3);min-height:44px;font:400 16px/1.2 var(--font-text);color:var(--ivory);cursor:pointer}
+.switch input{appearance:none;-webkit-appearance:none;flex:none;position:relative;width:46px;height:24px;margin:0;border-radius:var(--radius-round);background:var(--leather-deep);box-shadow:inset 0 0 0 1px var(--nickel-shade),inset 0 2px 4px #0009;cursor:pointer;transition:background-color .18s}
+.switch input::after{content:"";position:absolute;left:3px;top:3px;width:18px;height:18px;border-radius:50%;background:conic-gradient(from 20deg,var(--nickel-shade),var(--enamel) 12%,var(--nickel-shade) 30%,var(--nickel) 48%,var(--enamel) 62%,var(--nickel-shade) 80%,var(--nickel));box-shadow:0 1px 3px #000a;transition:transform .18s}
+.switch input:checked{background:var(--sage)}.switch input:checked::after{transform:translateX(22px)}
+
+/* buttons */
+.start,.quiet{min-height:54px;padding:0 var(--space-6);border:0;border-radius:var(--radius-plate);cursor:pointer;font:400 21px/1 var(--font-title)}
+.start{color:var(--ink);background:linear-gradient(var(--enamel),var(--nickel) 52%,color-mix(in srgb,var(--nickel) 80%,var(--nickel-shade)));box-shadow:inset 0 1px 0 #fff,inset 0 -1px 0 #0003,0 2px 10px #0006}.start:hover{background:linear-gradient(#fff,var(--enamel) 52%,var(--nickel))}.start:active{transform:translateY(1px)}
+.quiet{color:var(--ivory);background:none;box-shadow:inset 0 0 0 1px var(--nickel-shade)}.quiet:hover{background:var(--leather-raised)}
+.start:disabled,.quiet:disabled{background:var(--leather-raised);color:var(--sage);box-shadow:none;cursor:default}
+.round{display:grid;place-items:center;width:56px;height:56px;padding:0;border:0;border-radius:50%;text-align:center;font:400 13px/1.05 var(--font-text);color:var(--ivory);background:color-mix(in srgb,var(--leather-deep) 46%,transparent);box-shadow:inset 0 0 0 1.5px color-mix(in srgb,var(--nickel) 75%,transparent),inset 0 0 0 4px #0003;text-shadow:0 1px 2px #000a}
+.round.on,.round:active{background:var(--enamel);color:var(--ink);text-shadow:none}.round svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round}
+.strip{display:flex;border-radius:var(--radius-plate);background:color-mix(in srgb,var(--leather-deep) 46%,transparent);box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--nickel) 38%,transparent)}
+.strip button{min-height:44px;padding:0 var(--space-3);border:0;background:none;color:var(--ivory);font:400 15px/1 var(--font-text);cursor:pointer;text-shadow:0 1px 2px #000a}.strip button+button{box-shadow:-1px 0 0 color-mix(in srgb,var(--nickel) 30%,transparent)}.strip button:hover{background:#ffffff14}
+
+/* steering: a turned knob on an engraved rail. --r turns the knob with the wheels */
+.rail{position:relative;height:104px}
+.rail::after{content:"";position:absolute;left:8px;right:8px;top:51px;height:2px;border-radius:2px;background:var(--ivory);opacity:.75;box-shadow:0 1px 4px #000b}
+.rail u{position:absolute;left:8px;right:8px;top:40px;height:24px;background:linear-gradient(90deg,var(--ivory) 0 1.5px,#0000 0) 0 50%/calc((100% - 1.5px)/8) 9px repeat-x,linear-gradient(var(--ivory),var(--ivory)) 50% 50%/1.5px 24px no-repeat;opacity:.75;filter:drop-shadow(0 1px 2px #000a)}
+.rail i{position:absolute;z-index:1;left:50%;top:18px;width:68px;height:68px;margin-left:-34px}
+.rail i::before{content:"";position:absolute;inset:0;border-radius:50%;transform:rotate(var(--r,0deg));background:linear-gradient(var(--ink),var(--ink)) 50% 5px/3px 14px no-repeat,radial-gradient(circle,var(--leather) 0 29%,#0007 30% 32%,#fff5 33% 34%,#0000 35%),conic-gradient(from 20deg,var(--nickel-shade),var(--enamel) 9%,var(--nickel) 18%,var(--nickel-shade) 27%,var(--nickel) 38%,var(--enamel) 47%,var(--nickel-shade) 58%,var(--nickel) 68%,var(--enamel) 77%,var(--nickel-shade) 88%,var(--nickel) 95%,var(--nickel-shade));box-shadow:inset 0 0 0 1px #fff8,inset 0 0 0 4px #0002}
+.rail i::after{content:"";position:absolute;inset:0;border-radius:50%;box-shadow:0 3px 10px #0009}
+
+/* pedals: one lever in one slot. Up is gas, down is brake, --y is the lever, --f how far each is pressed */
+.lever{--y:55%;position:relative;width:88px;height:250px;color:var(--ivory);text-shadow:0 1px 3px #000c}
+.lever::after{content:"";position:absolute;top:10px;bottom:10px;left:50%;width:10px;margin-left:-5px;border-radius:5px;background:color-mix(in srgb,var(--leather-deep) 55%,transparent);box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--nickel) 60%,transparent)}
+.lever u{position:absolute;z-index:1;left:12px;right:12px;top:18px;bottom:18px;opacity:.75;filter:drop-shadow(0 1px 2px #000a);background:linear-gradient(var(--ivory) 0 1.5px,#0000 0) 0 0/9px calc((100% - 1.5px)/10) repeat-y,linear-gradient(var(--ivory) 0 1.5px,#0000 0) 100% 0/9px calc((100% - 1.5px)/10) repeat-y}
+.gas,.brake{--f:0;--c:var(--enamel);position:absolute;z-index:2;left:0;right:0;top:0;height:55%;font:400 15px/1 var(--font-text)}.brake{--c:var(--garnet-lit);top:55%;height:45%}.gas.slip,.brake.slip{--c:var(--copper)}
+.gas::before,.brake::before{content:"";position:absolute;left:50%;width:4px;margin-left:-2px;top:14px;bottom:0;border-radius:2px;background:var(--c);transform-origin:bottom;transform:scaleY(var(--f))}.brake::before{top:0;bottom:14px;transform-origin:top}
+.lever b{position:absolute;left:0;right:0;top:-12px;text-align:center;font-weight:400}.lever .brake b{top:auto;bottom:-12px}
+.lever i{position:absolute;z-index:3;left:0;right:0;top:var(--y);height:32px;margin-top:-16px;border-radius:7px;background:repeating-linear-gradient(90deg,#0b131066 0 1px,#0000 1px 4px) 50% 50%/42% 16px no-repeat,linear-gradient(#fff,var(--enamel) 8%,var(--nickel) 34%,var(--nickel-shade) 62%,var(--nickel) 90%,var(--nickel-shade));box-shadow:inset 0 0 0 1px #fff5,0 3px 10px #0009}
+
+/* figures over the road */
+.figures{font-family:var(--font-text);font-weight:400;color:var(--ivory);font-variant-numeric:tabular-nums;text-shadow:0 1px 2px #000c,0 0 4px #0009,0 0 12px #0007}
+.figures b{font-weight:400;font-size:38px;line-height:1}.figures p{margin:var(--space-1) 0 0;font-size:16px;line-height:1.2}.figures p span{color:var(--ivory);opacity:.78}.figures i{font-style:normal}
+.score{text-align:center}.score b{display:block;font-size:46px;font-weight:300}.score.on b{color:var(--copper)}
+.say{font:400 28px/1.2 var(--font-title);color:var(--ivory);text-align:center;text-shadow:0 1px 3px #000c,0 0 18px #0008}
+.tell{display:flex;gap:var(--space-3);justify-content:center;font:500 14px/1 var(--font-text);color:var(--ivory);text-shadow:0 1px 3px #000c}.tell i{font-style:normal;opacity:.45}.tell i.on{opacity:1;color:var(--copper)}
+:focus-visible{outline:2px solid var(--copper);outline-offset:3px}.plate:has(:focus-visible){outline:2px solid var(--copper);outline-offset:2px}
+@media(prefers-reduced-motion:reduce){.plate,.plate span,.switch input,.switch input::after{transition:none}}
+
+#trouble{position:fixed;z-index:50;left:16px;right:16px;top:32%;max-width:520px;margin:auto;padding:16px;border-radius:8px;background:#1b1210f2;color:#fff;font-size:16px;line-height:1.45;overflow-wrap:anywhere}
+#trouble button{display:block;min-height:44px;margin-top:12px;padding:0 16px;border:1px solid #fff9;border-radius:6px;background:none;color:inherit;font:inherit}

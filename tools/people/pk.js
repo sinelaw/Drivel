@@ -1,0 +1,2 @@
+const fs=require('fs'),z=require('zlib');exports.B='/tmp/dl/mh/ara3d-data/package/assets/';
+exports.load=f=>{const d=z.gunzipSync(fs.readFileSync(exports.B+f)),n=d.readUInt32LE(4),h=JSON.parse(d.subarray(8,8+n)),o={meta:h.meta};let s=8+n;const T={Uint32Array,Uint8Array,Float32Array,Uint16Array,Uint8Array};for(const a of h.arrays){const K=T[a.type],b=d.subarray(s+a.offset,s+a.offset+a.length*K.BYTES_PER_ELEMENT);o[a.name]=new K(b.buffer.slice(b.byteOffset,b.byteOffset+b.length));}return o};

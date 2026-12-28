@@ -1,0 +1,82 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Drivel driving simulator</title>
+<meta name="claude:search" content="A 3D car driving simulator in the browser, set in a pine forest under snowy mountains. Pick one of six cars and one of four tracks: a forest circuit, a stunt park with jumps and loops, a wet drift course, and an endless road over mountain passes, sea cliffs, beaches and desert. Drive in clear, blustery, rainy, foggy, snowy or changing weather, or a thunderstorm with lightning. Realistic tyre, suspension, engine and aerodynamic physics, tyre telemetry, lap timing, autopilot, and keyboard, gamepad or touch controls. A racing sim in the spirit of TORCS.">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Jost:wght@300;400;500;600&family=Marcellus&display=swap">
+<link rel="stylesheet" href="css/tokens.css">
+<link rel="stylesheet" href="css/parts.css">
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body class="menu">
+<canvas id="view" tabindex="0" aria-label="Driving view"></canvas>
+<div id="grey" hidden></div><div id="dark" hidden></div>
+
+<div id="hud" hidden>
+  <div id="laps" class="figures"><b id="now">0:00.000</b><span id="delta"></span><p><span id="klast">Last</span> <i id="last">–</i></p><p><span id="kbest">Best</span> <i id="best">–</i></p></div>
+  <canvas id="map" width="280" height="280" aria-label="Track map"></canvas>
+  <div id="tools" class="strip"><button id="bcam">Camera</button><button id="breset">Reset</button><button id="bpause">Pause</button></div>
+  <canvas id="gmeter" width="288" height="176" aria-label="G-force monitor"></canvas>
+  <canvas id="tele" width="440" height="400" aria-label="Tyre and grip telemetry"></canvas>
+  <div id="dash"><canvas id="dial" width="480" height="480"></canvas><canvas id="tach" width="400" height="48"></canvas><div id="nums" class="figures"><b id="gear">1</b><b id="speed">0</b><span id="unit">km/h</span></div><div id="lamps" class="tell"><i id="labs">ABS</i><i id="ltc">TC</i><i id="lesc">ESC</i><i id="lauto">Autopilot</i></div></div>
+  <div id="drift" class="figures score" hidden><b id="dnow">0</b><p><span>Best</span> <i id="dbest">0</i></p></div>
+  <div id="msg" class="say" role="status"></div>
+</div>
+<div id="touch" hidden>
+  <div id="tsteer" class="rail"><i></i><u></u></div>
+  <button id="tdown" class="round" aria-label="Shift down"><svg viewBox="0 0 22 22"><path d="M4 11h14"/></svg></button><button id="tup" class="round" aria-label="Shift up"><svg viewBox="0 0 22 22"><path d="M4 11h14M11 4v14"/></svg></button>
+  <div id="thand" class="round">Hand<br>brake</div>
+  <div id="tpedals" class="lever"><u></u><div id="tgas" class="gas"><b>Gas</b></div><div id="tbrake" class="brake"><b>Brake</b></div><i></i></div>
+</div>
+
+<main id="menu">
+  <header><h1 class="title">Drivel</h1><p>Real tyre, suspension and engine physics.</p></header>
+  <fieldset id="tracks"><legend>Track</legend></fieldset>
+  <p id="tnote"></p>
+  <fieldset id="weathers"><legend>Weather</legend></fieldset>
+  <fieldset id="cars"><legend>Car</legend></fieldset>
+  <section id="spec" aria-live="polite"></section>
+  <fieldset id="opts"><legend>Setup</legend>
+    <label class="switch">Automatic gears<input type="checkbox" id="oauto" checked></label>
+    <label class="switch">Anti-lock brakes<input type="checkbox" id="oabs" checked></label>
+    <label class="switch">Traction control<input type="checkbox" id="otc" checked></label>
+    <label class="switch">Stability control<input type="checkbox" id="oesc" checked></label>
+    <label class="switch">Suggested line<input type="checkbox" id="oline"></label>
+    <label class="switch">Sound<input type="checkbox" id="osound" checked></label>
+    <label class="switch">Miles per hour<input type="checkbox" id="omph"></label>
+    <label class="switch">Driver blackout<input type="checkbox" id="oblack" checked></label>
+    <label class="switch">Glare, mist and grass<input type="checkbox" id="ofx" checked></label>
+  </fieldset>
+  <div id="go"><button id="drive" class="start" disabled>Preparing the track</button><button id="watch" class="quiet" disabled>Watch a lap</button></div>
+  <details id="keys"><summary>Controls</summary>
+    <dl id="ktouch"><dt>Left pad</dt><dd>Put your thumb down and slide it to steer</dd><dt>Right slider</dt><dd>Up for gas, down for brake, middle to coast. Farther presses harder. Copper means the tyres are at their limit</dd><dt>Reverse</dt><dd>Hold the slider down when stopped, then up to drive off forwards</dd><dt>Handbrake</dt><dd>Hold to lock the rear wheels</dd><dt>+ and −</dt><dd>Shift, when automatic gears are off</dd><dt>Launch control</dt><dd>At a stop, hold gas and brake with two fingers, then let go of the brake</dd></dl>
+    <dl id="kkeys"><dt>W A S D or arrows</dt><dd>Drive. Hold brake when stopped to reverse</dd><dt>Space</dt><dd>Handbrake</dd><dt>Q, E</dt><dd>Shift down, up (manual gears)</dd><dt>C</dt><dd>Camera: chase, driver, bonnet, trackside</dd><dt>T</dt><dd>Tyre telemetry</dd><dt>L</dt><dd>Suggested line</dd><dt>O</dt><dd>Autopilot</dd><dt>R</dt><dd>Reset to track</dd><dt>P or Esc</dt><dd>Pause</dd><dt>Brake + throttle at a stop</dt><dd>Launch control: release the brake to go</dd><dt>Gamepad</dt><dd>Left stick, triggers, bumpers to shift</dd></dl>
+  </details>
+</main>
+<noscript>This simulator needs JavaScript.</noscript>
+<script src="https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.min.js"></script>
+<script src="js/cars.js"></script>
+<script src="js/physics.js"></script>
+<script src="js/body.js"></script>
+<script src="js/track.js"></script>
+<script src="js/drifter.js"></script>
+<script src="js/wear.js"></script>
+<script src="js/roadgen.js"></script>
+<script src="js/nature.js"></script>
+<script src="js/grounddata.js"></script>
+<script src="js/ground.js"></script>
+<script src="js/forest.js"></script>
+<script src="js/weather.js"></script>
+<script src="js/world.js"></script>
+<script src="js/country.js"></script>
+<script src="js/people.js"></script>
+<script src="js/cardata.js"></script>
+<script src="js/carmodel.js"></script>
+<script src="js/engine.js"></script>
+<script src="js/audio.js"></script>
+<script src="js/dial.js"></script>
+<script src="js/main.js"></script>
+</body>
+</html>
