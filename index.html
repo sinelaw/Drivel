@@ -25,7 +25,7 @@
   js/cars.js 23133 7769
   js/physics.js 33572 12450
   js/body.js 2633 1240
-  js/hands.js 4486 2022
+  js/hands.js 6299 2676
   js/track.js 31096 11395
   js/drifter.js 7353 3126
   js/wear.js 17382 7082
@@ -49,7 +49,7 @@
   js/rain.js 9710 4166
   js/audio.js 8705 3506
   js/dial.js 7851 2864
-  js/main.js 57490 20783
+  js/main.js 58373 21048
 </script>
 <script>
 /* Fetches the game's files, shows how much has really arrived, and picks up where it stopped when the connection drops. */
@@ -73,7 +73,7 @@
   async function attempt(f) {
     const stop = new AbortController(); let timer; const alive = () => { clearTimeout(timer); timer = setTimeout(() => stop.abort(), 15000); };
     try {
-      alive(); const r = await fetch(f.url, f.got ? { signal: stop.signal, cache: 'no-store', headers: { Range: `bytes=${f.got}-` } } : { signal: stop.signal });
+      alive(); const r = await fetch(f.url, f.got ? { signal: stop.signal, cache: 'no-store', headers: { Range: `bytes=${f.got}-` } } : { signal: stop.signal, cache: 'no-cache' });          // ask whether a kept copy is still the newest, or a reload could run old files for ten minutes
       if (r.status === 416 && r.headers.get('content-range') === `bytes */${f.got}`) { f.done = true; return; }            // the drop came right after the last byte
       if (r.status === 416) { f.chunks = []; f.got = 0; throw Error('start over'); }
       if (!r.ok) throw Object.assign(Error(r.status), { status: r.status });
@@ -139,6 +139,14 @@
     <label class="switch">Driver blackout<input type="checkbox" id="oblack" checked></label>
     <label class="switch">Glare, mist and grass<input type="checkbox" id="ofx" checked></label>
   </fieldset>
+  <details id="feel"><summary>Keyboard steering</summary>
+    <p>Pause with P while driving to change these, then go on.</p>
+    <label class="slide" for="ftap">Tap strength<output id="ftapv"></output><input type="range" id="ftap" min="0" max="100"></label>
+    <label class="slide" for="fwait">Hold time before it speeds up<output id="fwaitv"></output><input type="range" id="fwait" min="0" max="100"></label>
+    <label class="slide" for="ffast">Speed when held<output id="ffastv"></output><input type="range" id="ffast" min="0" max="100"></label>
+    <label class="slide" for="fback">Speed back to straight<output id="fbackv"></output><input type="range" id="fback" min="0" max="100"></label>
+    <button id="fusual" class="quiet">Back to normal</button>
+  </details>
   <div id="go"><button id="drive" class="start" disabled>Preparing the track</button><button id="watch" class="quiet" disabled>Watch a lap</button></div>
   <details id="keys"><summary>Controls</summary>
     <dl id="ktouch"><dt>Left pad</dt><dd>Put your thumb down and slide it to steer</dd><dt>Right slider</dt><dd>Up for gas, down for brake, middle to coast. Farther presses harder. Copper means the tyres are at their limit</dd><dt>Reverse</dt><dd>Hold the slider down when stopped, then up to drive off forwards</dd><dt>Handbrake</dt><dd>Hold to lock the rear wheels</dd><dt>Back button</dt><dd>Pause</dd><dt>+ and −</dt><dd>Shift, when automatic gears are off</dd><dt>Launch control</dt><dd>At a stop, hold gas and brake with two fingers, then let go of the brake</dd><dt>Pace</dt><dd>While the autopilot drives, slide it up or down to choose how hard. In the red it is faster than the bends allow, and at the very top it crashes a lot</dd></dl>
