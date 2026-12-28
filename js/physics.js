@@ -310,7 +310,7 @@
         const N = clamp(pen * 160000 * (1 - 0.92 * clamp((un - 0.2) / 1.0, 0, 1)) - un * 9000, 0, 90000), sl = hypot(tx, ty, tz) + 0.2, f = (rib ? -0.12 : -0.4) * N / sl;
         const ex = f * tx + N * mx, ey = f * ty + N * my, ez = f * tz + N * mz, bx = R[0] * ex + R[3] * ey + R[6] * ez, by = R[1] * ex + R[4] * ey + R[7] * ez, bz = R[2] * ex + R[5] * ey + R[8] * ez;
         Fx += bx; Fy += by; Fzb += bz; Mx += c[1] * bz - c[2] * by; My += c[2] * bx - c[0] * bz; Mz += c[0] * by - c[1] * bx;
-        this.scrape = max(this.scrape, min(1, N * sl / 200000));
+        if (!rib || i > 3) this.scrape = max(this.scrape, min(1, N * sl / 200000));     // heard as a scrape. Under 4 or 5 g the bumpers brush the smooth steel of a loop all the way round, which makes no noise worth hearing
       }
 
       /* Newton-Euler with full 3D rotation */

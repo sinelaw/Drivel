@@ -143,7 +143,7 @@
       const l = T.locate(x, y, slot, loc, Z); o.rib = false;
       if (T.rib[l.i]) {
         if (l.rib && Z !== undefined) { o.rib = true; o.h = l.h; o.z = Z; [o.nx, o.ny, o.nz] = RQ.n; o.mu = LOOPMU; o.crr = 0.012; o.surf = 0; return o; }
-        o.z = T.z[l.i] - 0.05; o.nx = o.ny = 0; o.nz = 1; o.mu = 0.75; o.crr = 0.02; o.surf = 2; return o;      // the concrete pad under the loop
+        o.z = T.z[l.i] - 0.05; o.nx = o.ny = 0; o.nz = 1; o.mu = 0.75; o.crr = 0.02; o.surf = 0; return o;      // the concrete pad under the loop
       }
       const i = l.i, j = (i + 1) % N, u = l.u, d = l.d;
       const z = T.height(i, u, d), zs = u < 0.85 ? (T.height(i, u + 0.12, d) - z) / (0.12 * ds) : (z - T.height(i, u - 0.12, d)) / (0.12 * ds), zd = (T.height(i, u, d + 0.06) - z) / 0.06;
