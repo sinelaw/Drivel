@@ -71,7 +71,7 @@
       this.we = this.spec.engine.idle / RPM; this.boost = 0; this.spin = 0.05; this.air = 0; this.gear = 1; this.shiftT = 0; this.nextGear = 1; this.cut = 0;
       this.shiftHold = 0; this.clutchT = 1; this.og = 0; this.twist = 0; this.upHold = 0; this.tcCut = 1; this.steer = 0; this.te = 0; this.thr = 0; this.hit = 0; this.scrape = 0; this.time = 0;
       this.idleI = 0.1; this.absOn = 0; this.tcOn = 0; this.escOn = 0; this.steerTq = 0; this.speed = 0; this.odo = 0; this.lock = 0;
-      this.esc = [0, 0, 0, 0];
+      this.esc = [0, 0, 0, 0]; this.over = 0; this.righting = null;
       for (const w of this.w) Object.assign(w, { c: 0, cv: 0, om: 0, ang: 0, kap: 0, alp: 0, Fz: w.Fz0, Fx: 0, Fy: 0, T: 45, Tc: 40, disc: 60, absF: 1, Fs: w.F0, slip: 0, delta: 0, vx: 0, vy: 0, tb: 0, Ftq: 0 });
       this.rot();
     }
@@ -312,6 +312,8 @@
         if (!rib || i > 3) this.scrape = max(this.scrape, min(1, N * sl / 200000));     // heard as a scrape. Under 4 or 5 g the bumpers brush the smooth steel of a loop all the way round, which makes no noise worth hearing
       }
 
+      if (this.righting) { const [x, y] = this.heave(dt); Mx += x; My += y; }
+
       /* Newton-Euler with full 3D rotation */
       const m = this.m, ax = Fx / m, ay = Fy / m, az = Fzb / this.ms;
       this.azb = az - G * R[8];
@@ -326,6 +328,29 @@
       Q[2] += hd * (a0 * o[1] + a3 * o[0] - a1 * o[2]); Q[3] += hd * (a0 * o[2] + a1 * o[1] - a2 * o[0]);
       const nq = 1 / hypot(Q[0], Q[1], Q[2], Q[3]); Q[0] *= nq; Q[1] *= nq; Q[2] *= nq; Q[3] *= nq;
       this.rot();
+    }
+
+    /* Which way is up for the car, seen from its own axes: the ground's normal, or straight up where the ground is as good as a wall */
+    upright() {
+      const g = this.ug || (this.ug = { z: 0, nx: 0, ny: 0, nz: 1, mu: 1, crr: 0, surf: 0 }), R = this.R; this.ground(this.p[0], this.p[1], 12, g, this.p[2]);
+      const [x, y, z] = g.nz > 0.5 ? [g.nx, g.ny, g.nz] : [0, 0, 1]; return [R[0] * x + R[3] * y + R[6] * z, R[1] * x + R[4] * y + R[7] * z, R[2] * x + R[5] * y + R[8] * z];
+    }
+
+    /* Call this as time passes, and a car left lying on its roof, side or nose gets pushed back onto its wheels. Returns true when a push begins. */
+    rescue(dt) {
+      if (this.righting) return false;
+      this.over = hypot(...this.v) < 1.5 && this.upright()[2] < 0.75 ? this.over + dt : 0; if (this.over < 1.2) return false;
+      this.over = 0; this.righting = { t: 0, dir: 0, next: 5 }; return true;
+    }
+
+    /* The push: a turning force from outside, as from people heaving at the sills. It has a limit, and it only turns the car. Weight, the ground and the
+       suspension do the rest in step(), so the car rolls over its own edges, stays where it lies, and can fail to come round against a wall. Then it is pushed the other way. */
+    heave(dt) {
+      const h = this.righting, [x, y, z] = this.upright(), o = this.o, W = this.m * G; h.t += dt;
+      if (z > 0.97 || z > 0.9 && this.w.filter(w => w.Fz > 0).length > 2 || h.t > 20) { this.righting = null; return [0, 0]; }
+      let roll = atan2(-y, z); if (!h.dir) h.dir = sign(roll) || 1; if (h.t > h.next) { h.next += 5; h.dir = -h.dir; } if (abs(roll) > 2.4) roll = h.dir * abs(roll);
+      const end = smooth(0.6, 0.85, abs(x)), wx = clamp(roll * 1.6, -1.3, 1.3) * (1 - end), wy = clamp(x * z * 1.6, -1, 1) * (1 - end) + sign(x) * end;        // standing on its nose or tail it is tipped down first
+      return [clamp((wx - o[0]) * W * 2.5, -W * this.spec.wid * 0.8, W * this.spec.wid * 0.8), clamp((wy - o[1]) * W * 4, -W * 1.3, W * 1.3)];
     }
 
     driveline(dt) {

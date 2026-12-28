@@ -161,22 +161,24 @@
     if (hit > 0.8 && sound) sound.thump(hit);
     rest -= dt; if (knock > 0.5 && rest <= 0) { rest = 0.13; if (sound) sound.thump(knock * 1.6); }                 // as loud as the wheel is thrown up or down by the hole
     T.locate(car.p[0], car.p[1], 11, L, car.p[2]); const s = L.s, len = T.length; if (T.def.id === 'drift') scoreDrift(dt);
-    /* on its roof, or stuck somewhere it can't drive out of: put it back after a moment */
-    down = car.speed < 2 && hypot(...car.v) < 2 && (car.R[8] < 0.35 || T.rib[L.i]) ? down + dt : 0; if (down > 2.2) { reset(true); say('Back on the road', 1.5); }
+    /* On its roof or side: it is pushed back onto its wheels where it lies. Only Reset takes a player back to the road. */
+    if (car.rescue(dt)) { say('Turning your car upright', 2); lap.valid = false; drift.run = 0; } const heaving = !!car.righting;
+    /* the autopilot has no Reset button, so it is taken back when it is stranded on a loop or can't be turned over */
+    down = pilot && car.speed < 2 && hypot(...car.v) < 2 && T.rib[L.i] || pilot && heaving && car.righting.t > 8 ? down + dt : 0; if (down > 2.2) { reset(true); say('Back on the road', 1.5); }
     /* the autopilot ran into something it can't drive out of, or can't find its way back */
-    stuck = pilot && car.speed < 1 && lap.t > 1 && body.out <= 0 ? stuck + dt : 0; astray = pilot && abs(L.d) > T.hw[L.i] + 3 ? astray + dt : 0; const hurry = pilot && pace() > Track.WILD; if (!pilot || !post || hypot(car.p[0] - post[0], car.p[1] - post[1]) > 30) { post = [...car.p]; idle = 0; } else idle += dt;      /* rocking at the foot of a loop is no headway */
+    stuck = pilot && !heaving && car.speed < 1 && lap.t > 1 && body.out <= 0 ? stuck + dt : 0; astray = pilot && !heaving && abs(L.d) > T.hw[L.i] + 3 ? astray + dt : 0; const hurry = pilot && pace() > Track.WILD; if (!pilot || !post || hypot(car.p[0] - post[0], car.p[1] - post[1]) > 30) { post = [...car.p]; idle = 0; } else if (!heaving) idle += dt;      /* rocking at the foot of a loop is no headway */
     if (stuck > (hurry ? 2.5 : 4) || astray > (hurry ? 7 : 12) || idle > (hurry ? 6 : 10)) { stuck = astray = idle = 0; reset(true); say('Back on the road', 1.5); }
     if (T.endless) { journey(s, dt); return; }
     if (lap.prev > len * 0.9 && s < len * 0.1) { if (lap.on) finish(); lap.on = true; newLap(false); } else if (lap.prev < len * 0.1 && s > len * 0.9) { lap.on = false; } lap.prev = s;
     if (pilot) lap.auto = true;
     if (lap.on) { const b = floor(s / len * 200); if (lap.trace[b] == null) { lap.trace[b] = lap.t; if (lap.ref && lap.ref[b] != null && b > 1) { const d = lap.t - lap.ref[b]; $('delta').textContent = (d >= 0 ? '+' : '−') + abs(d).toFixed(2); $('delta').style.color = d > 0 ? '#ffb39c' : '#a9f0b2'; } } if (lap.valid && car.w.every(w => w.g.surf >= 2)) { lap.valid = false; say('Off track. This lap won’t count.', 2); } }
   }
-  /* The endless road has no laps: count the distance, name each new place, and bring back a car that is lost in the sea or far from the road. */
-  const trip = { new: 0, at: null, from: 0, own: 0, far: 0, best: 0, zone: '', saved: 0 }, km = m => opt.mph ? (m / 1609).toFixed(1) + ' mi' : (m / 1000).toFixed(1) + ' km';
+  /* The endless road has no laps: count the distance, name each new place, and bring the autopilot back when it is lost in the sea or far from the road. */
+  const trip = { new: 0, at: null, from: 0, own: 0, far: 0, best: 0, zone: '', saved: 0, wet: false }, km = m => opt.mph ? (m / 1609).toFixed(1) + ' mi' : (m / 1000).toFixed(1) + ' km';
   function journey(s, dt) {
     { const on = abs(L.d) < T.hw[L.i] + 3, [x, y] = car.p, go = trip.at ? hypot(x - trip.at[0], y - trip.at[1]) : 0; if (!trip.at || go > 60) trip.at = [x, y]; else if (go > 5) { trip.at = [x, y]; if (on) { trip.far += go; if (!pilot) trip.own += go; } } } const gone = trip.own; if (gone > trip.best) { trip.best = gone; if (gone - trip.saved > 200) { trip.saved = gone; store.set('farthest', Math.round(gone)); } }
     const z = T.zone(s).name; trip.new = z !== trip.zone ? trip.new + dt : 0; if (!trip.zone || trip.new > 2.5) { if (trip.zone) say(z, 2.2); trip.zone = z; trip.new = 0; }
-    if (car.p[2] < -0.7) { reset(); say('Out of the sea', 1.5); } else if (abs(L.d) > 420) { reset(); say('Back on the road', 1.5); }
+    const sea = car.p[2] < -0.7; if (pilot && (sea || abs(L.d) > 420)) { reset(true); say(sea ? 'Out of the sea' : 'Back on the road', 1.5); } else if (sea && !trip.wet) say('In the sea. Press Reset to get out', 3.5); trip.wet = sea;
   }
   function finish() { lap.last = lap.t; $('last').textContent = fmt(lap.t) + (lap.valid ? '' : ' (off track)'); if (lap.valid && !lap.auto && (lap.best == null || lap.t < lap.best)) { lap.best = lap.t; lap.ref = lap.trace.slice(); store.set(bestKey(), { t: lap.t, trace: lap.ref }); $('best').textContent = fmt(lap.t); say('Best lap ' + fmt(lap.t), 3); } else say(fmt(lap.t), 2.5); }
 
