@@ -11,7 +11,7 @@
    SI units. The whole file is one function so that audio.js can hand its text to the audio thread. */
 (function (root) {
   function make(G) {
-    const P0 = 101325, R = 287, g = 1.35, N = 1440, { sqrt, min, max, abs, sin, cos, exp, PI, floor, random } = Math, JET = 6.5e3, disc = d => PI * d * d / 4;
+    const P0 = 101325, R = 287, g = 1.35, N = 1440, { sqrt, min, max, abs, sin, cos, exp, PI, floor, random } = Math, JET = 3.2e3, disc = d => PI * d * d / 4;
     const bump = x => x <= 0 || x >= 1 ? 0 : min(1, 1.35 * sin(PI * x) ** 2), wrap = d => ((d % 720) + 720) % 720;
 
     class Engine {
@@ -40,7 +40,7 @@
         this.Vp = Vs * n * 1.1; this.Pp = P0 * .5; this.Up = P0; this.mt = this.puff = this.jetM = this.jetS = 0; this.kb = 1 - exp(-2 * PI * 1100 / sr);
         const K = this.pipes.length, Z = this.size = 1 << Math.ceil(Math.log2(sr * .016)); this.mask = Z - 1; this.K = K; this.buf = new Float32Array(2 * K * Z); this.D = new Float64Array(K); this.Y = new Float64Array(K); this.arr = new Float64Array(2 * K); this.out = new Float64Array(2 * K); this.lp = new Float64Array(2 * K); this.kl = new Float64Array(K); this.gl = new Float64Array(K); this.w = 0;
         this.joinsE = this.joins.map(q => Int32Array.from(q));
-        this.cat = x.cat || .84; this.Te = 650; this.rpm = e.idle; this.load = .1; this.boost = 0; this.cut = 0; this.level = 1; const at = k => 1 - (1 - k) ** (48000 / sr); this.k1 = at(.35); this.k2 = at(.06); this.k3 = at(.3); this.k4 = at(.5); this.dc = 0; this.dcx = 0; this.bk = 0; this.b2 = 0; this.spin = 0; this.ph = 0; this.n1 = this.n2 = this.n3 = this.n4 = this.n5 = 0; this.Pc = P0; this.mc = this.mv = this.md = this.lid = this.still = 0; this.L = this.Rr = 0; this.flowSum = 0; this.heatSum = 0; this.peak = 0; this.wet = 0; this.tune();
+        this.cat = x.cat || .84; this.Te = 650; this.rpm = e.idle; this.load = .1; this.boost = 0; this.cut = 0; this.level = 1; const at = k => 1 - (1 - k) ** (48000 / sr); this.k1 = at(.35); this.k2 = at(.06); this.k3 = at(.3); this.k4 = at(.5); this.dc = 0; this.dcx = 0; this.bk = 0; this.b2 = 0; this.spin = 0; this.ph = 0; this.n1 = this.n2 = this.n3 = this.n4 = this.n5 = this.n6 = 0; this.Pc = P0; this.mc = this.mv = this.md = this.lid = this.still = 0; this.L = this.Rr = 0; this.flowSum = 0; this.heatSum = 0; this.peak = 0; this.wet = 0; this.tune();
       }
       vol(d) { const f = wrap(d) * N / 720, i = floor(f); return this.V[i] + (this.V[i + 1] - this.V[i]) * (f - i); }
       /* the slow part, once a block: gas temperature, so pipe delays, and how far the throttle is open */
@@ -116,7 +116,8 @@
           this.n1 += (h * s * s * (6 + 260 * abs(this.mc)) - this.n1) * kf; this.n2 += (this.n1 - this.n2) * kf * .25;
           /* a jet is loudest near .2 U / d, so the rush falls in pitch as well as strength while the pressure runs out. It blows back into the intake, whose pipe and filter box swallow the hiss */
           const M = this.jetM, kj = min(.9, 2 * PI * .2 * M * 345 / e.charge.valve * dt); this.n3 += (h * JET * this.jetS * M ** 4 / sqrt(kj + 1e-4) - this.n3) * kj; this.n4 += (this.n3 - this.n4) * kj * .5; this.n5 += (this.n3 - this.n4 - this.n5) * this.kb;
-          tb = ((sin(a) + .35 * sin(2 * a + .4)) * s ** 4 * 9 + (this.n1 - this.n2) * 1.6 + this.n5) * e.whistle; }
+          this.n6 += ((sin(a) + .35 * sin(2 * a + .4)) * s ** 4 * 9 + (this.n1 - this.n2) * 1.6 - this.n6) * this.kb;   // the whistle and the rush through the wheel leave by the same filter box
+          tb = (this.n6 + this.n5) * e.whistle; }
         this.tb = tb; this.L = L * e.exh + inl * e.inl + blk; this.Rr = Q * e.exh + inl * e.inl + blk;
       }
       /* Between compressor and throttle lies a volume of squeezed air. The wheel pushes air in as hard as its speed allows, the engine draws it out, and
