@@ -98,15 +98,9 @@
     const cam = { x: 0, y: 0, z: 0 }; let tick = 0;
 
     /* land and sea: squares that double in size with distance */
-    const RES = 256 / T.step, GN = RES + 3, SZ0 = 256, LV = 4, FAR = low ? 4300 : 5600, SPLIT = low ? 0.85 : 1.15, tiles = new Map(); let shown = new Set();
+    const RES = 256 / T.step, GN = RES + 3, SZ0 = 256, LV = 4, FAR = low ? 4300 : 5600, SPLIT = low ? 0.85 : 1.15, tiles = new Map(); let shown = new Set(), afloat = false;
     const tileIdx = (() => { const I = []; for (let r = 0; r < GN - 1; r++) for (let c = 0; c < GN - 1; c++) { const k = r * GN + c; I.push(k, k + GN, k + 1, k + GN, k + GN + 1, k + 1); } return new THREE.BufferAttribute(new Uint16Array(I), 1); })();
-    const sea = new THREE.ShaderMaterial({ transparent: true, uniforms: U, vertexShader: 'attribute float dep;varying float vD;varying vec3 vRel,vW;void main(){vec4 w=modelMatrix*vec4(position,1.);vD=dep;vW=w.xyz;vRel=w.xyz-cameraPosition;gl_Position=projectionMatrix*viewMatrix*w;}',
-      fragmentShader: HEAD + `uniform samplerCube cube;varying float vD;varying vec3 vW; void main(){ ${SUNLIT} vec3 v=normalize(vRel); float D=length(vRel),nr=1.-smoothstep(120.,900.,D);
-        vec4 p=texture2D(noi,vW.xz/112.5+time*.0060),q=texture2D(noi,vW.zx/22.5-time*.017),r=texture2D(noi,vW.xz/4.5+time*.05); vec2 a=(p.rg-.5)*.9+(q.ba-.5)*.75+(r.rg-.5)*.5*nr; vec3 N=normalize(vec3(a.x*.30,1.,a.y*.30)); float cs=max(dot(-v,N),0.),f=.03+.97*pow(1.-cs,5.); f*=mix(1.,.72,smoothstep(100.,2500.,D));
-        vec3 R=reflect(v,N);R.y=abs(R.y)+.02; vec3 s=min(textureCube(cube,R,1.5).rgb,vec3(6.)); float dp=max(vD,0.); vec3 deep=mix(vec3(.006,.050,.085),vec3(.05,.08,.09),wet),shal=mix(vec3(.045,.27,.27),vec3(.12,.17,.17),wet),b=mix(shal,deep,1.-exp(-dp*.24))*(sunC*.55+skyC*.8);
-        vec3 c=mix(b,s,f); float gl=pow(max(dot(reflect(v,N),SUN),0.),190.); c+=(1.-wet)*vec3(9.,5.8,2.9)*gl;
-        float sw=dp*2.1+time*.42+p.b*4.2, w=fract(sw), fo=smoothstep(.70,.97,w)*(1.-smoothstep(.97,1.,w))*exp(-dp*.75)*smoothstep(.30,.62,q.r*.6+r.b*.45), lip=(1.-smoothstep(.0,.30+.22*sin(time*.42*6.283/2.+p.b*9.),dp)); float cap=smoothstep(.70,.80,q.r*.4+p.g*.4+r.g*.25)*smoothstep(3.,9.,dp)*.45*nr*smoothstep(.35,.7,r.r); float fm=clamp(fo*1.3+lip*smoothstep(.25,.6,r.b*.6+q.g*.5)+cap,0.,1.);
-        c=mix(c,(sunC*.62+skyC*.7)*.80,fm*.9); float al=clamp(max(smoothstep(0.,2.4,dp)*.55+.35+f,fm),0.,1.)*smoothstep(-.02,.12,vD); ${FOGGED} gl_FragColor=vec4(c,al);${END}` });
+    const water = Sea.make({ renderer, U, low, HEAD, SUNLIT, FOGGED, END }), sea = water.mat;
     function* buildTile(t) {
       const cell = t.size / RES, X = t.x, Y = t.y, Z = new Float32Array(GN * GN), P = new Float32Array(GN * GN * 3), C = new Float32Array(GN * GN * 3), M = new Uint8Array(GN * GN * 4), N = new Float32Array(GN * GN * 3), S = new Array(GN * GN), oct = t.lv > 1 ? 5 : 6; let lo = 1e9, hi = -1e9; if (cell <= 40) yield* T.prepare(X - cell * 2, Y - cell * 2, X + t.size + cell * 2, Y + t.size + cell * 2);
       const near = t.lv === 0, a0 = round(X / cell), b0 = round(Y / cell);
@@ -124,7 +118,7 @@
       }
       if (lo < 0.6) {
         const D = new Float32Array(RES * RES + 2 * RES + 1), SP = new Float32Array(D.length * 3), I = [], n = RES + 1; for (let r = 0; r < n; r++) for (let c = 0; c < n; c++) { const k = r * n + c; SP[k * 3] = r * cell; SP[k * 3 + 1] = c * cell; D[k] = -Z[(r + 1) * GN + c + 1]; }
-        if (hi < -7) { const g = 4; for (let r = 0; r < RES; r += g) for (let c = 0; c < RES; c += g) { const k = r * n + c; I.push(k, k + g * n, k + g, k + g * n, k + g * n + g, k + g); } } else for (let r = 0; r < RES; r++) for (let c = 0; c < RES; c++) { const k = r * n + c; if (max(D[k], D[k + 1], D[k + n], D[k + n + 1]) > -0.7) I.push(k, k + n, k + 1, k + n, k + n + 1, k + 1); }
+        if (hi < -7 && !near) { const g = 4; for (let r = 0; r < RES; r += g) for (let c = 0; c < RES; c += g) { const k = r * n + c; I.push(k, k + g * n, k + g, k + g * n, k + g * n + g, k + g); } } else for (let r = 0; r < RES; r++) for (let c = 0; c < RES; c++) { const k = r * n + c; if (max(D[k], D[k + 1], D[k + n], D[k + n + 1]) > -0.7) I.push(k, k + n, k + 1, k + n, k + n + 1, k + 1); }
         const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(SP, 3)); g.setAttribute('dep', new THREE.BufferAttribute(D, 1)); g.setIndex(new THREE.BufferAttribute(new Uint16Array(I), 1)); g.computeBoundingSphere(); t.sea = new THREE.Mesh(g, sea); t.sea.position.set(X, Y, 0); t.sea.renderOrder = 1.5;
       }
       for (const m of [t.land, t.sea]) if (m) { m.visible = false; place(m); } t.ready = true;
@@ -299,7 +293,7 @@
     let job = null, rush = false, built = 0; const extras = { on: true };
     const survey = () => {
       tick++; want.length = 0; const show = new Set(), S = SZ0 << LV; for (let a = floor((cam.x - FAR) / S); a <= floor((cam.x + FAR) / S); a++) for (let b = floor((cam.y - FAR) / S); b <= floor((cam.y + FAR) / S); b++) { const t = tileAt(LV, a, b); if (away(t) < FAR) visit(t, show); }
-      for (const t of shown) if (!show.has(t)) { if (t.land) t.land.visible = false; if (t.sea) t.sea.visible = false; } for (const t of show) { if (t.land) t.land.visible = true; if (t.sea) t.sea.visible = true; } shown = show;
+      for (const t of shown) if (!show.has(t)) { if (t.land) t.land.visible = false; if (t.sea) t.sea.visible = false; } for (const t of show) { if (t.land) t.land.visible = true; if (t.sea) t.sea.visible = true; } shown = show; afloat = [...show].some(t => t.sea);
       for (const [k, t] of tiles) if (tick - t.seen > 40 && t.ready) { if (t.land) { t.land.geometry.index = null; drop(t.land); } if (t.sea) drop(t.sea); tiles.delete(k); } else if (tick - t.seen > 40 && (!job || job.t !== t)) tiles.delete(k);
       /* roads and junctions near the camera */
       const ask = (t, key, d, make) => { t.seen = tick; t.d = d; if (!t.ready) want.push([d * 0.35 - (rush && d < 260 ? 2000 : 0), t, make]); else { t.near.visible = d < NEAR; t.far.visible = d >= NEAR; if (t.far.visible) t.far.children.forEach((m, i) => { m.visible = !i || d < 900; }); } };
@@ -323,7 +317,7 @@
     /* The first pictures draw one empty triangle with every surface there is, so that the phone never stops to prepare a shader when the first signpost or rock comes into view. */
     let warm = new THREE.Group(); { const g = new THREE.BufferGeometry(), z = n => new THREE.BufferAttribute(new Float32Array(3 * n), n); for (const [k, n] of [['position', 3], ['normal', 3], ['color', 3], ['uv', 2], ['mt', 4], ['dep', 1]]) g.setAttribute(k, z(n));
       const board = new THREE.MeshLambertMaterial({ map: sheet.a.texture, alphaTest: 0.5 }), rocks = new THREE.InstancedMesh(g, rockMat, 1), F = kit.mats; rocks.setColorAt(0, new THREE.Color(1, 1, 1)); warm.userData.board = board; for (const [m, d] of [[out.road], [worn], [marking], [steel], [wood], [earth], [board], [sea], [leaf, leafShadow], [F.picture, F.depth], [F.solid], [whole]]) { const o = new THREE.Mesh(g, m); if (d) o.customDepthMaterial = d; warm.add(o); } warm.add(rocks, new THREE.LineSegments(g, wire)); for (const o of warm.children) { o.frustumCulled = false; o.castShadow = o.material !== sea && o.material !== wire; o.userData.shared = true; } scene.add(warm); }
-    let drawn = 0; out.tick = (c, dt, car) => { if (warm.parent && ++drawn > 2) { scene.remove(warm); warm.children[0].geometry.dispose(); } U.time.value += dt; look(c); if (++count % 8 === 0 || stale) { stale = false; survey(); } work(low ? 3 : 4); lawn.tick(c, dt, car); };
+    let drawn = 0; out.tick = (c, dt, car) => { if (warm.parent && ++drawn > 2) { scene.remove(warm); warm.children[0].geometry.dispose(); } U.time.value += dt; look(c); if (afloat) water.tick(U.time.value); if (++count % 8 === 0 || stale) { stale = false; survey(); } work(low ? 3 : 4); lawn.tick(c, dt, car); };
     out.settle = (c, ms = 1e9) => { const t0 = performance.now(); look(c);
       /* the ground and the road around the car come first and are always finished, or a slow phone would start with the car buried in rough ground */
       rush = true; for (let k = 0; k < 60; k++) { survey(); if (!job && !(want.length && want[want.length - 1][0] < 0)) break; do work(0); while (job); } rush = false;
@@ -339,9 +333,9 @@
     /* weather: what it does to the ground. Everything else about it is in weather.js */
     const TC = new THREE.Color(), tint = (m, a, b, k, f = 1) => m.color.set(a).lerp(TC.set(b), k).multiplyScalar(f); Weather.ground(out.road, 'croad', true); Weather.ground(worn, 'worn', true); Weather.ground(marking, 'marking', true); Weather.ground(earth, 'earth'); Weather.ground(rockMat, 'stone');                    // the stones borrow the earth's changes
     out.sky = Weather.rig({ renderer, scene, U, low, skyMat, dome, pm, sunL, hemi, sunDir: SUN, haze: HAZE, thick: 1.6, hemi0: 1.2, sun0: 5.0, origin: () => O, cams: [[cc, sky]], env: c => c.texture, seen: c => { U.cube.value = c.texture; },
-      wet: (p, w) => { lawn.snow(p.snow); const r = out.road; r.roughness = lerp(0.93, 0.24, w); tint(r, 0xdde6f4, 0x8f949a, w); r.envMapIntensity = lerp(0.4, 0.9, w); worn.color.copy(r.color); worn.roughness = lerp(0.93, 0.12, w); worn.envMapIntensity = r.envMapIntensity; worn.normalScale.setScalar(lerp(1, 0.45, w)); for (const m of [earth, rockMat, ...lawn.mats]) tint(m, 0xffffff, 0xd2d8cc, w, 1.35); } });
+      wet: (p, w) => { water.blow(p); lawn.snow(p.snow); const r = out.road; r.roughness = lerp(0.93, 0.24, w); tint(r, 0xdde6f4, 0x8f949a, w); r.envMapIntensity = lerp(0.4, 0.9, w); worn.color.copy(r.color); worn.roughness = lerp(0.93, 0.12, w); worn.envMapIntensity = r.envMapIntensity; worn.normalScale.setScalar(lerp(1, 0.45, w)); for (const m of [earth, rockMat, ...lawn.mats]) tint(m, 0xffffff, 0xd2d8cc, w, 1.35); } });
     out.boards = () => { }; out.land = (x, y) => ({ z: T.land(x, y) });
-    out.dispose = () => { kit.dispose(); lawn.dispose(); scene.traverse(o => { if (o.geometry) o.geometry.dispose(); for (const m of [].concat(o.material || [])) { for (const k in m) if (m[k] && m[k].isTexture) m[k].dispose(); m.dispose(); } if (o.isInstancedMesh) o.dispose(); }); for (const g of stones) g.dispose(); for (const g of sheet.geos) g.dispose(); for (const m of [warm.userData.board, worn, sea, leaf, leafShadow, whole, earth, rockMat, skyMat]) m.dispose(); for (const t of [sheet.a, sheet.b]) t.dispose(); U.noi.value.dispose(); out.sky.dispose(); pm.dispose(); if (sunL.shadow.map) sunL.shadow.map.dispose(); };
+    out.dispose = () => { kit.dispose(); lawn.dispose(); water.dispose(); scene.traverse(o => { if (o.geometry) o.geometry.dispose(); for (const m of [].concat(o.material || [])) { for (const k in m) if (m[k] && m[k].isTexture) m[k].dispose(); m.dispose(); } if (o.isInstancedMesh) o.dispose(); }); for (const g of stones) g.dispose(); for (const g of sheet.geos) g.dispose(); for (const m of [warm.userData.board, worn, leaf, leafShadow, whole, earth, rockMat, skyMat]) m.dispose(); for (const t of [sheet.a, sheet.b]) t.dispose(); U.noi.value.dispose(); out.sky.dispose(); pm.dispose(); if (sunL.shadow.map) sunL.shadow.map.dispose(); };
     out.follow = p => { sunL.target.position.copy(p); sunL.position.copy(p).addScaledVector(out.sky.dir || SUN, 160); };
     return out;
   }
