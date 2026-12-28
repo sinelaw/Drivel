@@ -3,6 +3,8 @@
    Units: SI, except torque curves in [rpm, N.m] and springs in N/m at the wheel.
    engine.sound is only heard, never driven: cylinders in firing order, valves in degrees after the firing top centre [exhaust opens,
    shuts, intake opens, shuts], pops a second after lifting off, and pipes as [length, bore] from the head back. Pipe sizes, boost and valve timing are estimates.
+   sound.charge is the squeezed air between the compressors and the throttle: how many turbos, volume (m3), the air flow (kg/s, all turbos) under which the wheels
+   stall at target speed, each inlet as [length, bore] and the bore of each relief valve. Estimates too.
    engine.turbo does drive the car: target boost in bar, shaft speed there in rpm, inertia of its wheels, how many, and the air flow (kg/s) that fills its turbine. */
 (function (root) {
   const CARS = [
@@ -39,7 +41,7 @@
       kRoll: 0.54, yawIndex: 0.92, CdA: 0.74, ClF: 0.03, ClR: 0.08,
       engine: { idle: 850, redline: 7000, inertia: 0.12, drag: [16, 0.0045], turbo: { boost: 1.55, shaft: 165000, I: 3.2e-5, n: 1, flow: 0.050 }, cyl: 4,
         curve: [[0, 100], [1000, 185], [2000, 330], [2600, 420], [4000, 420], [5000, 402], [6000, 370], [6500, 345], [7000, 312], [7600, 200]],
-        sound: { bore: 0.086, stroke: 0.0859, cr: 9.8, order: [1, 3, 4, 2], valves: [146, 370, 352, 580], boost: 1.55, shaft: 165000, whistle: 1, runner: 0.22, duct: 0.9,  // (S) ratio
+        sound: { bore: 0.086, stroke: 0.0859, cr: 9.8, order: [1, 3, 4, 2], valves: [146, 370, 352, 580], boost: 1.55, shaft: 165000, whistle: 1, charge: { n: 1, vol: 0.007, surge: 0.060, duct: [0.8, 0.050], valve: 0.025 }, runner: 0.22, duct: 0.9,  // (S) ratio
         /* the manifold is cast inside the head: very short, straight into one turbine */
         pipes: { prim: [0.13, 0.08, 0.08, 0.13], d1: 0.036, groups: [[1, 2, 3, 4]], banks: [[0]], turbine: 0.8, pipe: [2.9, 0.070], box: [0.45, 0.19, 0.5], tail: [0.30, 0.065] }, pops: 2.5, gain: 0.0115, exh: 1, inl: 1, block: 1e-3 } },
       gears: [3.625, 2.115, 1.529, 1.125, 0.911, 0.734], reverse: 3.757, final: 3.842, // (S)
@@ -85,7 +87,7 @@
       kRoll: 0.53, yawIndex: 0.93, CdA: 0.59, ClF: 0.06, ClR: 0.12,
       engine: { idle: 900, redline: 7100, inertia: 0.13, drag: [24, 0.0060], turbo: { boost: 0.95, shaft: 150000, I: 3.4e-5, n: 2, flow: 0.060 }, cyl: 6,
         curve: [[0, 150], [1000, 260], [2000, 420], [3000, 600], [3300, 632], [5800, 632], [6400, 608], [6800, 588], [7100, 550], [7700, 350]],
-        sound: { bore: 0.0955, stroke: 0.0884, cr: 9.0, order: [1, 2, 3, 4, 5, 6], valves: [144, 370, 352, 584], boost: 0.95, shaft: 150000, whistle: 0.9, runner: 0.24, duct: 0.8, retard: true,  // (S) bore, stroke, ratio
+        sound: { bore: 0.0955, stroke: 0.0884, cr: 9.0, order: [1, 2, 3, 4, 5, 6], valves: [144, 370, 352, 584], boost: 0.95, shaft: 150000, whistle: 0.9, charge: { n: 2, vol: 0.012, surge: 0.090, duct: [0.8, 0.050], valve: 0.025 }, runner: 0.24, duct: 0.8, retard: true,  // (S) bore, stroke, ratio
         /* odd cylinders on one bank, even on the other; short manifolds of unequal length, a turbine each, one shared pipe */
         pipes: { prim: [0.26, 0.26, 0.17, 0.17, 0.09, 0.09], d1: 0.040, groups: [[1, 3, 5], [2, 4, 6]], banks: [[0], [1]], turbine: 0.6, pipe: [1.9, 0.070], cross: true, box: [0.50, 0.20, 0.5], tail: [0.32, 0.075] }, pops: 2, gain: 0.0105, exh: 1, inl: 1, block: 1e-3 } },
       gears: [4.056, 2.301, 1.595, 1.248, 1.001, 0.796], reverse: 3.383, final: 3.70, // (S)

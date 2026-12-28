@@ -17,7 +17,7 @@
         M.ready = loaded.then(thread).catch(page); return M;
       };
       const E = spec.engine, o = Object.assign({ cyl: E.cyl, idle: E.idle, redline: E.redline }, E.sound);
-      this.eng = model('engine', () => new Voice(o, A.sampleRate), o, ['rpm', 'load', 'boost', 'cut', 'spin', 'vent'], { rpm: 0.012 }, this.out);
+      this.eng = model('engine', () => new Voice(o, A.sampleRate), o, ['rpm', 'load', 'boost', 'cut', 'spin'], { rpm: 0.012 }, this.out);
       this.off = model('offroad', () => new OffRoad(null, A.sampleRate), {}, OffRoad.names, {}, this.out); this.ready = Promise.all(this.models.map(m => m.ready));
       const n = A.createBuffer(1, A.sampleRate * 2, A.sampleRate), d = n.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
       this.gWind = gain(this.out); this.fWind = filt('bandpass', 500, 0.5, this.gWind); loop(n, this.fWind);
@@ -36,7 +36,7 @@
       const A = this.ctx, t = A.currentTime, S = (p, v, k = 0.03) => p.setTargetAtTime(v, t, k), v = Math.abs(car.vb[0]), dct = car.spec.engine.sound.retard;
       S(this.out.gain, live ? 0.8 - 0.55 * loss : 0, 0.08); S(this.ears.frequency, 20000 * 0.015 ** loss, 0.1); for (const m of this.models) m.set('run', live ? 1 : 0); if (!live) return;
       const late = dct && (car.launching || car.shiftT > 0 && car.nextGear > car.gear && car.shiftT < 0.65 * car.spec.shift);   // the torque is cut with the spark, not the throttle
-      this.eng.set('rpm', car.rpm); this.eng.set('load', late || car.cut > 0 ? car.air : car.load || 0); this.eng.set('cut', late || car.cut > 0 ? 1 : 0); this.eng.set('boost', car.boost); this.eng.set('spin', car.spin); this.eng.set('vent', car.vent);
+      this.eng.set('rpm', car.rpm); this.eng.set('load', late || car.cut > 0 ? car.air : car.load || 0); this.eng.set('cut', late || car.cut > 0 ? 1 : 0); this.eng.set('boost', car.boost); this.eng.set('spin', car.spin);
       S(this.gWind.gain, clamp((v / 75) ** 2, 0, 1) * 0.19); S(this.fWind.frequency, 350 + v * 9); S(this.gRoad.gain, clamp(v / 50, 0, 1) * 0.12);
       let sq = 0, kb = 0; for (const w of car.w) { const s = w.g.surf; if (s < 2) sq = Math.max(sq, clamp((w.slip - 0.78) * 1.1, 0, 1) * clamp(Math.hypot(w.vx, w.vy) / 9, 0, 1) * clamp(w.Fz / 3000, 0, 1.2)); if (s === 1) kb = clamp(v / 15, 0, 1); }
       const wet = car.grip < 0.5 ? 0.06 : car.grip < 0.9 ? 0.25 : 1; S(this.gSq.gain, sq * 0.95 * wet, 0.04); S(this.f1.frequency, 820 + 160 * sq + v * 3); S(this.f2.frequency, 1270 + 260 * sq + v * 4); S(this.gGr.gain, Math.max(kb * 0.42 * (0.6 + 0.4 * Math.sin(t * v * 2)), 0.5 * Math.sqrt(car.scrape)), 0.03);
