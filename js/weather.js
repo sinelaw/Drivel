@@ -220,19 +220,22 @@
 
   /* Sound: rain, wind and thunder, played through the car's own output so that pause, volume and blackout treat them alike */
   const LOUD = 1.5;                                                              // thunder is mostly short peaks, which the limiter in audio.js rounds off
+  const LOUDRAIN = .35;                                                         // game units for a pascal
   api.Sound = class {
     constructor(s) {
-      const X = this.x = s.ctx; this.s = s; const loop = (type, f, q, rate) => { const n = X.createBufferSource(), b = X.createBiquadFilter(), g = X.createGain(); n.buffer = s.noise; n.loop = true; n.playbackRate.value = rate; b.type = type; b.frequency.value = f; b.Q.value = q; g.gain.value = 0; n.connect(b); b.connect(g); g.connect(s.out); n.start(0, random()); s.nodes.push(n); return { g: g.gain, f: b.frequency }; };
-      this.rain = loop('bandpass', 3800, .35, 1); this.roof = loop('bandpass', 520, .7, .8); this.wind = loop('bandpass', 260, 1.6, .5);
+      const X = this.x = s.ctx, { wind, far } = s.ways, sheets = Cabin.sheets(s.spec.cabin), n = X.createBufferSource(), b = X.createBiquadFilter(), g = X.createGain(); this.s = s;
+      n.buffer = s.noise; n.loop = true; n.playbackRate.value = .5; b.type = 'bandpass'; b.frequency.value = 260; b.Q.value = 1.6; g.gain.value = 0; n.connect(b); b.connect(g); g.connect(wind.in); n.start(0, random()); s.nodes.push(n); this.wind = { g: g.gain, f: b.frequency };
+      const rain = (o, to) => { o.loud = LOUDRAIN; return s.model('rain', () => new Rain(o, X.sampleRate), o, ['rain', 'with'], { rain: .1 }, to); }; this.skin = X.createGain(); this.skin.gain.value = 0; this.skin.connect(s.out);
+      this.ground = rain({ part: 'ground' }, far.in); this.shell = rain({ part: 'shell', ...sheets }, this.skin); this.open = s.spec.cabin.gap > .1;
     }
     update(c, sky, v, inside) {
-      const t = this.x.currentTime, S = (p, q, k = .15) => p.setTargetAtTime(q, t, k), p = c.p, air = max(0, c.gust - 3);
-      S(this.rain.g, p.rain * (inside ? .065 : .14)); S(this.rain.f, inside ? 1500 : 3800); S(this.roof.g, p.rain * (inside ? .32 : .07)); S(this.wind.g, clamp(air / 18, 0, 1) * (inside ? .35 : .55), .3); S(this.wind.f, 170 + c.gust * 17, .3);
+      const t = this.x.currentTime, S = (p, q, k = .15) => p.setTargetAtTime(q, t, k), p = c.p, air = max(0, c.gust - 3), mm = 28 * p.rain ** 1.4, s = this.s;   // 12 mm an hour in rain, 28 in a storm. Only what can be heard is worked out: outside the drumming is far off, and under a roof it drowns the ground
+      this.ground.set('rain', inside && !this.open ? 0 : mm); this.ground.set('with', min(1, p.pool / .9)); this.shell.set('rain', inside ? mm : 0); this.shell.set('with', v); S(this.skin.gain, inside ? s.settle : 0, .04); S(this.wind.g, clamp(air / 18, 0, 1) * .55, .3); S(this.wind.f, 170 + c.gust * 17, .3);
       for (const q of sky.thunder.splice(0)) { if (q.r >= 7500) continue; q.made ||= Thunder.order(q.r, q.side); Thunder.step(q.made); if (q.at <= c.t && q.made.l) this.clap(q.r, q.made); else sky.thunder.push(q); }
     }
     clap(r, { l, r: right }) {
       const X = this.x, s = X.createBufferSource(), g = X.createGain(), b = X.createBuffer(2, l.length, Thunder.RATE); b.copyToChannel(l, 0); b.copyToChannel(right, 1);
-      s.buffer = b; g.gain.value = LOUD * clamp(1.5 - r / 3600, .4, 1.4) * (1 - smooth(3500, 7500, r)); s.connect(g); g.connect(this.s.out); s.start();
+      s.buffer = b; g.gain.value = LOUD * clamp(1.5 - r / 3600, .4, 1.4) * (1 - smooth(3500, 7500, r)); s.connect(g); g.connect(this.s.ways.far.in); s.start();
     }
   };
 })(typeof window !== 'undefined' ? window : globalThis);
