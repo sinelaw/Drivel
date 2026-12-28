@@ -79,3 +79,18 @@ def wing(c, d0, d1, w, z, th, col=(255, 255, 255), kind=6, rake=.03, n=7, bow=0.
     c.trim.grid(f(up), col, kind); c.trim.grid(f(lo), col, kind, flip=True)
     A = f(up)[-1]; B = f(lo)[-1][::-1]; c.trim.add(np.r_[A, B], np.tile([0, 1., 0], (2 * n, 1)), [[k, k + 1, 2 * n - 1 - k] for k in range(n - 1)] + [[k + 1, 2 * n - 2 - k, 2 * n - 1 - k] for k in range(n - 1)], col, kind)
 def tailpipe(c, y, z, r, out=.03): return [float(c.R(np.array(abs(y)), np.array(z))) + out, y, z, r]
+class Blade:
+    """a pressed bumper: one flat-faced section carried along a path [d, y] seen from above, from the middle of the car round to its side.
+    prof: [out, up] from the top inner edge to the bottom one, up as a share of the height. dip lowers it, by y"""
+    def __init__(s, c, path, z0, z1, prof, dip=lambda y: 0 * y, col=(232, 234, 236)):
+        P = smooth(path, 4, False); t = np.gradient(P, axis=0); t /= np.linalg.norm(t, axis=1, keepdims=True); n = np.c_[-t[:, 1], t[:, 0]]; n = n * np.sign(n[len(n) // 2, 1] + 1e-9)
+        n[0] = [np.sign(n[1, 0]), 0]; s.P, s.n, s.z, s.dip, s.f = P, n, (z0, z1), dip, np.array(prof, float); s.c = c; q = s.f; c.trim.grid(np.array([s.at(P[:, 1] * 0 + np.arange(len(P)), u, o) for o, u in q]), col, 0)
+        e = s.at(np.full(len(q), len(P) - 1.), q[:, 1], q[:, 0]); m = e.mean(0); c.trim.add(np.r_[e, m[None]], np.tile([t[-1, 0], t[-1, 1], 0], (len(e) + 1, 1)), [[k, k + 1, len(e)] for k in range(len(e) - 1)], col, 0)
+    def at(s, k, u, o):
+        """point at path index k, height share u, standing out by o"""
+        i = np.arange(len(s.P)); p = [np.interp(k, i, s.P[:, j]) + o * np.interp(k, i, s.n[:, j]) for j in (0, 1)]; return np.stack([p[0], p[1], s.z[0] + (s.z[1] - s.z[0]) * u + s.dip(p[1])], -1)
+    def patch(s, y0, y1, u0, u1, out, col, kind, n=14, m=5, bevel=.004):
+        """a lamp or pad set in the face, between two distances from the middle"""
+        i = np.arange(len(s.P)); a, b = (np.interp(y, s.P[:, 1], i) for y in (y0, y1)); K = np.r_[a, np.linspace(a, b, n), b]; U = np.r_[u0, np.linspace(u0, u1, m), u1]; o = np.argsort(s.f[:, 1]); face = np.interp(U, s.f[o, 1], s.f[o, 0]); G = []
+        for j, (u, f) in enumerate(zip(U, face)): G.append(s.at(K, u, f + np.r_[-.006, np.full(n, out if 0 < j < len(U) - 1 else -.006), -.006]))
+        s.c.trim.grid(np.array(G), col, kind)
