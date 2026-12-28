@@ -77,15 +77,17 @@
           let H = 0, me = 0, mi = 0; const pe = 2 * this.prim[c], pi = 2 * this.run[c] + 1;
           if (ae > 0) { const b = arr[pe], x = pc - P0 - 2 * b; me = x > 0 ? this.jet(ae, pc, rho, b, Y[pe >> 1]) : this.back(ae, rE, -x, Y[pe >> 1]); if (me > 0) { this.flowSum += me; this.heatSum += me * Tc; } }
           if (ai > 0) { const b = arr[pi], x = P0 + 2 * b - pc; mi = x > 0 ? -this.back(ai, max(.1, (P0 + 2 * b) / (R * 305)), x, Y[pi >> 1]) : -this.jet(ai, pc, rho, b, Y[pi >> 1]); this.fresh[c] += mi * dt; }
-          const hiss = me ? me * (random() - .5) * .05 : 0; out[pe] = arr[pe] + (me + hiss) / Y[pe >> 1]; out[pi] = arr[pi] - mi / Y[pi >> 1];
+          /* the rush past the valve is the noise of a jet: loud while the gas leaves near the speed of sound, all but gone when the piston only pushes it out */
+          const mach = me ? min(1, abs(me) / (ae * .68 * sqrt(max(pc, P0) * rho))) : 0, hiss = me * (random() - .5) * .05 * mach * mach; out[pe] = arr[pe] + (me + hiss) / Y[pe >> 1]; out[pi] = arr[pi] - mi / Y[pi >> 1];
           H = R * ((mi > 0 ? mi * 305 : mi * Tc) - (me > 0 ? me * Tc : me * zT[0]));
           /* spark. The charge is the air that really got in. Every burn is a little different, more so at light load */
           if (t > 690 && t - dd <= 690) {
-            const air = max(0, this.fresh[c]), rough = .035 + .10 * (1 - min(1, air / (this.Vs * 1.0))); this.fresh[c] = 0; let on = this.cut < .5 && (this.load > .03 || rpm < e.idle * 1.35), late = 0;
+            const air = max(0, this.fresh[c]), rough = .035 + .10 * (1 - min(1, air / (this.Vs * 1.0))); this.fresh[c] = 0; let on = this.cut < .5 && (e.carb || this.load > .03 || rpm < e.idle * 1.35), late = 0;   // injection shuts off when the pedal is lifted; a carburettor goes on feeding a little, so the engine burbles instead
             if (!on) { if (this.cut >= .5 ? e.retard : false) { on = 1; late = 1; } }   // a dual-clutch box holds the fuel on and delays the spark to cut the torque
             /* Lope. A cam that holds both valves open together lets burnt gas back into the cylinder at idle. Too much of it and the flame dies half way;
-               the fuel left over then feeds the next beat, which kicks harder. So the idle stumbles by itself, and cleans up with throttle and revs */
-            let burn = 1, fuel = air; if (e.lope) { fuel += this.left[c]; const stale = this.stale = 1 - min(1, fuel / m[c]); burn = 1 / (1 + exp((stale - e.lope + .03 * (random() - .5)) / .025)); this.left[c] = on ? fuel * (1 - burn) * stale : 0; }
+               the fuel left over then feeds the next beat, which kicks harder. So the idle stumbles by itself, and cleans up with throttle and revs.
+               Each charge swirls differently, so no two burns meet quite the same mix. Without that scatter weak and strong beats would take strict turns, and be heard as a false note */
+            let burn = 1, fuel = air; if (e.lope) { fuel += this.left[c]; const stale = this.stale = 1 - min(1, fuel / m[c]); burn = 1 / (1 + exp((stale - e.lope + .18 * (random() + random() - 1)) / .05)); this.left[c] = on ? fuel * (1 - burn) * stale : 0; }
             this.Q[c] = on ? fuel * burn * 2.55e6 * (1 + rough * (random() + random() - 1)) : 0; this.bs[c] = late ? 70 + 25 * random() : -17 + 11 * e.boost * this.boost + 8 * rough * (random() - .5) * 10; this.bl[c] = late ? 90 : 58 * (1 + rough * (random() - .3));
             /* lifting off: fuel left on the port walls now and then lights as the exhaust valve opens */
             if (on && !late) this.wet += (this.load - this.wet) * .02; else this.wet *= 1 - 100 / (rpm * n);
