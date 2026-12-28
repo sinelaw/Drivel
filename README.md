@@ -14,7 +14,7 @@ There is no build step. Serve the folder and open http://localhost:8000:
 python3 -m http.server 8000
 ```
 
-The page loads three.js and its fonts from the internet.
+The page loads its fonts from the internet.
 
 ## What is where
 
@@ -23,11 +23,17 @@ The page loads three.js and its fonts from the internet.
 - `test/`: driving and browser checks, for example `node test/validate.js mx5`. The browser ones need `npm install`, and save pictures in `shots/`.
 - `tools/`: the scripts that made the models and textures. Some still use fixed `/tmp` paths, which you need to change before running them.
 
-GitHub Pages serves the `main` branch as it is.
+## Checks and publishing
+
+Every pull request is checked on GitHub: the cars against real figures, laps of every track, and the page in a browser (`.github/workflows/check.yml`). Run the driving part yourself with `node test/check.js`.
+
+GitHub Pages publishes the `main` branch as it is, a minute or so after each change.
+
+`index.html` lists the game's files and their sizes for the loading screen. After changing files, run `node tools/sizes.js`.
 
 ## Credits
 
-- [three.js](https://threejs.org) r160, MIT licence, loaded from jsDelivr.
+- [three.js](https://threejs.org) r160, MIT licence, in `lib/`.
 - Spectators: MakeHuman base mesh, clothes, hair and skins, CC0 1.0, taken from the `ara3d-data` npm package.
 - Fonts: Jost and Marcellus, SIL Open Font License, loaded from Google Fonts.
 - The physics was written from scratch after studying the simuv2 engine of [TORCS](https://torcs.sourceforge.net).

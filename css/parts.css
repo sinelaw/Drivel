@@ -44,6 +44,10 @@
 .lever b{position:absolute;left:0;right:0;top:-12px;text-align:center;font-weight:400}.lever .brake b{top:auto;bottom:-12px}
 .lever i{position:absolute;z-index:3;left:0;right:0;top:var(--y);height:32px;margin-top:-16px;border-radius:7px;background:repeating-linear-gradient(90deg,#0b131066 0 1px,#0000 1px 4px) 50% 50%/42% 16px no-repeat,linear-gradient(#fff,var(--enamel) 8%,var(--nickel) 34%,var(--nickel-shade) 62%,var(--nickel) 90%,var(--nickel-shade));box-shadow:inset 0 0 0 1px #fff5,0 3px 10px #0009}
 
+/* gauge: a line that fills as something arrives. --f is how much, 0 to 1 */
+.gauge{--f:0;position:relative;height:3px;border-radius:2px;background:color-mix(in srgb,var(--nickel) 24%,transparent);overflow:hidden}
+.gauge i{position:absolute;inset:0;border-radius:2px;background:var(--copper);transform-origin:left;transform:scaleX(var(--f));transition:transform .25s linear}
+
 /* figures over the road */
 .figures{font-family:var(--font-text);font-weight:400;color:var(--ivory);font-variant-numeric:tabular-nums;text-shadow:0 1px 2px #000c,0 0 4px #0009,0 0 12px #0007}
 .figures b{font-weight:400;font-size:38px;line-height:1}.figures p{margin:var(--space-1) 0 0;font-size:16px;line-height:1.2}.figures p span{color:var(--ivory);opacity:.78}.figures i{font-style:normal}
