@@ -35,7 +35,7 @@
   /* A drift car comes with traction and stability control off. The driver's own choice returns with the next car. */
   const carAids = () => { const a = CARS.find(c => c.id === opt.car).aids; if (a && !opt.kept) { opt.kept = { tc: opt.tc, esc: opt.esc }; Object.assign(opt, a); } else if (!a && opt.kept) { Object.assign(opt, opt.kept); opt.kept = null; } applyAids(); };
   $('tracks').addEventListener('change', e => { opt.track = e.target.value; store.set('opt', opt); syncMenu(); if (renderer) loadTrack(); });
-  $('weathers').addEventListener('change', e => { opt.weather = e.target.value; store.set('opt', opt); climate.set(opt.weather); if (T) { world.sky.set(climate); forecast(); plan(); newLap(true); loadBest(); marks.last.fill(null); } });
+  $('weathers').addEventListener('change', e => { opt.weather = e.target.value; store.set('opt', opt); climate.set(opt.weather); if (T) { world.sky.set(climate); forecast(); plan(); newLap(true); loadBest(); marks.last.fill(null); remember(); } });
   /* What the phone can keep up with. 0 is everything; then glare goes, then mist and grass, then sharpness, a step at a time. It is remembered, and the next visit tries one step better. */
   const full = min(devicePixelRatio || 1, low ? 1.5 : 2), lowest = 2 + Math.ceil(Math.log(0.75 / full) / Math.log(0.82)); let level = clamp((store.get('level', 0) | 0) - 1, 0, lowest);
   const applyFx = () => { if (glare) { glare.on = opt.fx && level < 1; world.nature.setExtras(opt.fx && level < 2); if (people) people.cap = level < 2 ? people.most ??= people.cap : 6; const r = max(min(0.75, full), full * 0.82 ** max(0, level - 2)); if (r !== ratio) { ratio = r; resize(); } } };
@@ -50,9 +50,9 @@
   };
   /* The most the front wheels can usefully turn at this speed: full lock would only skid them. */
   const mostSteer = () => { const s = car.spec, v = max(1, abs(car.vb[0])); return min(s.steerLock * PI / 180, atan(s.wheelbase * s.real.skid[0] * 9.81 * car.grip / (v * v)) + (s.tyre.apkF * PI / 180) * 1.05); };
-  $('cars').addEventListener('change', e => { opt.car = e.target.value; carAids(); store.set('opt', opt); syncMenu(); showSpec(); if (T) { spawn(); if (mode === 'pause') { mode = 'menu'; $('drive').textContent = 'Drive'; } } });
+  $('cars').addEventListener('change', e => { opt.car = e.target.value; carAids(); store.set('opt', opt); syncMenu(); showSpec(); if (T) { const d = T.endless && mode === 'pause' ? keep() : null; spawn(); mode = 'menu'; if (d) { restore(d); remember(); } invite(); } });
   for (const k in flags) $(k).addEventListener('change', e => { opt[flags[k]] = e.target.checked; store.set('opt', opt); $('unit').textContent = opt.mph ? 'mph' : 'km/h'; applyAids(); if (k === 'ofx') { level = 0; store.set('level', 0); applyFx(); } });
-  $('drive').onclick = () => start(false); $('watch').onclick = () => start(true); syncMenu();
+  $('drive').onclick = () => start(false); $('anew').onclick = () => loadTrack(true); $('watch').onclick = () => start(true); syncMenu();
 
   /* set-up */
   const loadBest = () => { if (T.endless) { trip.best = trip.saved = store.get('farthest', 0); lap.best = lap.ref = null; showDrift(); return; } const b = store.get(bestKey(), null); lap.best = b && b.t; lap.ref = b && b.trace; $('best').textContent = fmt(lap.best); drift.best = store.get(driftKey(), 0); drift.total = 0; showDrift(); };
@@ -69,29 +69,31 @@
     renderer.debug.checkShaderErrors = false;                                         // asking after each one makes the phone wait for it
     /* A phone may take the graphics memory away while another app is in front. Then everything drawn in advance has to be drawn again. */
     $('view').addEventListener('webglcontextlost', () => { gone ||= { d: car && mode !== 'menu' ? keep() : null }; pause(); });
-    $('view').addEventListener('webglcontextrestored', () => { const g = gone; gone = null; Forest.forget(); People.forget(); build(g && g.d && g.d.seed || undefined); if (g && g.d) restore(g.d); });
+    $('view').addEventListener('webglcontextrestored', () => { const g = gone; gone = null; Forest.forget(); People.forget(); build(g && g.d && g.d.seed || undefined, !!(g && g.d)); if (g && g.d) restore(g.d); else invite(); });
     renderer.shadowMap.enabled = true; renderer.shadowMap.type = low ? THREE.PCFShadowMap : THREE.PCFSoftShadowMap; renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 0.92;
-    camera = new THREE.PerspectiveCamera(50, 1, 0.15, 9500); glare = new Nature.Glare(renderer); build();
-    $('drive').disabled = $('watch').disabled = false; $('drive').textContent = 'Drive'; 
+    camera = new THREE.PerspectiveCamera(50, 1, 0.15, 9500); glare = new Nature.Glare(renderer); goBack();
+    $('drive').disabled = $('watch').disabled = false; invite();
     addEventListener('resize', resize); if (!window.__manual) requestAnimationFrame(frame);
   };
   /* one circuit with its scenery and crowd. The last one is thrown away first, so a phone never holds two. */
-  function build(seed = 1 + floor(Math.random() * 1e6)) {
+  function build(seed = 1 + floor(Math.random() * 1e6), going) {
     if (world) { people = null; if (model) model.free(); world.dispose(); model = null; } T = Track.build(opt.track, seed, low); scene = new THREE.Scene(); world = (T.endless ? Country : World).make(renderer, scene, T, low); marks = new World.Marks(world.W); puffs = new World.Puffs(world.W); climate.set(opt.weather, T); world.sky.set(climate); applyFx(); spawn(); world.boards(driver.v); settleDown(); drawMapBase(); resize(); applyAids();
     $('klast').textContent = T.endless ? 'Height' : 'Last'; $('kbest').textContent = T.endless ? 'Farthest' : 'Best'; $('watch').textContent = T.endless ? 'Watch the drive' : 'Watch a lap';
-    if (T.endless) { world.settle(v3(...car.p), low ? 1800 : 2500); return; }                               // no crowd out there
+    if (T.endless) { if (!going) world.settle(v3(...car.p), low ? 1800 : 2500); return; }                               // no crowd out there
     const mine = scene; setTimeout(() => { if (mine === scene) People.load({ scene, renderer, T, low, land: world.land, U: world.nature.U }).then(p => { if (mine === scene) { people = p; applyFx(); } }); }, 60);
   }
   /* Scenery never moves, so three.js need not work out thousands of positions again for every frame. */
   const settleDown = () => { scene.updateMatrixWorld(true); scene.matrixAutoUpdate = world.W.matrixAutoUpdate = false; for (const o of world.W.children) if (o !== model.group && o !== marks.mesh && o !== puffs.mesh && o !== world.line) o.traverse(q => { q.matrixAutoUpdate = q.matrixWorldAutoUpdate = false; }); };
   let building = 0;
-  function loadTrack() { const n = ++building; mode = 'menu'; $('drive').disabled = $('watch').disabled = true; $('drive').textContent = 'Preparing the track'; setTimeout(() => { if (n !== building) return; build(); $('drive').disabled = $('watch').disabled = false; $('drive').textContent = 'Drive'; }, 80); }
+  function loadTrack(anew) { const n = ++building; mode = 'menu'; $('anew').hidden = true; $('drive').disabled = $('watch').disabled = true; $('drive').textContent = 'Preparing the track'; setTimeout(() => { if (n !== building) return; if (anew === true) build(); else goBack(); $('drive').disabled = $('watch').disabled = false; invite(); }, 80); }
+  /* what the menu offers: to go on with a drive, or to begin one */
+  const invite = () => { $('drive').textContent = mode === 'pause' ? 'Resume' : 'Drive'; $('anew').hidden = !(T.endless && mode === 'pause'); };
   let ratio = 0; const resize = () => { const w = innerWidth, h = innerHeight; renderer.setPixelRatio(ratio); renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix(); puffs.mat.uniforms.h.value = h * ratio; };
   function start(auto) {
     const fresh = mode === 'menu'; keys.clear(); mode = 'drive'; pilot = auto; document.body.classList.remove('menu'); $('hud').hidden = false; $('touch').hidden = !touch.ui; $('tup').hidden = $('tdown').hidden = opt.auto; $('tele').hidden = !opt.tele; car.in.throttle = car.in.brake = 0; if (auto) { opt.cam = opt.cam === 0 ? 0 : opt.cam; driver.find(false); }
     awake(true); frames = slow = 0; applyAids(); if (opt.sound && !sound) try { sound = new Sound(car.spec); } catch (e) { sound = null; } if (sound) sound.ctx.resume(); $('view').focus(); if (fresh) say(auto ? touch.ui ? 'Autopilot is driving. Steer or use the pedals to take over.' : 'Autopilot is driving. Press O to take over.' : touch.ui ? 'Slide your left thumb to steer' : T.endless ? 'W or ↑ to go. The roads never end.' : 'W or ↑ to go. Your lap starts at the line.', 3.5);
   }
-  function pause() { if (mode !== 'drive') return; mode = 'pause'; awake(false); $('grey').hidden = $('dark').hidden = true; shownLoss = -1; letGo(); document.body.classList.add('menu'); $('hud').hidden = $('touch').hidden = true; $('drive').textContent = 'Resume'; if (sound) sound.update(car, 0, false); world.line.visible = false; syncMenu(); $('drive').focus(); }
+  function pause() { if (mode !== 'drive') return; mode = 'pause'; awake(false); $('grey').hidden = $('dark').hidden = true; shownLoss = -1; letGo(); document.body.classList.add('menu'); $('hud').hidden = $('touch').hidden = true; invite(); remember(); if (sound) sound.update(car, 0, false); world.line.visible = false; syncMenu(); $('drive').focus(); }
   /* The back button pauses the drive instead of leaving. From the menu, a first press only warns and the next one leaves.
      It works by keeping two extra steps in the page's history. Browsers only respect steps added after a touch or a key, so they are topped up then. */
   { const depth = () => history.state?.guard | 0; let t;
@@ -176,6 +178,7 @@
   /* The endless road has no laps: count the distance, name each new place, and bring the autopilot back when it is lost in the sea or far from the road. */
   const trip = { new: 0, at: null, from: 0, own: 0, far: 0, best: 0, zone: '', saved: 0, wet: false }, km = m => opt.mph ? (m / 1609).toFixed(1) + ' mi' : (m / 1000).toFixed(1) + ' km';
   function journey(s, dt) {
+    if ((unsaved += dt) > 2) remember();
     { const on = abs(L.d) < T.hw[L.i] + 3, [x, y] = car.p, go = trip.at ? hypot(x - trip.at[0], y - trip.at[1]) : 0; if (!trip.at || go > 60) trip.at = [x, y]; else if (go > 5) { trip.at = [x, y]; if (on) { trip.far += go; if (!pilot) trip.own += go; } } } const gone = trip.own; if (gone > trip.best) { trip.best = gone; if (gone - trip.saved > 200) { trip.saved = gone; store.set('farthest', Math.round(gone)); } }
     const z = T.zone(s).name; trip.new = z !== trip.zone ? trip.new + dt : 0; if (!trip.zone || trip.new > 2.5) { if (trip.zone) say(z, 2.2); trip.zone = z; trip.new = 0; }
     const sea = car.p[2] < -0.7; if (pilot && (sea || abs(L.d) > 420)) { reset(true); say(sea ? 'Out of the sea' : 'Back on the road', 1.5); } else if (sea && !trip.wet) say('In the sea. Press Reset to get out', 3.5); trip.wet = sea;
@@ -309,9 +312,26 @@
     /* Too slow: give something up. If giving up everything did not help, the picture is not what holds the frames back (a phone saving power stops at 30 a second), so take it all back. */
     slow = frames = 0; if (level === 0) first = took; if (level < lowest) level++; else { tried = true; if (first && took > first * 0.92) level = 0; } store.set('level', level); applyFx();
   }
-  /* A new version of the page reloads it: put the driver back where they were. */
-  const keep = () => ({ track: opt.track, seed: T.seed, s: L.s, p: car.p, q: car.q, v: car.v, o: car.o, we: car.we, gear: car.gear, om: car.w.map(w => w.om) }), hot = window.claude?.hot; hot?.snapshot?.(() => car && mode !== 'menu' ? keep() : {});
-  const restore = d => { if (!d || !d.p || !car || d.track && d.track !== opt.track) return; if (T.endless) { if (!d.seed) return; if (d.seed !== T.seed) build(d.seed); T.ensure(d.p[0], d.p[1], 400); } Object.assign(car, { p: d.p, q: d.q, v: d.v, o: d.o, we: d.we, gear: d.gear, nextGear: d.gear }); car.w.forEach((w, i) => { w.om = d.om[i]; }); car.og = car.shaft(); car.rot(); lap.valid = false; T.locate(car.p[0], car.p[1], 11, L, car.p[2]); lap.prev = L.s; if (T.endless) { world.recentre(car.p); world.settle(v3(...car.p), 1500); } mode = 'pause'; $('drive').textContent = 'Resume'; };
-  window.sim = { climate, plan, weather(k) { opt.weather = k; climate.set(k); world.sky.set(climate); forecast(); plan(); }, get driver() { return driver; }, get world() { return world; }, build, restore, render, ghost, get people() { return people; }, count() { const i = renderer.info; i.autoReset = false; i.reset(); glare.draw(scene, camera, world.sky); i.autoReset = true; return [i.render.calls, i.render.triangles]; }, get gl() { return glare; }, get W() { return world.W; }, get sc() { return scene; }, look(...a) { camera.clearViewOffset(); camera.up.set(0, 1, 0); camera.position.copy(v3(a[0], a[1], a[2])); camera.lookAt(v3(a[3], a[4], a[5])); camera.fov = a[6] || 50; camera.updateProjectionMatrix(); world.tick(camera.position, 0, footprint()); if (people) people.tick(camera, v3(...car.p), .2); glare.draw(scene, camera, world.sky); }, quick: dt => { advance(dt); effects(dt); cameraTick(dt); }, start, opt, once, keys, loadTrack, soaked, drift, reset, get cam() { return camera; }, get car() { return car; }, get model() { return model; }, get lap() { return lap; }, get T() { return T; }, get mode() { return mode; }, get info() { return renderer.info.render; }, set orbit(v) { orbit = v; }, pilot(v) { pilot = v; atWheel(); if (v) driver.find(false); }, body, place(s) { body.wake(); T.place(car, s); camInit = false; driver.find(false); } };
+  /* Where the driver is, and how the car moves there. It is used when a new version of the page reloads it, when the phone took the graphics memory away, and to go on with
+     a drive on the endless roads another day. There it is written down every 2 seconds, because a phone can close the page without a word. */
+  const KEPT = ['we', 'gear', 'nextGear', 'shiftT', 'shiftHold', 'upHold', 'clutchT', 'cut', 'thr', 'tcCut', 'twist', 'boost', 'spin', 'air', 'idleI', 'steer', 'lock'], WHEEL = ['c', 'cv', 'om', 'ang', 'T', 'Tc', 'disc', 'kap', 'alp', 'Fz', 'Fs', 'absF', 'slip', 'delta'], pick = (o, K) => Object.fromEntries(K.map(k => [k, o[k]]));
+  const keep = () => ({ track: opt.track, seed: T.seed, car: car.spec.id, p: car.p, q: car.q, v: car.v, o: car.o, ...pick(car, KEPT), w: car.w.map(w => pick(w, WHEEL)), land: landAt(), sky: climate.keep(), far: trip.far, own: trip.own, turn: car.in.steer }), hot = window.claude?.hot; hot?.snapshot?.(() => car && mode !== 'menu' ? keep() : {});
+  const landAt = () => { const g = {}; T.ground(car.p[0], car.p[1], 11, g, car.p[2]); return g.z; };
+  let unsaved = 0; const remember = () => { unsaved = 0; if (T && T.endless && mode !== 'menu' && !gone && [...car.p, ...car.v, ...car.q, ...car.o].every(Number.isFinite)) store.set('journey', keep()); };
+  addEventListener('pagehide', remember);
+  const restore = d => {
+    if (!d || !d.p || !d.w || !car || d.track !== opt.track || T.endless && !d.seed) return; if (T.endless) { if (d.seed !== T.seed) build(d.seed, true); T.ensure(d.p[0], d.p[1], 400); }
+    Object.assign(car, { p: [...d.p], q: [...d.q], v: [...d.v], o: [...d.o], ...pick(d, KEPT) }); car.w.forEach((w, i) => Object.assign(w, d.w[i])); car.og = car.shaft(); car.rot(); T.locate(car.p[0], car.p[1], 11, L, car.p[2]);
+    /* Another car, or land that a newer version of the game shaped differently: stand on the nearest road, facing the same way. */
+    if (d.car !== opt.car || !(abs(landAt() - d.land) < 0.05)) { T.place(car, T.safe(L.s), 0); T.locate(car.p[0], car.p[1], 11, L, car.p[2]); }
+    lap.valid = false; lap.prev = L.s; camInit = false; marks.last.fill(null);
+    car.in.steer = d.car === opt.car ? d.turn || 0 : 0; if (T.endless) { trip.far = d.far || 0; trip.own = d.own || 0; if (climate.resume(d.sky, car.p)) world.sky.set(climate); world.recentre(car.p); world.settle(v3(...car.p), low ? 1800 : 2500); } mode = 'pause'; invite();
+  };
+  /* the chosen track, and on the endless roads the drive that was left there */
+  function goBack() {
+    const d = store.get('journey', null); if (!d || !d.seed || d.track !== opt.track) { build(); return; }
+    try { build(d.seed, true); restore(d); } catch (e) { console.error(e); store.set('journey', null); mode = 'menu'; build(); }      // a drive that can't be read must not keep the game from starting
+  }
+  window.sim = { climate, plan, keep, remember, weather(k) { opt.weather = k; climate.set(k); world.sky.set(climate); forecast(); plan(); }, get driver() { return driver; }, get world() { return world; }, build, restore, render, ghost, get people() { return people; }, count() { const i = renderer.info; i.autoReset = false; i.reset(); glare.draw(scene, camera, world.sky); i.autoReset = true; return [i.render.calls, i.render.triangles]; }, get gl() { return glare; }, get W() { return world.W; }, get sc() { return scene; }, look(...a) { camera.clearViewOffset(); camera.up.set(0, 1, 0); camera.position.copy(v3(a[0], a[1], a[2])); camera.lookAt(v3(a[3], a[4], a[5])); camera.fov = a[6] || 50; camera.updateProjectionMatrix(); world.tick(camera.position, 0, footprint()); if (people) people.tick(camera, v3(...car.p), .2); glare.draw(scene, camera, world.sky); }, quick: dt => { advance(dt); effects(dt); cameraTick(dt); }, start, opt, once, keys, loadTrack, soaked, drift, reset, get cam() { return camera; }, get car() { return car; }, get model() { return model; }, get lap() { return lap; }, get T() { return T; }, get mode() { return mode; }, get info() { return renderer.info.render; }, set orbit(v) { orbit = v; }, pilot(v) { pilot = v; atWheel(); if (v) driver.find(false); }, body, place(s) { body.wake(); T.place(car, s); camInit = false; driver.find(false); } };
   setTimeout(() => { boot(); if (hot?.ready) hot.ready(restore); else restore(hot?.data); }, 30);
 }

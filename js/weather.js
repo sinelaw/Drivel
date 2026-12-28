@@ -49,6 +49,12 @@
       if (place) { const i = T && T.start === undefined ? 0 : T ? floor(T.start / T.ds) : 0, h = T ? Math.atan2(T.ty[i], T.tx[i]) : 0; this.seed = api.seed ?? floor(random() * 1e6); this.from = T ? [T.x[i], T.y[i]] : [0, 0]; this.map = new Map(); this.dry = 0; this.was = this.from; this.since = this.t; this.toward = h + PI + (this.hash(1, 2) - .5) * .7; this.pace = T && T.endless ? 3 : 13; { const s = Math.atan2(SUNY, SUNX), d = Math.atan2(sin(h - s), cos(h - s)); this.ahead = abs(d) < .56 ? s + (d < 0 ? -.56 : .56) : h + (this.hash(3, 4) - .5) * .3; } this.now = 'clear'; this.place(...this.from, T ? T.z[i] : 0); }
       this.blow();
     }
+    /* Changing weather, to go on with later: which sky it is, how far the wind has carried it, and the places that were moved or have been announced. */
+    keep() { return this.type === 'mixed' ? { seed: this.seed, t: this.t, since: this.since, dry: this.dry, places: [...this.map].filter(([, c]) => c && (c.said || c.moved)).map(([k, c]) => [k, c.a, c.said]) } : null; }
+    resume(d, p) {                                                             // on the same track. p: where the car is
+      if (!d || this.type !== 'mixed') return false; const old = api.seed; api.seed = d.seed; this.set('mixed'); api.seed = old; this.t = d.t; this.since = d.since; this.dry = d.dry; this.was = [p[0], p[1]];
+      for (const [k, a, said] of d.places) { const i = Math.round(k / 1e5), c = this.make(i, k - i * 1e5); if (c) { c.a = [...a]; c.moved = true; c.said = said; this.map.set(k, c); } } this.place(...p); this.blow(); return true;
+    }
     hash(i, j) { let h = Math.imul(i, 374761393) + Math.imul(j, 668265263) + Math.imul(this.seed, 974634777) | 0; h = Math.imul(h ^ h >>> 13, 1274126177); return ((h ^ h >>> 16) >>> 0) / 4294967296; }
     make(i, j) {                                                              // one square of the sky; its corner is where the drive began, and it moves with the wind
       const r = k => this.hash(i * 7 + k, j * 13 - k), first = i === 0 && j === 0, T = this.T, wild = !!T && T.endless; let a = [(i + (r(1) - .5) * .5) * GRID, (j + (r(2) - .5) * .5) * GRID], kind = 'storm', R = r(4);
@@ -70,7 +76,7 @@
         if (c.foot) { const ox = c.x - x, oy = c.y - y, b = ox * SUNX + oy * SUNY, q = c.R * c.R * 1.15 - ox * ox - oy * oy + b * b; if (q > 0) { const s = sqrt(q), a = z + max(0, b - s) * RISE, e = z + max(0, b + s) * RISE; shade = max(shade, c.fade * smooth(0, 350, min(e, c.top) - max(a, c.foot))); } }
       }
       /* On open roads you could drive round it all for a long time. After a while in the dry the most fitting place comes across the car's way, faster the longer it takes. */
-      if (T0 && dt > 0) { this.dry = most > .5 ? 0 : this.dry + dt; const go = hypot(x - this.was[0], y - this.was[1]) || 1, hx = (x - this.was[0]) / go, hy = (y - this.was[1]) / go; let q = null, b = 1e9; if (this.dry > 40) for (const c of L) { const e = c.far - 1800 * ((c.x - x) * hx + (c.y - y) * hy) / max(1, c.far); if (e < b) { b = e; q = c; } } if (q && q.far > q.R * .3) { const m = min(22, 6 + (this.dry - 40) * .12) * dt / q.far; q.a[0] -= (q.x - x) * m; q.a[1] -= (q.y - y) * m; } this.was = [x, y]; }
+      if (T0 && dt > 0) { this.dry = most > .5 ? 0 : this.dry + dt; const go = hypot(x - this.was[0], y - this.was[1]) || 1, hx = (x - this.was[0]) / go, hy = (y - this.was[1]) / go; let q = null, b = 1e9; if (this.dry > 40) for (const c of L) { const e = c.far - 1800 * ((c.x - x) * hx + (c.y - y) * hy) / max(1, c.far); if (e < b) { b = e; q = c; } } if (q && q.far > q.R * .3) { const m = min(22, 6 + (this.dry - 40) * .12) * dt / q.far; q.moved = true; q.a[0] -= (q.x - x) * m; q.a[1] -= (q.y - y) * m; } this.was = [x, y]; }
       this.near = L.reverse(); this.p = p; this.now = most > .3 ? top : 'clear'; this.shade = shade; return news;
     }
     blow() {                                                                   // slow swells and quick gusts; the direction wanders
