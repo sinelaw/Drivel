@@ -164,7 +164,8 @@
     /* on its roof, or stuck somewhere it can't drive out of: put it back after a moment */
     down = car.speed < 2 && hypot(...car.v) < 2 && (car.R[8] < 0.35 || T.rib[L.i]) ? down + dt : 0; if (down > 2.2) { reset(true); say('Back on the road', 1.5); }
     /* the autopilot ran into something it can't drive out of, or can't find its way back */
-    stuck = pilot && car.speed < 1 && lap.t > 1 && body.out <= 0 ? stuck + dt : 0; astray = pilot && abs(L.d) > T.hw[L.i] + 3 ? astray + dt : 0; const hurry = pilot && pace() > Track.WILD; if (stuck > (hurry ? 2.5 : 4) || astray > (hurry ? 7 : 12)) { stuck = astray = 0; reset(true); say('Back on the road', 1.5); }
+    stuck = pilot && car.speed < 1 && lap.t > 1 && body.out <= 0 ? stuck + dt : 0; astray = pilot && abs(L.d) > T.hw[L.i] + 3 ? astray + dt : 0; const hurry = pilot && pace() > Track.WILD; if (!pilot || !post || hypot(car.p[0] - post[0], car.p[1] - post[1]) > 30) { post = [...car.p]; idle = 0; } else idle += dt;      /* rocking at the foot of a loop is no headway */
+    if (stuck > (hurry ? 2.5 : 4) || astray > (hurry ? 7 : 12) || idle > (hurry ? 6 : 10)) { stuck = astray = idle = 0; reset(true); say('Back on the road', 1.5); }
     if (T.endless) { journey(s, dt); return; }
     if (lap.prev > len * 0.9 && s < len * 0.1) { if (lap.on) finish(); lap.on = true; newLap(false); } else if (lap.prev < len * 0.1 && s > len * 0.9) { lap.on = false; } lap.prev = s;
     if (pilot) lap.auto = true;
@@ -180,7 +181,7 @@
   function finish() { lap.last = lap.t; $('last').textContent = fmt(lap.t) + (lap.valid ? '' : ' (off track)'); if (lap.valid && !lap.auto && (lap.best == null || lap.t < lap.best)) { lap.best = lap.t; lap.ref = lap.trace.slice(); store.set(bestKey(), { t: lap.t, trace: lap.ref }); $('best').textContent = fmt(lap.t); say('Best lap ' + fmt(lap.t), 3); } else say(fmt(lap.t), 2.5); }
 
   /* Drift points: tail angle times speed, while the car slides on the road. Hold the slide to bank it; spin or leave the road and it is lost. */
-  let stuck = 0, astray = 0, fell = null, down = 0, rest = 0, fainted = false; const drift = { run: 0, calm: 0, total: 0, best: 0 }, showDrift = () => { const on = !!T && T.def.id === 'drift'; $('drift').hidden = !on; if (on) { $('dnow').textContent = Math.round(drift.total + drift.run).toLocaleString('en'); $('dbest').textContent = Math.round(drift.best).toLocaleString('en'); $('drift').classList.toggle('on', drift.run > 0); } };
+  let stuck = 0, astray = 0, idle = 0, post = null, fell = null, down = 0, rest = 0, fainted = false; const drift = { run: 0, calm: 0, total: 0, best: 0 }, showDrift = () => { const on = !!T && T.def.id === 'drift'; $('drift').hidden = !on; if (on) { $('dnow').textContent = Math.round(drift.total + drift.run).toLocaleString('en'); $('dbest').textContent = Math.round(drift.best).toLocaleString('en'); $('drift').classList.toggle('on', drift.run > 0); } };
   function scoreDrift(dt) {
     const a = abs(atan2(car.vb[1], abs(car.vb[0]))) * 57.3, off = car.w.filter(w => w.g.surf >= 2).length > 2, sliding = car.vb[0] > 0 && car.speed > 6 && a > 9;
     if (off || a > 75 && car.speed > 3 || car.vb[0] < -2) { if (drift.run > 150) say(off ? 'Off the road. Points lost' : 'Spun. Points lost', 1.4); drift.run = 0; drift.calm = 0; }
