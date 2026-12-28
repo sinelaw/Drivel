@@ -8,7 +8,7 @@
   if (!Track.TRACKS.some(t => t.id === opt.track)) opt.track = 'forest'; if (!CARS.some(c => c.id === opt.car)) opt.car = 'mx5';
   let renderer, scene, camera, T, world, car, model, driver, marks, puffs, sound, glare, mode = 'menu', pilot = false, acc = 0, orbit = 0.4; const body = new Body();
   let people = null;
-  const lap = { t: 0, on: false, valid: true, prev: 0, last: null, trace: [], best: null, ref: null }, L = {}, keys = new Set(), touch = { steer: 0, gas: 0, brake: 0, hand: 0, ui: coarse };
+  const lap = { t: 0, on: false, valid: true, prev: 0, last: null, trace: [], best: null, ref: null }, L = {}, keys = new Set(), fresh = new Set(), lifted = new Set(), hands = new Hands(), touch = { steer: 0, gas: 0, brake: 0, hand: 0, ui: coarse };
   /* soaked: the road is wet, from rain or because the course is watered */
   const soaked = () => climate.p.water > 0.5 || !!(T && T.def.soaked) && !white(), white = () => climate.p.snow > 0.5, grip = () => min(T.def.grip || 1, climate.p.grip), kind = () => opt.weather === 'clear' || opt.weather === 'rain' && T.def.soaked ? '' : '.' + (opt.weather === 'rain' ? 'wet' : opt.weather), bestKey = () => 'best.' + opt.car + (opt.track === 'forest' ? '' : '.' + opt.track) + kind(), driftKey = () => 'drift.' + opt.track + '.' + opt.car + kind();
   /* The autopilot plans for the grip there is, and slows for deep water, gusts and what it can see */
@@ -44,12 +44,10 @@
   const atWheel = () => { $('pace').hidden = !pilot; document.body.classList.toggle('auto', pilot); showPace(); if (!pilot) { $('tsteer').firstElementChild.style.left = ''; for (const f of [freeSteer, freePedals, freeHand]) f.again(); } };
   /* The on-screen controls move as the autopilot works them: each stands where a thumb would have to be to do the same. */
   const ghost = () => {
-    const i = car.in, s = clamp(i.steer * car.spec.steerLock * PI / 180 / mostSteer(), -1, 1), d = -sign(s) * abs(s) ** (1 / 1.35), gas = i.throttle ** (1 / 1.25), br = i.brake, knob = $('tsteer').firstElementChild, P = $('tpedals').style;
+    const i = car.in, s = clamp(i.steer * car.spec.steerLock * PI / 180 / Hands.most(car), -1, 1), d = -sign(s) * abs(s) ** (1 / 1.35), gas = i.throttle ** (1 / 1.25), br = i.brake, knob = $('tsteer').firstElementChild, P = $('tpedals').style;
     knob.style.transform = ''; knob.style.left = `calc(50% + ${d.toFixed(3)}*min(42%,84px,50% - 34px))`; knob.style.setProperty('--r', `${(d * 115).toFixed(1)}deg`);
     P.setProperty('--y', br > 0.02 ? `calc(58.5% + ${br.toFixed(3)}*(41.5% - 18px))` : gas > 0.02 ? `calc(51.5% - ${gas.toFixed(3)}*(51.5% - 18px))` : '55%'); $('tgas').style.setProperty('--f', gas.toFixed(3)); $('tbrake').style.setProperty('--f', br.toFixed(3)); $('thand').classList.toggle('on', i.handbrake > 0.5);
   };
-  /* The most the front wheels can usefully turn at this speed: full lock would only skid them. */
-  const mostSteer = () => { const s = car.spec, v = max(1, abs(car.vb[0])); return min(s.steerLock * PI / 180, atan(s.wheelbase * s.real.skid[0] * 9.81 * car.grip / (v * v)) + (s.tyre.apkF * PI / 180) * 1.05); };
   $('cars').addEventListener('change', e => { opt.car = e.target.value; carAids(); store.set('opt', opt); syncMenu(); showSpec(); if (T) { const d = T.endless && mode === 'pause' ? keep() : null; spawn(); mode = 'menu'; if (d) { restore(d); remember(); } invite(); } });
   for (const k in flags) $(k).addEventListener('change', e => { opt[flags[k]] = e.target.checked; store.set('opt', opt); $('unit').textContent = opt.mph ? 'mph' : 'km/h'; applyAids(); if (k === 'ofx') { level = 0; store.set('level', 0); applyFx(); } });
   $('drive').onclick = () => start(false); $('anew').onclick = () => loadTrack(true); $('watch').onclick = () => start(true); syncMenu();
@@ -109,8 +107,9 @@
   const once = { KeyC: () => { opt.cam = (opt.cam + 1) % 4; store.set('opt', opt); camInit = false; say(['Chase', 'Driver', 'Bonnet', 'Trackside'][opt.cam], 0.9); }, KeyT: () => { opt.tele = !opt.tele; $('tele').hidden = !opt.tele; store.set('opt', opt); }, KeyL: () => { opt.line = !opt.line; applyAids(); store.set('opt', opt); }, KeyO: () => { pilot = !pilot; drift.run = drift.total = 0; applyAids(); if (pilot) driver.find(false); car.in.throttle = car.in.brake = 0; say(pilot ? 'Autopilot on' : 'You have control', 1.2); }, Comma: () => nudge(-0.1), Period: () => nudge(0.1), KeyR: reset, KeyP: pause, Escape: pause, KeyQ: () => man(-1), KeyE: () => man(1) };
   const nudge = d => { if (pilot) setPace(pace() + d); };
   const man = d => { if (!car.aids.auto) car.shift(car.gear + d); };
-  addEventListener('keydown', e => { if (e.ctrlKey || e.metaKey || e.altKey) return; if (mode !== 'drive') { if (mode === 'pause' && (e.code === 'KeyP' || e.code === 'Escape')) start(pilot); return; } if (/^(Arrow|Space)/.test(e.code)) e.preventDefault(); if (!e.repeat && once[e.code]) once[e.code](); keys.add(e.code); });
-  addEventListener('keyup', e => keys.delete(e.code)); addEventListener('blur', () => { keys.clear(); letGo(); }); document.addEventListener('visibilitychange', () => { if (document.hidden) pause(); });
+  addEventListener('keydown', e => { if (e.ctrlKey || e.metaKey || e.altKey) return; if (mode !== 'drive') { if (mode === 'pause' && (e.code === 'KeyP' || e.code === 'Escape')) start(pilot); return; } if (/^(Arrow|Space)/.test(e.code)) e.preventDefault(); if (!e.repeat && once[e.code]) once[e.code](); if (!e.repeat) fresh.add(e.code); lifted.delete(e.code); keys.add(e.code); });
+  /* A tap that is over before the next picture still counts, for one picture. */
+  addEventListener('keyup', e => { if (fresh.has(e.code)) lifted.add(e.code); else keys.delete(e.code); }); addEventListener('blur', () => { keys.clear(); fresh.clear(); lifted.clear(); letGo(); }); document.addEventListener('visibilitychange', () => { if (document.hidden) pause(); });
   /* Buttons act when the finger lands: browsers drop the click event while another finger is held down. */
   const tap = (id, f) => { $(id).addEventListener('pointerdown', e => { if (e.button) return; e.preventDefault(); f(); $('view').focus({ preventScroll: true }); }); $(id).addEventListener('click', e => { if (e.detail === 0) f(); }); };
   tap('bcam', once.KeyC); tap('breset', reset); $('bpause').onclick = pause; $('bpause').addEventListener('pointerup', e => { if (e.pointerType === 'touch') { e.preventDefault(); pause(); } }); tap('tup', () => man(1)); tap('tdown', () => man(-1));
@@ -140,17 +139,13 @@
   for (const n of ['touchstart', 'touchmove', 'contextmenu', 'gesturestart']) for (const id of ['touch', 'view']) $(id).addEventListener(n, e => e.preventDefault(), { passive: false });
   let revT = 0, padPrev = [];
   function controls(dt) {
-    const k = (...c) => c.some(x => keys.has(x)), i = car.in; let st = (k('KeyA', 'ArrowLeft') ? 1 : 0) - (k('KeyD', 'ArrowRight') ? 1 : 0), gas = k('KeyW', 'ArrowUp') ? 1 : 0, br = k('KeyS', 'ArrowDown') ? 1 : 0, hb = max(k('Space') ? 1 : 0, touch.hand), analog = false;
+    const k = (...c) => c.some(x => keys.has(x)), i = car.in; let st = (k('KeyA', 'ArrowLeft') ? 1 : 0) - (k('KeyD', 'ArrowRight') ? 1 : 0), gas = k('KeyW', 'ArrowUp') ? 1 : 0, br = k('KeyS', 'ArrowDown') ? 1 : 0, hb = max(k('Space') ? 1 : 0, touch.hand), analog = false; fresh.clear(); for (const c of lifted) keys.delete(c); lifted.clear();
     if (touch.steer) { st = touch.steer; analog = true; } gas = max(gas, touch.gas); br = max(br, touch.brake);
     let gp = null; try { gp = [...(navigator.getGamepads?.() || [])].find(g => g && g.connected); } catch (e) { }
     if (gp) { const x = gp.axes[0] || 0, b = n => gp.buttons[n]?.value || 0; if (abs(x) > 0.06) { st = -sign(x) * ((abs(x) - 0.06) / 0.94) ** 1.6; analog = true; } gas = max(gas, b(7)); br = max(br, b(6)); hb = max(hb, b(0)); [[4, () => man(-1)], [5, () => man(1)], [3, once.KeyC], [1, reset]].forEach(([n, f]) => { if (b(n) > 0.5 && !padPrev[n]) f(); padPrev[n] = b(n) > 0.5; }); }
     if (opt.black && body.out > 0) { if (!pilot) i.throttle = i.brake = i.steer = i.handbrake = 0; return; }      // nobody is holding the controls
     if (pilot) { if (gas || br || st) { pilot = false; drift.run = drift.total = 0; applyAids(); say('You have control', 1.2); } else return; }
-    /* In a slide the front wheels swing towards the way the car is travelling, as they do when a driver lets the wheel run. */
-    /* Full lock at speed would only skid the front tyres, so a key press asks for the most the tyres can use. */
-    const s = car.spec, lock = s.steerLock * PI / 180, use = mostSteer();
-    const beta = car.vb[0] > 5 ? atan2(car.vb[1], car.vb[0]) : 0, caught = clamp((abs(beta) - 0.05) * 12, 0, 1), self = s.selfSteer, help = clamp((beta * (self ? 1.1 : 0.80) - car.o[2] * 0.16) * caught, self ? -0.9 : -0.55, self ? 0.9 : 0.55), want = clamp((st * use * (self ? 1 - 0.3 * caught : 1) + help) / lock, -1, 1);
-    const rate = max(caught * (self ? 8 : 5), (analog ? 4.5 : st === 0 ? 2.8 : sign(st) !== sign(i.steer) ? 3.6 : 1.5) * (analog ? 1 : clamp(use / lock * 1.6, 0.22, 1))); i.steer += clamp(want - i.steer, -rate * dt, rate * dt);
+    hands.steer(car, st, dt, analog);
     if (car.aids.auto) { if (car.gear >= 0 && br > 0.4 && gas < 0.1 && car.vb[0] < 0.5) { revT += dt; if (revT > 0.35) car.shift(-1); } else if (car.gear < 0 && gas > 0.2 && br < 0.1 && car.vb[0] > -1) car.shift(1); else revT = 0; if (car.gear < 0 || car.shiftT > 0 && car.nextGear < 0) [gas, br] = [br * 0.6, gas]; }
     i.throttle += clamp(gas - i.throttle, -dt * 9, dt * (analog || gp || touch.gas ? 12 : 5)); i.brake += clamp(br - i.brake, -dt * 12, dt * (gp ? 14 : touch.brake ? 9 : 5.5)); i.handbrake = hb;
   }
