@@ -86,7 +86,7 @@
     for (const q of T.loops) for (let i = q.a - 8; i <= q.b + 6; i++) { T.hw[i] = LOOPW; T.wl[i] = T.wr[i] = LOOPW + (T.rib[i] ? 9 : 0.5); T.bank[i] = T.sm[i] = T.k[i] = 0; }
     if (T.loops.length) T.sm = avg(T.sm, 3);
 
-    const hint = new Int32Array(12), loc = { i: 0, u: 0, d: 0, s: 0 };
+    const hint = new Int32Array(13), loc = { i: 0, u: 0, d: 0, s: 0 };
     T.locate = (x, y, slot, out) => {
       let i = hint[slot], moved = 0;
       for (let k = 0; k < 60; k++) {

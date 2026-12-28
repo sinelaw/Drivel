@@ -84,7 +84,28 @@
     }
     for (const [list, m, cast] of [[metal, metalM], [dull, dullM, 1], [well, wellM]]) if (list.length) { const o = new THREE.Mesh(join(list), m); o.castShadow = !!cast; g.add(o); }
     if (ext.length) g.add(out.ext = new THREE.Mesh(join(ext), dullM));   // dashboard and wheel seen from outside; the driver's view has its own
-    { const c = document.createElement('canvas'); c.width = c.height = 128; const q = c.getContext('2d'), gr = q.createRadialGradient(64, 64, 14, 64, 64, 64); gr.addColorStop(0, '#000e'); gr.addColorStop(.62, '#000a'); gr.addColorStop(1, '#0000'); q.fillStyle = gr; q.fillRect(0, 0, 128, 128); const o = new THREE.Mesh(new THREE.PlaneGeometry(L * 1.16, s.wid * 1.34), new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(c), transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -5, polygonOffsetUnits: -5 })); o.position.set(X(L / 2), 0, -cg + .03); o.renderOrder = 2; g.add(o); out.under = o; }
+    { const c = document.createElement('canvas'); c.width = c.height = 128; const q = c.getContext('2d'), gr = q.createRadialGradient(64, 64, 14, 64, 64, 64); gr.addColorStop(0, '#000e'); gr.addColorStop(.62, '#000a'); gr.addColorStop(1, '#0000'); q.fillStyle = gr; q.fillRect(0, 0, 128, 128); const tex = new THREE.CanvasTexture(c), NX = 9, NY = 5, P = new Float32Array(NX * NY * 3), C = new Float32Array(NX * NY * 4), UV = [], I = []; for (let i = 0; i < NX; i++) for (let k = 0; k < NY; k++) { UV.push(i / (NX - 1), k / (NY - 1)); if (i && k) { const q = i * NY + k; I.push(q - NY - 1, q - 1, q, q - NY - 1, q, q - NY); } }
+      const G = new THREE.BufferGeometry(), aP = new THREE.BufferAttribute(P, 3), aC = new THREE.BufferAttribute(C, 4); G.setAttribute('position', aP); G.setAttribute('color', aC); G.setAttribute('uv', new THREE.Float32BufferAttribute(UV, 2)); G.setIndex(I);
+      const o = new THREE.Mesh(G, new THREE.MeshBasicMaterial({ map: tex, vertexColors: true, transparent: true, depthWrite: false, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -5, polygonOffsetUnits: -5 })); o.frustumCulled = false; o.renderOrder = 2; g.add(o); out.under = o;
+      /* The darkness where the body keeps daylight off the ground. It lies on the ground, whatever way up the car is, and fades as the car leaves it. The shadow the sun casts is separate.
+         The mesh rides in the car's group, so each point found on the ground is turned back into the car's frame. */
+      const H = s.hgt - .13, up = (s.hgt + .13) / 2 - cg, mid = X(L / 2), gr0 = { z: 0, nx: 0, ny: 0, nz: 1, mu: 1, crr: 0, surf: 0 }, SLOT = 12;
+      out.shade = car => {
+        const R = car.R, p = car.p, c0 = p[0] + R[0] * mid + R[2] * up, c1 = p[1] + R[3] * mid + R[5] * up, c2 = p[2] + R[6] * mid + R[8] * up; car.ground(c0, c1, SLOT, gr0, c2); const n0 = gr0.nx, n1 = gr0.ny, n2 = gr0.nz, rib = gr0.rib;
+        const fn = R[0] * n0 + R[3] * n1 + R[6] * n2, ln = R[1] * n0 + R[4] * n1 + R[7] * n2, un = R[2] * n0 + R[5] * n1 + R[8] * n2, high = gr0.rib ? gr0.h : (c2 - gr0.z) * n2, low = high - (abs(fn) * L + abs(ln) * s.wid + abs(un) * H) / 2;      // the lowest the bodywork reaches
+        if (low > 1.1) { o.visible = false; return; } o.visible = true;
+        let f0 = R[0] - fn * n0, f1 = R[3] - fn * n1, f2 = R[6] - fn * n2, l = hypot(f0, f1, f2); if (l < .1) { const w = fn > 0 ? -1 : 1; f0 = w * R[2]; f1 = w * R[5]; f2 = w * R[8]; const d = f0 * n0 + f1 * n1 + f2 * n2; f0 -= d * n0; f1 -= d * n1; f2 -= d * n2; l = hypot(f0, f1, f2); }     // standing on its nose or tail, the car points where its roof or floor does
+        f0 /= l; f1 /= l; f2 /= l; const s0 = n1 * f2 - n2 * f1, s1 = n2 * f0 - n0 * f2, s2 = n0 * f1 - n1 * f0, along = (i, w) => abs(R[i] * (w ? s0 : f0) + R[3 + i] * (w ? s1 : f1) + R[6 + i] * (w ? s2 : f2)), len = (along(0) * L + along(1) * s.wid + along(2) * H) * 1.16, wid = (along(0, 1) * L + along(1, 1) * s.wid + along(2, 1) * H) * 1.34;
+        const b0 = c0 - (high - .3) * n0, b1 = c1 - (high - .3) * n1, b2 = c2 - (high - .3) * n2;
+        for (let i = 0, k = 0; i < NX; i++) for (let j = 0; j < NY; j++, k++) {
+          const u = (i / (NX - 1) - .5) * len, v = (j / (NY - 1) - .5) * wid, x = b0 + f0 * u + s0 * v, y = b1 + f1 * u + s1 * v, z = b2 + f2 * u + s2 * v; car.ground(x, y, SLOT, gr0, z);
+          const d = gr0.rib ? .03 - gr0.h : 0; let x1 = x + gr0.nx * d, y1 = y + gr0.ny * d, z1 = gr0.rib ? z + gr0.nz * d : gr0.z + .03, drop = -.27 - (x1 - b0) * n0 - (y1 - b1) * n1 - (z1 - b2) * n2; const off = gr0.rib !== rib || abs(drop) > 1;
+          if (off) { x1 = x - n0 * .27; y1 = y - n1 * .27; z1 = z - n2 * .27; }                          // past the edge of a loop, a ramp or a cliff: end the patch there, clear, instead of hanging it down
+          x1 -= p[0]; y1 -= p[1]; z1 -= p[2]; P[k * 3] = R[0] * x1 + R[3] * y1 + R[6] * z1; P[k * 3 + 1] = R[1] * x1 + R[4] * y1 + R[7] * z1; P[k * 3 + 2] = R[2] * x1 + R[5] * y1 + R[8] * z1;
+          const gap = low + drop + abs(un) * (fn * u + abs(fn) * L / 2), t = clamp((gap - .2) / .9, 0, 1); C[k * 4 + 3] = off ? 0 : (1 - t) ** 2;
+        }
+        aP.needsUpdate = aC.needsUpdate = true;
+      }; }
     { const c = document.createElement('canvas'); c.width = 256; c.height = 64; const q = c.getContext('2d'); q.fillStyle = '#f1eee4'; q.fillRect(0, 0, 256, 64); q.fillStyle = '#141414'; q.font = '600 44px "Jost","Century Gothic",sans-serif'; q.textAlign = 'center'; q.fillText('DRVL ' + (CARS.indexOf(s) + 1), 128, 49); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; const o = new THREE.Mesh(new THREE.PlaneGeometry(.46, .115), new THREE.MeshStandardMaterial({ map: t, roughness: .5 })); o.rotation.set(PI / 2, -PI / 2 + D.plate[2], 0); o.position.set(X(D.plate[0]) - .006, 0, Z(D.plate[1])); g.add(o); }
 
     /* wheels: rubber, bright parts, brake disc and caliper, four draws each */
