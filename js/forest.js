@@ -1,6 +1,7 @@
 /* The forest. Trees are grown by rule from drawn sprigs, then shown in four ways, each cheaper than the last:
    within about 55 m a full 3D tree; beyond that a flat picture of the same tree, taken from eight sides and lit live;
    in the distance and up the mountains one picture for each stand of about sixteen trees. Ferns and bushes fill the edges.
+   Where one can drive up to a stand, single trees take its place well before that (the kit's option single, and deep trees).
    Everything is drawn into textures once, at load. The hand-over between 3D tree and picture is dissolved, not switched. */
 (function () {
   const { sin, cos, PI, min, max, abs, floor, sqrt, hypot } = Math, clamp = (v, a, b) => v < a ? a : v > b ? b : v, lerp = (a, b, t) => a + (b - a) * t, TAU = PI * 2;
@@ -103,25 +104,27 @@
        kit.tick(camera);                                      once a frame, before drawing, or from scene.onBeforeRender
      x and y lie on the ground and z is up, inside a parent turned like the world group (rotation.x = -PI / 2). The parent may move at any time.
      kind: spruce, pine, birch, broadleaf, stand (about 17 trees in one picture, for beyond 100 m), goldstand, fern, bush, saplings, or a number.
-     size: height in metres. tint: brightness, about 1. shade: 0 in the open to 1 deep in a wood. */
+     size: height in metres. tint: brightness, about 1. shade: 0 in the open to 1 deep in a wood.
+     single: a distance in metres. Nearer than this no stand is drawn; the trees marked deep, drawn only up to there, take over. Without it stands are always drawn. */
   const NAMES = { spruce: [0, 1, 2], pine: [3], birch: [4], broadleaf: [5], umbrella: [6], stand: [10, 12, 13, 15, 16], goldstand: [11, 14, 17], fern: [20, 23], bush: [21, 26, 27], saplings: [24, 25] };
   const row = (x, y, z, size, kind, wide, tint, open) => ({ a: [x, y, z, size], b: [kind, wide, tint, open] });
-  function kit(renderer, { low, U }) {
+  function kit(renderer, { low, U, single = 0 }) {
     const { COVER, cells, FOGGED, END } = Nature, HEAD = `uniform float wet,dens,time;varying vec3 vRel;${Nature.AIR}\n`, B = makeBook(renderer, low);
-    const near = { value: low ? 56 : 80 }, nearB = { value: low ? 22 : 44 }, FU = Object.assign({ col: { value: B.col }, nrm: { value: B.nrm }, map: { value: B.map }, hull: { value: B.hull }, near, nearB }, U);
+    const near = { value: low ? 56 : 80 }, nearB = { value: low ? 22 : 44 }, FU = Object.assign({ col: { value: B.col }, nrm: { value: B.nrm }, map: { value: B.map }, hull: { value: B.hull }, near, nearB, single: { value: single } }, U);
     /* A picture stands at its tree's foot and turns to the eye. Its outline narrows with the tree, so little is spent on empty air. */
-    const VERT = face => `attribute vec4 ia,ib;uniform float time,near,nearB,hull[${KINDS * 5}];varying vec2 vU,vU2;varying vec3 vRel,vRt,vF;varying vec4 vB; void main(){                                                              // vU2.y: how far below the top of its picture, in texels, so that the picture above it in the book never shows
+    const VERT = face => `attribute vec4 ia,ib;uniform float time,near,nearB,single,hull[${KINDS * 5}];varying vec2 vU,vU2;varying vec3 vRel,vRt,vF;varying vec4 vB; void main(){                                                              // vU2.y: how far below the top of its picture, in texels, so that the picture above it in the book never shows
       vec3 b=(modelMatrix*vec4(ia.xyz,1.)).xyz,e=cameraPosition-b; ${face} vRt=vec3(vF.z,0.,-vF.x);
       float k=floor(ib.x),D=length(e.xz),s=ia.w,y=position.y,x,mixv=0.,gone=0.; vec2 l;
-      if(k<9.5){ float h=hull[int(k*5.+position.z+.5)],a=(atan(vF.x,vF.z)/6.283185-fract(ib.x))*8.,q=floor(a); x=position.x*h*ib.y; l=vec2(.5+position.x*h*1.93,k*2.+.04+y*1.93); mixv=smoothstep(.30,.70,a-q); vU=vec2(mod(q+16.,8.)+l.x,l.y); vU2=vec2(mod(q+17.,8.)+l.x,l.y); gone=SHOW(1.-smoothstep(near-6.,near,D)); }
-      else if(k<19.5){ float c=k-10.; x=position.x*ib.y; vU=vU2=vec2(mod(c,4.)*2.+1.+position.x*.99,${KINDS * 2}.+floor(c/4.)+.015+y*.97); }
+      if(k<9.5){ float h=hull[int(k*5.+position.z+.5)],a=(atan(vF.x,vF.z)/6.283185-fract(ib.x))*8.,q=floor(a); x=position.x*h*ib.y; l=vec2(.5+position.x*h*1.93,k*2.+.04+y*1.93); mixv=smoothstep(.30,.70,a-q); vU=vec2(mod(q+16.,8.)+l.x,l.y); vU2=vec2(mod(q+17.,8.)+l.x,l.y); gone=SHOW(1.-smoothstep(near-6.,near,D)); LONE }
+      else if(k<19.5){ float c=k-10.; x=position.x*ib.y; vU=vU2=vec2(mod(c,4.)*2.+1.+position.x*.99,${KINDS * 2}.+floor(c/4.)+.015+y*.97); STAND }
       else { x=position.x*.5*ib.y; s*=1.-smoothstep(90.,135.,D); vU=vU2=vec2(k-20.+.5+position.x*.49,${KINDS * 2 + 2}.+y*.98); gone=SHOW(1.-smoothstep(nearB-5.,nearB,D)); }
-      vU/=vec2(8.,${ROWS}.);vU2=vec2(vU2.x/8.,(1.-y)*(k<9.5?1.93:.97)*${B.u}.); vB=vec4(mixv,abs(ib.z),k<9.5?y:.55+y*.45,ib.w); float sw=y*y*s*.010*sin(time*1.3+b.x*.13+b.z*.09); vec3 p=b+vRt*(x*s+sw)+vec3(0.,y*s,0.); vRel=p-cameraPosition; gl_Position=projectionMatrix*viewMatrix*vec4(p,1.); FADE if(gone>.999||s<.02)gl_Position=vec4(2.,2.,2.,1.); }`;
-    const eye = VERT('vF=normalize(vec3(e.x,0.,e.z));').replace(/SHOW/g, '').replace('FADE', 'vG=gone;').replace('attribute', 'varying float vG;attribute'), sun = VERT(`vF=normalize(vec3(SUNX));`).replace('SUNX', `${Nature.SUN.x.toFixed(4)},0.,${Nature.SUN.z.toFixed(4)}`).replace(/SHOW\(.*?\)\);/g, '0.;').replace('FADE', 'if(ib.x>9.5)gone=1.;');
+      vU/=vec2(8.,${ROWS}.);vU2=vec2(vU2.x/8.,(1.-y)*(k<9.5?1.93:.97)*${B.u}.); vB=vec4(mixv,abs(ib.z),k<9.5?y:.55+y*.45,ib.w); float sw=y*y*s*.010*sin(time*1.3+b.x*.13+b.z*.09); vec3 p=b+vRt*(x*s+sw)+vec3(0.,y*s,0.); vRel=p-cameraPosition; gl_Position=projectionMatrix*viewMatrix*vec4(p,1.); FADE if(abs(gone)>.999||s<.02)gl_Position=vec4(2.,2.,2.,1.); }`;
+    /* A stand gives way to its single trees over 12 m, each at a distance of its own within the last 40 m before single, so that few are half gone at any time */
+    const eye = VERT('vF=normalize(vec3(e.x,0.,e.z));').replace(/SHOW/g, '').replace('FADE', 'vG=gone;').replace('LONE', 'if(ib.z<0.)gone-=smoothstep(0.,12.,D-single+40.-28.*fract(ib.x*7.31));').replace('STAND', 'gone=smoothstep(0.,12.,D-single+40.-28.*fract(ib.x*7.31))-1.;').replace('attribute', 'varying float vG;attribute'), sun = VERT(`vF=normalize(vec3(SUNX));`).replace('SUNX', `${Nature.SUN.x.toFixed(4)},0.,${Nature.SUN.z.toFixed(4)}`).replace(/SHOW\(.*?\)\);/g, '0.;').replace('FADE', 'if(ib.x>9.5)gone=1.;').replace('LONE', '').replace('STAND', '');
     const picture = new THREE.ShaderMaterial({ uniforms: FU, ...COVER, side: THREE.DoubleSide, vertexShader: eye, fragmentShader: HEAD + LIGHT + `uniform sampler2D col,nrm;varying float vG;varying vec2 vU,vU2;varying vec3 vRt,vF;varying vec4 vB; void main(){
-        if(vG>0.&&ign(gl_FragCoord.xy)<vG)discard; vec2 px=vU*vec2(${B.W}.,${B.H}.),gx=dFdx(px),gy=dFdy(px); float mip=max(0.,.5*log2(max(dot(gx,gx),dot(gy,gy))));
+        float h=ign(gl_FragCoord.xy),soft=vG<0.?clamp(((1.+vG)*1.5-h)*2.,0.,1.):1.; if(vG>0.&&h<vG||soft<.1)discard; /* over to the 3D tree pixel by pixel; between a stand and single trees more softly */ vec2 px=vU*vec2(${B.W}.,${B.H}.),gx=dFdx(px),gy=dFdy(px); float mip=max(0.,.5*log2(max(dot(gx,gx),dot(gy,gy))));
         vec2 w=vec2(vU2.x,vU.y); vec4 t; if(vB.x<.01)t=texture2D(col,vU); else if(vB.x>.99)t=texture2D(col,w); else t=mix(texture2D(col,vU),texture2D(col,w),vB.x); float al=t.a*(1.+mip*.22)*clamp(vU2.y*exp2(-mip)-.25,0.,1.); al=(al-.40)/max(fwidth(al)*1.2,.34)+.5; if(al<.2)discard; vec4 q=texture2D(nrm,vB.x<.5?vU:w); vec3 c=t.rgb/t.a,n=normalize(q.rgb/max(q.a,.05)*2.-1.),N=normalize(vRt*n.x+vec3(0.,n.y,0.)+vF*n.z);
-        c=leafLight(c*c*vB.y,N,n.z,vB.z,vB.w,normalize(vRel)); ${FOGGED} gl_FragColor=vec4(c,clamp(al,0.,1.));${END}` });
+        c=leafLight(c*c*vB.y,N,n.z,vB.z,vB.w,normalize(vRel)); ${FOGGED} gl_FragColor=vec4(c,clamp(al,0.,1.)*soft);${END}` });
     const depth = new THREE.ShaderMaterial({ uniforms: FU, side: THREE.DoubleSide, vertexShader: sun, fragmentShader: '#include <packing>\nuniform sampler2D col;varying vec2 vU;void main(){if(texture2D(col,vU).a<.4)discard;gl_FragColor=packDepthToRGBA(gl_FragCoord.z);}' });
     /* the 3D tree, lit by the same rule as its picture */
     const solid = new THREE.ShaderMaterial({ uniforms: FU, ...COVER, side: THREE.DoubleSide, vertexShader: `attribute vec4 ia,ib;attribute vec3 tint;uniform float time,near;varying vec2 vT;varying vec3 vRel,vN,vC;varying vec3 vB; void main(){ vec3 b=(modelMatrix*vec4(ia.xyz,1.)).xyz,e=cameraPosition-b; float D=length(e.xz),a=fract(ib.x)*6.283185,c=cos(a),s=sin(a); mat3 R=mat3(c,0.,-s,0.,1.,0.,s,0.,c); vec3 q=position; q.xz*=ib.y; vec3 p=R*q*ia.w,F=vec3(e.x,0.,e.z)/D; float r=length(position.xz);
@@ -139,7 +142,7 @@
       if (trees.length) cells(group, trees, 170, hullGeo, picture, shadow ? depth : null, 1.1); const stands = list.filter(t => t.b[0] >= 10 && t.b[0] < 20), low1 = list.filter(t => t.b[0] >= 20); if (stands.length) cells(group, stands, 480, quadGeo, picture, null, 1.5, 0.3); const brush = low1.length ? cells(group, low1, 110, quadGeo, picture, null, 1.4) : [];
       let x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9; for (const t of list) { x0 = min(x0, t.a[0]); x1 = max(x1, t.a[0]); y0 = min(y0, t.a[1]); y1 = max(y1, t.a[1]); } const p = { group, bins, brush, box: [x0, x1, y0, y1], inv: new THREE.Matrix4(), at: null, off: false, dispose() { patches.delete(p); group.removeFromParent(); group.traverse(o => o.geometry && o.geometry.dispose()); } }; patches.add(p); return p;
     };
-    const patch = (list, o = {}) => raw(list.map(t => row(t.x, t.y, t.z, t.size, typeof t.kind === 'number' ? t.kind : NAMES[t.kind][floor(rnd() * NAMES[t.kind].length)] + rnd() * 0.996, 0.92 + rnd() * 0.3, t.tint ?? 1, 1 - 0.72 * (t.shade ?? 0.5))), o.shadow);
+    const patch = (list, o = {}) => raw(list.map(t => row(t.x, t.y, t.z, t.size, typeof t.kind === 'number' ? t.kind : NAMES[t.kind][floor(rnd() * NAMES[t.kind].length)] + rnd() * 0.996, 0.92 + rnd() * 0.3, (t.tint ?? 1) * (t.deep ? -1 : 1), 1 - 0.72 * (t.shade ?? 0.5))), o.shadow);
     const tick = camera => {
       camera.getWorldDirection(dir); const R = near.value + 0.5, dl = hypot(dir.x, dir.z) || 1, half = Math.atan(Math.tan(camera.fov * PI / 360) * max(1, camera.aspect)) + 0.10, wide = abs(dir.y) > 0.6 ? -2 : cos(min(PI, half)), n = Math.ceil(R / BIN), c = [];
       for (const p of patches) {
@@ -151,7 +154,7 @@
       c.sort((a, b) => a[0] - b[0]); const fill = kinds.map(() => 0); for (const [, t, x, y, z] of c) { const k0 = floor(t.b[0]), k = k0 < 10 ? k0 : TREES + UNDER[k0 - 20], g = kinds[k].geometry.attributes, o = fill[k] * 4; if (fill[k] >= CAP) continue; g.ia.array[o] = x; g.ia.array[o + 1] = y; g.ia.array[o + 2] = z; g.ia.array[o + 3] = t.a[3] * (k0 < 10 ? 1 : 0.93); g.ib.array.set(t.b, o); fill[k]++; }
       tris = 0; kinds.forEach((m, k) => { const g = m.geometry; m.visible = fill[k] > 0; g.instanceCount = fill[k]; tris += fill[k] * g.index.count / 3; if (fill[k]) for (const q of [g.attributes.ia, g.attributes.ib]) { q.clearUpdateRanges(); q.addUpdateRange(0, fill[k] * 4); q.needsUpdate = true; } });
     };
-    return { near: near3, raw, patch, tick, mats: { picture, depth, solid }, get near3D() { return [kinds.reduce((s, m) => s + m.geometry.instanceCount, 0), tris]; }, reach(on) { brushOn = on; near.value = on ? (low ? 56 : 80) : 24; nearB.value = on ? (low ? 22 : 44) : 0.1; }, dispose() { for (const p of [...patches]) p.dispose(); near3.removeFromParent(); for (const m of kinds) m.geometry.dispose(); picture.dispose(); depth.dispose(); solid.dispose(); solidB.dispose(); } };
+    return { near: near3, raw, patch, tick, mats: { picture, depth, solid }, get near3D() { return [kinds.reduce((s, m) => s + m.geometry.instanceCount, 0), tris]; }, reach(on) { brushOn = on; near.value = on ? (low ? 56 : 80) : low ? 36 : 48; nearB.value = on ? (low ? 22 : 44) : 0.1; }, dispose() { for (const p of [...patches]) p.dispose(); near3.removeFromParent(); for (const m of kinds) m.geometry.dispose(); picture.dispose(); depth.dispose(); solid.dispose(); solidB.dispose(); } };
   }
 
   /* The woods round a circuit */
