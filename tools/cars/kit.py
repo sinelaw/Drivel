@@ -63,9 +63,9 @@ class Trim:
         for i in range(r - 1):
             for j in range(m): k, l = i * c + j, i * c + (j + 1) % c; I += [[k, l, k + c], [l, l + c, k + c]]
         s.add(G.reshape(-1, 3), N.reshape(-1, 3), I, col, kind)
-    def tube(s, pts, r, col, kind, seg=6, flat=1.):
+    def tube(s, pts, r, col, kind, seg=6, flat=1., up=None):
         p = np.array(pts, float); t = np.gradient(p, axis=0) if len(p) > 2 else np.repeat(p[1:] - p[:1], 2, 0); t /= np.linalg.norm(t, axis=1, keepdims=True) + 1e-9
-        up = np.where(np.abs(t[:, 2:]) > .9, [[1., 0, 0]], [[0, 0, 1.]]); a = np.cross(t, up); a /= np.linalg.norm(a, axis=1, keepdims=True); b = np.cross(t, a); q = np.arange(seg) / seg * 2 * np.pi
+        up = np.where(np.abs(t[:, 2:]) > .9, [[1., 0, 0]], [[0, 0, 1.]]) if up is None else np.tile(np.array(up, float), (len(p), 1)); a = np.cross(t, up); a /= np.linalg.norm(a, axis=1, keepdims=True); b = np.cross(t, a); q = np.arange(seg) / seg * 2 * np.pi
         N = a[:, None] * np.cos(q)[None, :, None] + b[:, None] * np.sin(q)[None, :, None]; G = p[:, None] + (a[:, None] * np.cos(q)[None, :, None] + b[:, None] * np.sin(q)[None, :, None] * flat) * r; I = []
         for i in range(len(p) - 1):
             for j in range(seg): k, l = i * seg + j, i * seg + (j + 1) % seg; I += [[k, l, k + seg], [l, l + seg, k + seg]]
@@ -103,7 +103,7 @@ def frame(a):
     a = np.array(a, float); a /= np.linalg.norm(a); u = np.array([0, 0, 1.]) if abs(a[2]) < .9 else np.array([1., 0, 0]); b = np.cross(u, a); b /= np.linalg.norm(b); return np.array([a, b, np.cross(a, b)])
 
 class Car:
-    id = ''; L = 4.5; over = .9; wb = 2.6; RF = .39; RR = .39; HF = .35; HR = .35; TOP = 1.4; r_ts = .10; r_f = .10; r_r = .08; r_c = .10; r_cw = .10; r_j = .03; r_b = .03; tris = 9000; open = None; frontbox = None; rearbox = None; rearview = False; cabin = True
+    id = ''; L = 4.5; over = .9; wb = 2.6; RF = .39; RR = .39; HF = .35; HR = .35; TOP = 1.4; r_ts = .10; r_f = .10; r_r = .08; r_c = .10; r_cw = .10; r_j = .03; r_b = .03; tris = 9000; open = None; frontbox = None; rearbox = None; rearview = False; under = True; beside = 1.10; cabin = True
     def __init__(s): s.art = []; s.trim = Trim(); s.one = Trim(); s.dF, s.dR = s.over, s.over + s.wb; s.setup()
     # drawing: v is s, t, f or r
     def fill(s, v, P, c, r=.5, m=0, g=0, clip=None): s.art.append([v, 0, P, 0, c, r, m, g, clip])
@@ -127,7 +127,7 @@ class Car:
         if C: c = smax(C[0], C[1], s.r_c); c = smax(c, C[2], s.r_cw); c = smax(c, C[3], s.r_cw); c = np.maximum(c, .40 - z); o = smin(b, c, s.r_j)
         o = s.carve(o, d, y, z)
         if not full: return o
-        end = np.maximum(B[2], B[3]); W = np.stack(np.broadcast_arrays(B[0], np.maximum(B[1], B[4] - .02), end), -1)
+        end = np.maximum(B[2], B[3]); W = np.stack(np.broadcast_arrays(*((B[0], np.maximum(B[1], B[4] - .02)) if s.under else (np.maximum(B[0], B[4]), B[1])), end), -1)
         if C: W2 = np.stack(np.broadcast_arrays(C[0], np.maximum(C[1], C[2]) if s.rearview else np.maximum(np.maximum(C[1], C[2]), C[3]), C[3] if s.rearview else C[3] * 0 - .1), -1); W = np.where((c < b)[..., None], W2, W)
         return o, W
     def carve(s, o, d, y, z): return o
@@ -146,13 +146,13 @@ class Car:
         def tr(t): return None if not t.P else dict(p=b(np.round(np.concatenate(t.P) * 5000), '<i2'), n=b(np.round(np.concatenate(t.N) * 127), 'i1'), c=b(np.clip(np.round(np.concatenate(t.C)), 0, 255), 'u1'), k=b(np.concatenate(t.K), 'u1'), i=b(np.concatenate(t.I), '<u2'))
         art = [[v, k, [round(x * 1000) for x in np.asarray(P2).ravel().tolist()], round(w * 1000, 1), c, r, m, g] + ([[round(x * 1000) for x in np.asarray(cl).ravel().tolist()]] if cl is not None else []) for v, k, P2, w, c, r, m, g, cl in s.art]
         out = dict(L=s.L, over=s.over, p=b(np.round(P * 5000), '<i2'), n=b(np.round(N * 127), 'i1'), w=b(np.round(W * 1000), 'i1'), i=b(I, '<u2'), trim=tr(s.trim), one=tr(s.one), art=art, **s.meta()); print(s.id, 'verts', len(P), 'tris', len(I), 'trim tris', sum(len(i) for t in T for i in t.I), 'KB', len(json.dumps(out)) // 1024, flush=True); return out
-    belt = .90; cut = .55; floor = .16; view = None; plate = None; exhaust = []; cock = 0
-    def meta(s): return dict(arch=[s.RF, s.RR], fb=s.frontbox, rb=s.rearbox, open=s.open, floor=s.floor, view=s.view, plate=s.plate_at(), exhaust=s.exhaust, cock=s.cock, cut=s.cut)
+    belt = .90; cut = .55; floor = .16; view = None; plate = None; well = None; exhaust = []; cock = 0
+    def meta(s): return dict(arch=[s.RF, s.RR], fb=s.frontbox, rb=s.rearbox, open=s.open, floor=s.floor, view=s.view, plate=s.plate_at(), exhaust=s.exhaust, cock=s.cock, cut=s.cut, **({'well': s.well} if s.well else {}))
     def plate_at(s):
         y, z = np.meshgrid(np.linspace(0, .235, 7), s.plate[1] + np.linspace(-.06, .06, 5)); return [round(float(s.R(y, z).max()) + .007, 4), s.plate[1], 0]
     def lips(s, r=.010, inset=.004, col=(255, 255, 255), kind=6):
         """rolled edge round each wheel opening"""
         for dw, R, H in ((s.dF, s.RF, s.HF), (s.dR, s.RR, s.HR)):
-            a = np.linspace(-.45, np.pi + .45, 40); d = dw - np.cos(a) * R; z = H + np.sin(a) * R; k = z > s.B(d, .8) + .012; d, z = d[k], z[k]; y = np.full(len(d), 1.10)
+            a = np.linspace(-.45, np.pi + .45, 40); d = dw - np.cos(a) * R; z = H + np.sin(a) * R; k = z > s.B(d, .8) + .012; d, z = d[k], z[k]; y = np.full(len(d), s.beside)
             for _ in range(60): y = y - np.maximum(s.field(d + 0, y, z) * .8, 0)
-            s.trim.tube(np.c_[d, y - inset, z], r, col, kind, 6)
+            s.trim.tube(np.c_[d, y - inset, z], r, col, kind, 6, up=(0, 1, 0))

@@ -8,12 +8,13 @@
   /* finish of the paint, seats, wheels and calipers */
   const LOOK = {
     mx5: { metal: .55, rough: .32, seat: 0x7c2f1c, alloy: 0xe2e4e6, cal: 0x55585b }, ctr: { metal: .0, rough: .42, seat: 0x1a1b1d, alloy: 0xa4a8ac, cal: 0xb01212 }, gt3: { metal: .0, rough: .42, seat: 0x141414, alloy: 0xb8893a, cal: 0x33363a },
-    gtr: { metal: .55, rough: .30, seat: 0x6b4a30, alloy: 0xc4c8cc, cal: 0xb01212 }, sup: { metal: .45, rough: .28, seat: 0x1b1c1e, alloy: 0x4a4d51, cal: 0xd8a010 }, drf: { metal: .55, rough: .32, seat: 0x121315, alloy: 0xe8e6e0, cal: 0xb01212 }
+    gtr: { metal: .55, rough: .30, seat: 0x6b4a30, alloy: 0xc4c8cc, cal: 0xb01212 }, sup: { metal: .45, rough: .28, seat: 0x1b1c1e, alloy: 0x4a4d51, cal: 0xd8a010 }, drf: { metal: .55, rough: .32, seat: 0x121315, alloy: 0xe8e6e0, cal: 0xb01212 },
+    mus: { metal: .25, rough: .34, seat: 0x101112, alloy: 0xb9bcbf, cal: 0x33363a }, cin: { metal: .0, rough: .40, seat: 0x7c2f1c, alloy: 0xefe9da, cal: 0x33363a }
   };
 
-  const EDGE = .03, SHEET = 2048, KS = 428, KF = 640, ROW = { s: 0, t: 612, f: 1036 };
+  const EDGE = .03, SHEET = 2048, KF = 640, ROW = { s: 0, t: 612, f: 1036 };
   /* two sheets: colour, and how rough, metallic and glowing it is */
-  function drawArt(list, res) {
+  function drawArt(list, res, KS) {
     const mk = () => { const c = document.createElement('canvas'); c.width = c.height = res; return c; }, cA = mk(), cB = mk(), a = cA.getContext('2d'), b = cB.getContext('2d'), k = res / SHEET; b.fillStyle = 'rgb(128,0,0)'; b.fillRect(0, 0, res, res);
     const V = { s: [0, ROW.s, 2048, 612, KS], t: [0, ROW.t, 2048, 424, KS], f: [0, ROW.f, 640, 1000, KF], r: [700, ROW.f, 640, 1000, KF] }, path = (c, P) => { for (let i = 0; i < P.length; i += 2) i ? c.lineTo(P[i] / 1000, P[i + 1] / 1000) : c.moveTo(P[0] / 1000, P[1] / 1000); };
     for (const [v, kind, P, w, col, r, m, g, clip] of list) for (const c of [a, b]) {
@@ -34,7 +35,7 @@
   const FIN = [[.12, 1, 0, 0], [.55, 0, 0, 0], [.07, .1, 0, 0], [.06, .35, 0, 0], [.06, 0, 1, 0], [.9, 0, 0, 0], null, [.07, 0, 1, 1], [.08, 0, 1, 2]];
 
   function build(spec, colour) {
-    const s = spec, D = window.CARDATA[s.id], K = LOOK[s.id], L = D.L, hw = s.wid / 2, cg = s.cg, a = s.wheelbase * (1 - s.front), b = s.wheelbase * s.front, nose = a + D.over, g = new THREE.Group(), out = { group: g, wheels: [] };
+    const s = spec, D = window.CARDATA[s.id], KS = min(428, floor(SHEET / (D.L + .02))), K = LOOK[s.id], L = D.L, hw = s.wid / 2, cg = s.cg, a = s.wheelbase * (1 - s.front), b = s.wheelbase * s.front, nose = a + D.over, g = new THREE.Group(), out = { group: g, wheels: [] };
     const X = d => nose - d, Z = z => z - cg, dF = D.over, dR = D.over + s.wheelbase, [RF, RR] = D.arch, col = new THREE.Color(colour);
 
     /* unpack: body and painted trim into one shell, the rest into one trim mesh. Halves are mirrored here. */
@@ -44,7 +45,7 @@
     put(S, D, raw(D.w, Int8Array), [1, -1]); for (const o of [S, T]) { if (D.trim) put(o, D.trim, null, [1, -1]); if (D.one) put(o, D.one, null, [1]); }
     const geo = (o, ex) => { const q = new THREE.BufferGeometry(); q.setAttribute('position', new THREE.Float32BufferAttribute(o.P, 3)); q.setAttribute('normal', new THREE.Float32BufferAttribute(o.N, 3)); for (const [n, v, k] of ex) q.setAttribute(n, new THREE.Float32BufferAttribute(v, k)); q.setIndex(o.I); return q; };
 
-    const low = matchMedia('(pointer: coarse)').matches, [mapA, mapB] = drawArt(D.art, low ? 1024 : 2048), uTail = { value: .35 }, uRev = { value: 0 }, num = v => (+v).toFixed(4);
+    const low = matchMedia('(pointer: coarse)').matches, [mapA, mapB] = drawArt(D.art, low ? 1024 : 2048, KS), uTail = { value: .35 }, uRev = { value: 0 }, num = v => (+v).toFixed(4);
     const paint = new THREE.MeshPhysicalMaterial({ color: colour, roughness: K.rough, metalness: K.metal, clearcoat: 1, clearcoatRoughness: .03, envMapIntensity: 1.05 }); out.paint = paint;
     const inBox = q => q ? `(d>${num(q[0])}&&d<${num(q[1])}&&y>${num(q[2])}&&y<${num(q[3])}&&z>${num(q[4])}&&z<${num(q[5])})` : 'false';
     paint.onBeforeCompile = sh => {
@@ -68,7 +69,7 @@
 
     const metalM = new THREE.MeshStandardMaterial({ vertexColors: true, metalness: 1, roughness: .16 }), dullM = new THREE.MeshStandardMaterial({ vertexColors: true, metalness: 0, roughness: .72, side: THREE.DoubleSide }), wellM = new THREE.MeshBasicMaterial({ color: 0x030304, side: THREE.DoubleSide }), metal = [], ext = [], dull = [], well = [];
     const box = (w, d, h) => new THREE.BoxGeometry(w, d, h), ball = () => new THREE.SphereGeometry(1, 22, 14), tube = (pts, r, n = 40, closed) => new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts.map(p => new THREE.Vector3(...p)), closed), n, r, 6, closed);
-    for (const [dw, t, R] of [[dF, s.tyre.F, RF], [dR, s.tyre.Rr, RR]]) for (const q of [1, -1]) well.push([new THREE.CylinderGeometry(R + .004, R + .004, hw * (1 - D.cut) - .03, 30, 1, true, -1.85, 3.7), at(X(dw), q * (hw * (1 + D.cut) - .03) / 2, Z(t.R))], [new THREE.CircleGeometry(R + .01, 30, -.28, PI + .56), at(X(dw), q * hw * D.cut, Z(t.R), PI / 2)]);
+    for (const [dw, t, R] of [[dF, s.tyre.F, RF], [dR, s.tyre.Rr, RR]]) for (const q of [1, -1]) well.push([new THREE.CylinderGeometry(R + .004, R + .004, hw * (1 - D.cut) - (D.well || .03), 30, 1, true, -1.85, 3.7), at(X(dw), q * (hw * (1 + D.cut) - (D.well || .03)) / 2, Z(t.R))], [new THREE.CircleGeometry(R + .01, 30, -.28, PI + .56), at(X(dw), q * hw * D.cut, Z(t.R), PI / 2)]);
     well.push([box(L * .74, s.wid * .66, .10), at(X(L * .5), 0, Z(D.floor + .06))]);
     out.exhaust = D.exhaust.map(([d, y, z, er]) => { metal.push([new THREE.LatheGeometry([[er * .86, -.02], [er * .86, .15], [er * .93, .165], [er, .15], [er, -.02]].map(p => new THREE.Vector2(...p)), 20), at(X(d - .15), y, Z(z), 0, 0, PI / 2), 0xcfd2d4]); dull.push([new THREE.CircleGeometry(er * .88, 16), at(X(d - .06), y, Z(z), 0, -PI / 2), 0x020202]); return [X(d), y, Z(z)]; });
     if (s.id === 'mx5') {
@@ -118,9 +119,14 @@
         const Q = [], y0 = o * w * .40; const lath = pts => new THREE.LatheGeometry(pts.map(p => new THREE.Vector2(p[0], p[1])), 48), ss = o > 0 ? 1 : -1; const prof = [[r - .034, .20], [r - .020, .34], [r - .012, .44], [r - .002, .475], [r + .004, .455]].map(p => [p[0], ss * p[1] * w]); if (o < 0) prof.reverse(); Q.push([lath(prof), null, alloyC]); const brl = [[r - .010, -w * .45], [r - .020, w * .45]]; const bg = new THREE.CylinderGeometry(r - .012, r - .012, w * .9, 40, 1, true); const ix = bg.index.array; for (let k = 0; k < ix.length; k += 3) { const q = ix[k]; ix[k] = ix[k + 1]; ix[k + 1] = q; } bg.computeVertexNormals(); Q.push([bg, null, 0x3a3d40]);
         const pol = (rr, an, y) => [cos(an) * rr, y, sin(an) * rr];
         if (s.id === 'mx5') { for (let k = 0; k < 40; k++) { const an = k / 40 * 2 * PI, sg = k % 2 ? 1 : -1, lay = k % 4 < 2; Q.push(bar2(pol(.045, an + sg * .55, o * w * (lay ? .40 : .12)), pol(r - .018, an, o * w * (lay ? .28 : .34)), .0028, .0028, 4)); } Q.push([new THREE.CylinderGeometry(o > 0 ? .030 : .046, o > 0 ? .046 : .030, .09, 20), at(0, o * w * .34, 0), alloyC]); Q.push([box(.13, .014, .022), at(0, o * w * .60, 0), alloyC], [box(.022, .014, .13), at(0, o * w * .60, 0), alloyC]); }
+        else if (s.id === 'cin') {
+          /* pressed steel: a painted dish with round holes near the edge, and a chromed cap over the nuts */
+          const y1 = w * .40, dish = new THREE.LatheGeometry([[r - .004, y1], [r - .016, y1 - .012], [r - .030, y1 - .034], [r - .052, y1 - .030], [.078, y1 - .012], [.066, y1 - .012], [.0, y1 - .012]].map(p => new THREE.Vector2(p[0], p[1])), 40), cap = new THREE.LatheGeometry([[.070, y1 - .014], [.070, y1 - .004], [.060, y1 + .008], [.040, y1 + .017], [.018, y1 + .021], [0, y1 + .022]].map(p => new THREE.Vector2(p[0], p[1])), 32), turn = at(0, 0, 0, o < 0 ? PI : 0);
+          Q.push([dish, turn, alloyC], [cap, turn, 0xf4f6f8]); for (let k = 0; k < 10; k++) { const an = k / 10 * 2 * PI; Q.push([new THREE.CylinderGeometry(.0085, .0085, .012, 10), at(cos(an) * (r - .058), o * (y1 - .032), sin(an) * (r - .058)), 0x08090a]); }
+        }
         else {
           /* a cast face: a disc with openings cut between the spokes, bevelled and dished. [spoke angles, half width at hub and rim, hub radius, dish, colour inside the openings] */
-          const even = n => [...Array(n)].map((_, k) => k / n * 2 * PI), [an, w0, w1, r0, dish, inner] = { ctr: [even(5), .040, .058, .085, .010, 0x1c1e20], gt3: [even(5), .046, .020, .062, .020, alloyC], gtr: [even(10), .011, .013, .070, .022, 0x6a6e72], sup: [even(5).flatMap(q => [q - .19, q + .19]), .012, .012, .072, .026, 0x232528], drf: [even(6), .019, .023, .062, .050, 0x8d8b86] }[s.id], ro = r - .020, disc = new THREE.Shape(); disc.absarc(0, 0, r - .004, 0, 2 * PI);
+          const even = n => [...Array(n)].map((_, k) => k / n * 2 * PI), [an, w0, w1, r0, dish, inner] = { ctr: [even(5), .040, .058, .085, .010, 0x1c1e20], gt3: [even(5), .046, .020, .062, .020, alloyC], gtr: [even(10), .011, .013, .070, .022, 0x6a6e72], sup: [even(5).flatMap(q => [q - .19, q + .19]), .012, .012, .072, .026, 0x232528], drf: [even(6), .019, .023, .062, .050, 0x8d8b86], mus: [even(5), .034, .019, .062, .034, 0x24272a] }[s.id], ro = r - .020, disc = new THREE.Shape(); disc.absarc(0, 0, r - .004, 0, 2 * PI);
           an.forEach((q, k) => { const e = k + 1 < an.length ? an[k + 1] : an[0] + 2 * PI, a0 = q + w0 / r0, a1 = e - w0 / r0, b0 = q + w1 / ro, b1 = e - w1 / ro, mid = (q + e) / 2; let H = []; const pt = (rr, t) => [cos(t) * rr, sin(t) * rr]; if (a1 > a0) H.push(pt(r0, a0), pt(r0, a1)); else { const rr = lerp(r0, ro, clamp((w0 / ((e - q) / 2) - r0) / (ro - r0 || 1), .02, .6)) + .01; H.push(pt(rr, mid)); } for (let m = 0; m <= 5; m++) H.push(pt(ro, lerp(b1, b0, m / 5)));
             for (let m = 0; m < 2; m++) H = H.flatMap((p, x) => { const n = H[(x + 1) % H.length], l = hypot(n[0] - p[0], n[1] - p[1]), f = min(.28, .012 / l); return [[lerp(p[0], n[0], f), lerp(p[1], n[1], f)], [lerp(n[0], p[0], f), lerp(n[1], p[1], f)]]; }); disc.holes.push(new THREE.Path(H.map(p => new THREE.Vector2(...p)))); });
           const ex = new THREE.ExtrudeGeometry(disc, { depth: .022, bevelEnabled: true, bevelThickness: .005, bevelSize: .004, bevelOffset: -.004, bevelSegments: 1, curveSegments: 30 }), lid = ex.groups[0].count, E = ex.attributes.position.array; if (o < 0) for (let k = 0; k < E.length; k += 9) for (let m = 0; m < 3; m++) { const q = E[k + 3 + m]; E[k + 3 + m] = E[k + 6 + m]; E[k + 6 + m] = q; }
@@ -132,12 +138,12 @@
       }
       spin.add(new THREE.Mesh(rims[key], alloy));
       const dr = r * (f ? .80 : .74), dm = new THREE.MeshStandardMaterial({ color: 0x77797b, metalness: .9, roughness: .35, emissive: 0xff3a08, emissiveIntensity: 0 }), disc = new THREE.Mesh(rims['d' + f] ||= new THREE.CylinderGeometry(dr, dr, .028, 40), dm); disc.position.y = o * w * .05; spin.add(disc);
-      const cp = new THREE.Mesh(rims['c' + f] ||= box(.085, .07, dr * .85), cal); cp.position.set((f ? -1 : 1) * dr * .80, o * w * .09, .03); hub.add(cp); const bk = new THREE.Mesh(rims['b' + f] ||= new THREE.CircleGeometry(r, 28), wellM); bk.rotation.x = PI / 2; bk.position.y = -o * w * .30; hub.add(bk); out.wheels.push({ hub, spin, dm });
+      const cp = new THREE.Mesh(rims['c' + f] ||= box(.085, .07, dr * .85), cal); cp.position.set((f ? -1 : 1) * dr * .80, o * w * .09, .03); if (s.id !== 'cin') hub.add(cp); const bk = new THREE.Mesh(rims['b' + f] ||= new THREE.CircleGeometry(r, 28), wellM); bk.rotation.x = PI / 2; bk.position.y = -o * w * .30; hub.add(bk); out.wheels.push({ hub, spin, dm });
     }
     /* cockpit, only shown in the driver's view */
     const cp = out.cockpit = new THREE.Group(); g.add(cp); cp.visible = false; const trim = new THREE.MeshStandardMaterial({ color: 0x17181a, roughness: .92 }), tb = (w, d, h, x, y, z, m = trim, ry = 0, rx = 0) => { const o = new THREE.Mesh(new THREE.BoxGeometry(w, d, h), m); o.position.set(x, y, z); o.rotation.set(rx, ry, 0); cp.add(o); return o; };
-    const soft = s.id === 'mx5', { top: dTop, base: dBase, roof: top, deck: zDeck, wr } = D.view, xw = X(dTop), zr = Z(soft ? 1.235 : top), xb = X(dBase + .16), zb = Z(zDeck), eye = out.eye = [X(dTop + (soft ? .42 : .34)), .36, zr - (soft ? .16 : .19)], wx = eye[0] + .52, wz = eye[2] - .315;
-    const dashTop = min(zb + .035, eye[2] - .20); { const pr = [[xb - .06, dashTop - .06], [xb - .16, dashTop], [wx + .24, dashTop + .012], [wx + .14, dashTop - .015], [wx + .10, dashTop - .10], [wx + .13, dashTop - .42]], P = []; const I = []; pr.forEach(p => { P.push(p[0], hw * .84, p[1], p[0], -hw * .84, p[1]); }); for (let i = 0; i < pr.length - 1; i++) { const k = i * 2; I.push(k, k + 2, k + 1, k + 1, k + 2, k + 3); } const q = new THREE.BufferGeometry(); q.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); q.setIndex(I); const q2 = q.toNonIndexed(); q2.computeVertexNormals(); cp.add(new THREE.Mesh(q2, new THREE.MeshStandardMaterial({ color: 0x141517, roughness: .95, side: THREE.DoubleSide }))); }
+    const soft = s.id === 'mx5', { top: dTop, base: dBase, roof: top, deck: zDeck, wr } = D.view, xw = X(dTop), zr = Z(soft ? 1.235 : top), xb = X(dBase + .16), zb = Z(zDeck), eye = out.eye = [X(dTop + (soft ? .42 : D.view.back || .34)), D.view.eye || .36, zr - (soft ? .16 : .19)], wx = eye[0] + .52, wz = eye[2] - .315;
+    const dashTop = D.view.dash ? Z(D.view.dash) : min(zb + .035, eye[2] - .20); { const pr = [[xb - .06, dashTop - .06], [xb - .16, dashTop], [wx + .24, dashTop + .012], [wx + .14, dashTop - .015], [wx + .10, dashTop - .10], [wx + .13, dashTop - .42]], P = []; const I = []; pr.forEach(p => { P.push(p[0], hw * .84, p[1], p[0], -hw * .84, p[1]); }); for (let i = 0; i < pr.length - 1; i++) { const k = i * 2; I.push(k, k + 2, k + 1, k + 1, k + 2, k + 3); } const q = new THREE.BufferGeometry(); q.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); q.setIndex(I); const q2 = q.toNonIndexed(); q2.computeVertexNormals(); cp.add(new THREE.Mesh(q2, new THREE.MeshStandardMaterial({ color: 0x141517, roughness: .95, side: THREE.DoubleSide }))); }
     const beam = (p, q, r) => { const A = new THREE.Vector3(...p), B = new THREE.Vector3(...q), o = new THREE.Mesh(new THREE.CylinderGeometry(r, r, A.distanceTo(B), 8), trim); o.position.copy(A).add(B).multiplyScalar(.5); o.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), B.sub(A).normalize()); cp.add(o); };
     const ry = wr - .02; if (!soft) for (const q of [1, -1]) { beam([xb + .02, q * (hw * .80), zb], [xw - .02, q * ry, zr - .05], .028); beam([xw, q * ry, zr - .05], [eye[0] - .5, q * ry, zr - .04], .04); beam([xb, q * hw * .87, zb + .0], [eye[0] - .5, q * hw * .87, zb + .02], .05); }
     if (!soft) beam([xw - .02, ry, zr - .045], [xw - .02, -ry, zr - .045], .022); tb(.03, .19, .05, xw + .14, 0, zr - .15, trim);
