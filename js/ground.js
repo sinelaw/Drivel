@@ -126,7 +126,7 @@
         rings.forEach((o, k) => { const [size, R] = RINGS[k], r0 = k ? RINGS[k - 1][1] * .84 : 0, A = o.geometry.attributes.tile, D = A.array, h = size / 2, e = h * 1.415; let n = 0; const L = []; for (let i = floor((p.x - R) / size); i <= floor((p.x + R) / size); i++) for (let j = floor((p.z - R) / size); j <= floor((p.z + R) / size); j++) { const x = (i + .5) * size, z = (j + .5) * size, d = hypot(x - p.x, z - p.z); if (d > R + e || d < r0 - e) continue; const f = ((x - p.x) * dir.x + (z - p.z) * dir.z) / l, s = abs((x - p.x) * dir.z - (z - p.z) * dir.x) / l; if (wide || s * cs - f * sn < e && f > -e) L.push([d, x, z, i, j]); }
           L.sort((a, b) => a[0] - b[0]); for (const [, x, z, i, j] of L) { if (n >= CAP[k]) break; const u = ((i % 600) + 600) % 600, w = ((j % 600) + 600) % 600, q = floor(abs(sin(u * 12.9 + w * 78.2)) * 4000) % 4; D[n * 4] = x; D[n * 4 + 1] = z; D[n * 4 + 2] = q; D[n * 4 + 3] = h; n++; } o.geometry.instanceCount = n; o.visible = n > 0; A.clearUpdateRanges(); A.addUpdateRange(0, n * 4); A.needsUpdate = true; });
       },
-      get tris() { return rings.map(o => o.geometry.instanceCount * o.geometry.index.count / 3); },
+      rings, get tris() { return rings.map(o => o.geometry.instanceCount * o.geometry.index.count / 3); },
       dispose() { for (const o of rings) { o.removeFromParent(); o.geometry.dispose(); o.material.dispose(); } colT.dispose(); lieT.dispose(); colM.dispose(); lieM.dispose(); }
     };
     return api;

@@ -336,6 +336,8 @@
       wet: (p, w, c) => { water.blow(p, c); lawn.snow(p.snow); const r = out.road; r.roughness = lerp(0.93, 0.24, w); tint(r, 0xdde6f4, 0x8f949a, w); r.envMapIntensity = lerp(0.4, 0.9, w); worn.color.copy(r.color); worn.roughness = lerp(0.93, 0.12, w); worn.envMapIntensity = r.envMapIntensity; worn.normalScale.setScalar(lerp(1, 0.45, w)); for (const m of [earth, rockMat, ...lawn.mats]) tint(m, 0xffffff, 0xd2d8cc, w, 1.35); } });
     out.boards = () => { }; out.land = (x, y) => ({ z: T.land(x, y) });
     out.dispose = () => { kit.dispose(); lawn.dispose(); water.dispose(); scene.traverse(o => { if (o.geometry) o.geometry.dispose(); for (const m of [].concat(o.material || [])) { for (const k in m) if (m[k] && m[k].isTexture) m[k].dispose(); m.dispose(); } if (o.isInstancedMesh) o.dispose(); }); for (const g of stones) g.dispose(); for (const g of sheet.geos) g.dispose(); for (const m of [warm.userData.board, worn, leaf, leafShadow, whole, earth, rockMat, skyMat]) m.dispose(); for (const t of [sheet.a, sheet.b]) t.dispose(); U.noi.value.dispose(); out.sky.dispose(); pm.dispose(); if (sunL.shadow.map) sunL.shadow.map.dispose(); };
+    /* what a mirror leaves out: see Interior.Mirrors */
+    let plain = 0; out.unseen = () => [...lawn.rings, ...whole3, out.sky.rain]; out.flat = on => { kit.flat(on); if (on) { plain = near.value; near.value = -50; } else near.value = plain; };
     out.follow = p => { sunL.target.position.copy(p); sunL.position.copy(p).addScaledVector(out.sky.dir || SUN, 160); };
     return out;
   }

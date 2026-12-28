@@ -154,7 +154,9 @@
       c.sort((a, b) => a[0] - b[0]); const fill = kinds.map(() => 0); for (const [, t, x, y, z] of c) { const k0 = floor(t.b[0]), k = k0 < 10 ? k0 : TREES + UNDER[k0 - 20], g = kinds[k].geometry.attributes, o = fill[k] * 4; if (fill[k] >= CAP) continue; g.ia.array[o] = x; g.ia.array[o + 1] = y; g.ia.array[o + 2] = z; g.ia.array[o + 3] = t.a[3] * (k0 < 10 ? 1 : 0.93); g.ib.array.set(t.b, o); fill[k]++; }
       tris = 0; kinds.forEach((m, k) => { const g = m.geometry; m.visible = fill[k] > 0; g.instanceCount = fill[k]; tris += fill[k] * g.index.count / 3; if (fill[k]) for (const q of [g.attributes.ia, g.attributes.ib]) { q.clearUpdateRanges(); q.addUpdateRange(0, fill[k] * 4); q.needsUpdate = true; } });
     };
-    return { near: near3, raw, patch, tick, mats: { picture, depth, solid }, get near3D() { return [kinds.reduce((s, m) => s + m.geometry.instanceCount, 0), tris]; }, reach(on) { brushOn = on; near.value = on ? (low ? 56 : 80) : low ? 36 : 48; nearB.value = on ? (low ? 22 : 44) : 0.1; }, dispose() { for (const p of [...patches]) p.dispose(); near3.removeFromParent(); for (const m of kinds) m.geometry.dispose(); picture.dispose(); depth.dispose(); solid.dispose(); solidB.dispose(); } };
+    /* for a mirror's small picture: every tree as a picture, none in 3D */
+    let kept = null; const flat = on => { if (on) { kept = [near.value, nearB.value]; near.value = nearB.value = -50; } else [near.value, nearB.value] = kept; near3.visible = !on; };
+    return { near: near3, raw, patch, tick, flat, mats: { picture, depth, solid }, get near3D() { return [kinds.reduce((s, m) => s + m.geometry.instanceCount, 0), tris]; }, reach(on) { brushOn = on; near.value = on ? (low ? 56 : 80) : low ? 36 : 48; nearB.value = on ? (low ? 22 : 44) : 0.1; }, dispose() { for (const p of [...patches]) p.dispose(); near3.removeFromParent(); for (const m of kinds) m.geometry.dispose(); picture.dispose(); depth.dispose(); solid.dispose(); solidB.dispose(); } };
   }
 
   /* The woods round a circuit */
@@ -176,7 +178,7 @@
     /* ferns, bushes and young trees along the edge of the wood */
     const F = []; for (let k = 0; k < 90000 && F.length < (low ? 5200 : 12000); k++) { const i = floor(rn() * T.N), s = rn() < 0.5 ? 1 : -1, d = s * ((s > 0 ? T.wl[i] : T.wr[i]) + 5 + rn() ** 1.7 * 42), x = T.x[i] - T.ty[i] * d, y = T.y[i] + T.tx[i] * d, w = wood(x, y); if (w < 0.335 || blocked(x, y)) continue; const h = land(x, y); if (h.e < 4.6 || h.lake < 1.15) continue; const gn = golden(x, y), r = rn(), k2 = r < 0.34 ? (rn() < 0.5 ? 0 : 3) : r < 0.54 ? 1 : r < 0.62 + (gn > 0.58 ? 0.2 : 0) ? 2 : r < 0.80 ? 4 + floor(rn() * 2) : 6 + floor(rn() * 2), sz = k2 === 0 || k2 === 3 ? 1.3 + rn() * 1.0 : k2 === 4 || k2 === 5 ? 2.5 + rn() * 4 : 1.8 + rn() * 1.8; F.push({ a: [x, y, h.z - 0.12, sz], b: [20 + k2, 1.1 + rn() * 0.7, 0.8 + rn() * 0.45, 0.75 - 0.4 * smooth(0.38, 0.46, w)] }); }
 
-    W.add(K.raw(L.concat(S, F)).group); scene.add(K.near); scene.onBeforeRender = (r, sc, camera) => K.tick(camera); const spots = L.concat(F); return { near: (x, y, r) => spots.some(t => abs(t.a[0] - x) < r + 1 && hypot(t.a[0] - x, t.a[1] - y) < r + (t.b[0] < 10 ? 0.6 : t.a[3] * 0.45)), edges, reach: K.reach, trees: L.length + S.length * 17, count: { single: L.length, stands: S.length, brush: F.length }, get near3D() { return K.near3D; } };
+    W.add(K.raw(L.concat(S, F)).group); scene.add(K.near); scene.onBeforeRender = (r, sc, camera) => K.tick(camera); const spots = L.concat(F); return { near: (x, y, r) => spots.some(t => abs(t.a[0] - x) < r + 1 && hypot(t.a[0] - x, t.a[1] - y) < r + (t.b[0] < 10 ? 0.6 : t.a[3] * 0.45)), edges, reach: K.reach, flat: K.flat, trees: L.length + S.length * 17, count: { single: L.length, stands: S.length, brush: F.length }, get near3D() { return K.near3D; } };
   }
   window.Forest = { kit, plant, forget() { book = null; }, get book() { return book; } };
 })();
