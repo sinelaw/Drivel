@@ -40,6 +40,8 @@ jobs:
         run: node test/loading.js
       - name: Starts, drives and takes touch controls
         run: node test/touch.js
+      - name: Goes on with an endless drive after the page was closed
+        run: node test/resume.js
       - uses: actions/upload-artifact@v7
         if: always()
         with:
