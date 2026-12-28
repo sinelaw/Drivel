@@ -230,7 +230,7 @@
     T.nat = nat; T.noise = noise; T.fbm = fbm; T.hash = hash;
 
     /* ---- where a point is: the run it belongs to, how far along and how far to the left ---- */
-    const hint = new Int32Array(12).fill(-1), loc = {};
+    const hint = new Int32Array(13).fill(-1), loc = {};
     const nearest = (x, y) => {
       let b = 1e12, i = -1; const p0 = floor(x / CELL), q0 = floor(y / CELL);
       for (let ring = 1; ring < 40 && i < 0; ring = ring < 3 ? ring + 2 : ring * 2) for (let p = p0 - ring; p <= p0 + ring; p++) for (let q = q0 - ring; q <= q0 + ring; q++) { const L = cells.get(key(p, q)); if (L) for (let n = 0; n < L.length; n++) { const j = L[n]; if (T.ty8[j]) continue; const r = (x - T.x[j]) ** 2 + (y - T.y[j]) ** 2; if (r < b) { b = r; i = j; } } }
