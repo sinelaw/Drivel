@@ -5,12 +5,94 @@
 <title>Drivel driving simulator</title>
 <meta name="claude:search" content="A 3D car driving simulator in the browser, set in a pine forest under snowy mountains. Pick one of six cars and one of four tracks: a forest circuit, a stunt park with jumps and loops, a wet drift course, and an endless road over mountain passes, sea cliffs, beaches and desert. Drive in clear, blustery, rainy, foggy, snowy or changing weather, or a thunderstorm with lightning. Realistic tyre, suspension, engine and aerodynamic physics, tyre telemetry, lap timing, autopilot, and keyboard, gamepad or touch controls. A racing sim in the spirit of TORCS.">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Jost:wght@300;400;500;600&family=Marcellus&display=swap">
+<!-- the fonts must not hold up the first picture on a slow connection -->
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Jost:wght@300;400;500;600&family=Marcellus&display=swap" media="print" onload="this.media='all'">
 <link rel="stylesheet" href="css/tokens.css">
 <link rel="stylesheet" href="css/parts.css">
 <link rel="stylesheet" href="css/style.css">
 </head>
 <body class="menu">
+<div id="load">
+  <h1 class="title">Drivel</h1>
+  <div id="lbar" class="gauge" role="progressbar" aria-label="Loading the game" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><i></i></div>
+  <p id="lsize">Starting</p><p id="lnote" role="status"></p>
+  <button id="lagain" class="quiet" hidden>Try again</button>
+  <noscript>This simulator needs JavaScript.</noscript>
+</div>
+<!-- What the game is made of, in running order: file, bytes, bytes on the way (compressed). After changing files run: node tools/sizes.js -->
+<script type="text/plain" id="files">
+  lib/three.min.js 669884 167238
+  js/cars.js 15106 5146
+  js/physics.js 31283 11597
+  js/body.js 2633 1240
+  js/track.js 28837 10501
+  js/drifter.js 6782 2936
+  js/wear.js 17382 7082
+  js/roadgen.js 54507 19941
+  js/nature.js 25791 10266
+  js/grounddata.js 2811551 2117796
+  js/ground.js 24836 9793
+  js/forest.js 39140 14314
+  js/thunder.js 7877 3498
+  js/weather.js 37024 14787
+  js/world.js 33687 12049
+  js/country.js 64222 22598
+  js/people.js 24553 9487
+  js/cardata.js 1490123 762966
+  js/carmodel.js 26527 9582
+  js/engine.js 18101 7145
+  js/audio.js 6731 2724
+  js/dial.js 7851 2864
+  js/main.js 50779 18393
+</script>
+<script>
+/* Fetches the game's files, shows how much has really arrived, and picks up where it stopped when the connection drops. */
+(() => {
+  const $ = id => document.getElementById(id), files = $('files').textContent.trim().split('\n').map(l => { const [url, size, wire] = l.trim().split(' '); return { url, size: +size, wire: +wire, chunks: [], got: 0, done: false }; });
+  const total = files.reduce((a, f) => a + f.wire, 0), MB = b => (b / 1e6).toFixed(1), wait = ms => new Promise(r => { const t = setTimeout(end, ms); function end() { clearTimeout(t); removeEventListener('online', end); r(); } addEventListener('online', end); });
+  const here = () => files.reduce((a, f) => a + (f.done ? f.wire : f.wire * Math.min(.99, f.got / f.size)), 0);
+  let last = performance.now(), best = 0, trouble = false; const past = [];
+
+  const show = () => {
+    const now = performance.now(), n = best = Math.max(best, here()), pc = Math.floor(n / total * 100);
+    $('lbar').style.setProperty('--f', n / total); $('lbar').setAttribute('aria-valuenow', pc); $('lsize').textContent = `${pc}%, ${MB(n)} of ${MB(total)} MB`;
+    past.push([now, n]); while (now - past[0][0] > 10000) past.shift();
+    const [t0, n0] = past[0], speed = (n - n0) / (now - t0), left = (total - n) / speed / 1000; let note = '';
+    if (trouble || now - last > 5000) note = navigator.onLine === false ? 'You are offline. Loading goes on when the connection is back.' : 'The connection is weak. Still trying, and nothing loaded so far is lost.';
+    else if (now - t0 > 2500 && speed > 0 && left > 3) note = left < 55 ? `About ${Math.ceil(left / 5) * 5} seconds left` : left < 90 ? 'About a minute left' : `About ${Math.round(left / 60)} minutes left`;
+    if ($('lnote').textContent !== note) $('lnote').textContent = note;
+  };
+
+  /* One attempt. After a drop it asks only for the rest of the file, as long as the server still has the same version. */
+  async function attempt(f) {
+    const stop = new AbortController(); let timer; const alive = () => { clearTimeout(timer); timer = setTimeout(() => stop.abort(), 15000); };
+    try {
+      alive(); const r = await fetch(f.url, f.got ? { signal: stop.signal, cache: 'no-store', headers: { Range: `bytes=${f.got}-` } } : { signal: stop.signal });
+      if (r.status === 416 && r.headers.get('content-range') === `bytes */${f.got}`) { f.done = true; return; }            // the drop came right after the last byte
+      if (r.status === 416) { f.chunks = []; f.got = 0; throw Error('start over'); }
+      if (!r.ok) throw Object.assign(Error(r.status), { status: r.status });
+      const version = r.headers.get('last-modified');
+      if (f.got && (r.status !== 206 || !version || version !== f.version)) { f.chunks = []; f.got = 0; if (r.status === 206) throw Error('start over'); }
+      f.version = version; const body = r.body.getReader();
+      for (;;) { alive(); const { done, value } = await body.read(); if (done) break; f.chunks.push(value); f.got += value.length; last = performance.now(); trouble = false; }
+      f.done = true;
+    } finally { clearTimeout(timer); stop.abort(); }
+  }
+  async function get(f) {
+    for (let n = 0, bad = 0; !f.done; n++) try { const had = f.got; await attempt(f).catch(e => { if (f.got > had) n = 0; throw e; }); }
+      catch (e) { if (e.status && ++bad > 4) throw Error(`${f.url} did not load (error ${e.status}).`); trouble = true; await wait(Math.min(8000, 500 * 2 ** n)); }
+  }
+  const paint = () => new Promise(r => { const t = setTimeout(r, 300); requestAnimationFrame(() => setTimeout(() => { clearTimeout(t); r(); }, 0)); });
+
+  $('lagain').onclick = () => location.reload();
+  const beat = setInterval(show, 250); show();
+  Promise.all(files.map(get)).then(async () => {
+    clearInterval(beat); show(); $('lsize').textContent = 'Preparing the track'; $('lnote').textContent = ''; await paint();
+    for (const f of files) { const s = document.createElement('script'); s.textContent = await new Blob(f.chunks).text() + `\n//# sourceURL=${f.url}`; f.chunks = null; document.body.append(s); }
+    setTimeout(() => $('load').remove(), 60);            // main.js builds the track 30 ms after it runs, and the page stands still until that is done
+  }).catch(e => { clearInterval(beat); $('lsize').textContent = 'The game could not load'; $('lnote').textContent = e.message; $('lagain').hidden = false; });
+})();
+</script>
 <canvas id="view" tabindex="0" aria-label="Driving view"></canvas>
 <div id="grey" hidden></div><div id="dark" hidden></div>
 
@@ -55,29 +137,5 @@
     <dl id="kkeys"><dt>W A S D or arrows</dt><dd>Drive. Hold brake when stopped to reverse</dd><dt>Space</dt><dd>Handbrake</dd><dt>Q, E</dt><dd>Shift down, up (manual gears)</dd><dt>C</dt><dd>Camera: chase, driver, bonnet, trackside</dd><dt>T</dt><dd>Tyre telemetry</dd><dt>L</dt><dd>Suggested line</dd><dt>O</dt><dd>Autopilot</dd><dt>R</dt><dd>Reset to track</dd><dt>P or Esc</dt><dd>Pause</dd><dt>Brake + throttle at a stop</dt><dd>Launch control: release the brake to go</dd><dt>Gamepad</dt><dd>Left stick, triggers, bumpers to shift</dd></dl>
   </details>
 </main>
-<noscript>This simulator needs JavaScript.</noscript>
-<script src="https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.min.js"></script>
-<script src="js/cars.js"></script>
-<script src="js/physics.js"></script>
-<script src="js/body.js"></script>
-<script src="js/track.js"></script>
-<script src="js/drifter.js"></script>
-<script src="js/wear.js"></script>
-<script src="js/roadgen.js"></script>
-<script src="js/nature.js"></script>
-<script src="js/grounddata.js"></script>
-<script src="js/ground.js"></script>
-<script src="js/forest.js"></script>
-<script src="js/thunder.js"></script>
-<script src="js/weather.js"></script>
-<script src="js/world.js"></script>
-<script src="js/country.js"></script>
-<script src="js/people.js"></script>
-<script src="js/cardata.js"></script>
-<script src="js/carmodel.js"></script>
-<script src="js/engine.js"></script>
-<script src="js/audio.js"></script>
-<script src="js/dial.js"></script>
-<script src="js/main.js"></script>
 </body>
 </html>
