@@ -25,10 +25,10 @@
   js/cars.js 15106 5146
   js/physics.js 31283 11597
   js/body.js 2633 1240
-  js/track.js 30479 11131
-  js/drifter.js 7270 3091
+  js/track.js 30706 11237
+  js/drifter.js 7353 3126
   js/wear.js 17382 7082
-  js/roadgen.js 54756 20058
+  js/roadgen.js 54826 20084
   js/nature.js 25791 10266
   js/grounddata.js 2811551 2117796
   js/ground.js 24836 9793
@@ -43,7 +43,7 @@
   js/engine.js 18101 7145
   js/audio.js 6731 2724
   js/dial.js 7851 2864
-  js/main.js 52275 18922
+  js/main.js 52727 19079
 </script>
 <script>
 /* Fetches the game's files, shows how much has really arrived, and picks up where it stopped when the connection drops. */
@@ -104,7 +104,7 @@
   <canvas id="tele" width="440" height="400" aria-label="Tyre and grip telemetry"></canvas>
   <div id="dash"><canvas id="dial" width="480" height="480"></canvas><canvas id="tach" width="400" height="48"></canvas><div id="nums" class="figures"><b id="gear">1</b><b id="speed">0</b><span id="unit">km/h</span></div><div id="lamps" class="tell"><i id="labs">ABS</i><i id="ltc">TC</i><i id="lesc">ESC</i><i id="lauto">Autopilot</i></div></div>
   <div id="drift" class="figures score" hidden><b id="dnow">0</b><p><span>Best</span> <i id="dbest">0</i></p></div>
-  <div id="pace" class="figures" hidden><label for="prange">Pace <b id="pword">Brisk</b></label><input type="range" id="prange" class="slide" min="0" max="100" step="1" value="50"></div>
+  <div id="pace" class="figures" hidden><label for="prange">Pace<b id="pword">Brisk</b></label><div class="fader"><input type="range" id="prange" min="0" max="125" step="1" value="50" aria-orientation="vertical"></div></div>
   <div id="msg" class="say" role="status"></div>
 </div>
 <div id="touch" hidden>
@@ -134,8 +134,8 @@
   </fieldset>
   <div id="go"><button id="drive" class="start" disabled>Preparing the track</button><button id="watch" class="quiet" disabled>Watch a lap</button></div>
   <details id="keys"><summary>Controls</summary>
-    <dl id="ktouch"><dt>Left pad</dt><dd>Put your thumb down and slide it to steer</dd><dt>Right slider</dt><dd>Up for gas, down for brake, middle to coast. Farther presses harder. Copper means the tyres are at their limit</dd><dt>Reverse</dt><dd>Hold the slider down when stopped, then up to drive off forwards</dd><dt>Handbrake</dt><dd>Hold to lock the rear wheels</dd><dt>+ and −</dt><dd>Shift, when automatic gears are off</dd><dt>Launch control</dt><dd>At a stop, hold gas and brake with two fingers, then let go of the brake</dd><dt>Pace</dt><dd>While the autopilot drives, slide it to choose how hard</dd></dl>
-    <dl id="kkeys"><dt>W A S D or arrows</dt><dd>Drive. Hold brake when stopped to reverse</dd><dt>Space</dt><dd>Handbrake</dd><dt>Q, E</dt><dd>Shift down, up (manual gears)</dd><dt>C</dt><dd>Camera: chase, driver, bonnet, trackside</dd><dt>T</dt><dd>Tyre telemetry</dd><dt>L</dt><dd>Suggested line</dd><dt>O</dt><dd>Autopilot</dd><dt>Comma, full stop</dt><dd>Autopilot slower, faster</dd><dt>R</dt><dd>Reset to track</dd><dt>P or Esc</dt><dd>Pause</dd><dt>Brake + throttle at a stop</dt><dd>Launch control: release the brake to go</dd><dt>Gamepad</dt><dd>Left stick, triggers, bumpers to shift</dd></dl>
+    <dl id="ktouch"><dt>Left pad</dt><dd>Put your thumb down and slide it to steer</dd><dt>Right slider</dt><dd>Up for gas, down for brake, middle to coast. Farther presses harder. Copper means the tyres are at their limit</dd><dt>Reverse</dt><dd>Hold the slider down when stopped, then up to drive off forwards</dd><dt>Handbrake</dt><dd>Hold to lock the rear wheels</dd><dt>+ and −</dt><dd>Shift, when automatic gears are off</dd><dt>Launch control</dt><dd>At a stop, hold gas and brake with two fingers, then let go of the brake</dd><dt>Pace</dt><dd>While the autopilot drives, slide it up or down to choose how hard. The red end is faster than the bends allow, so expect to leave the road</dd></dl>
+    <dl id="kkeys"><dt>W A S D or arrows</dt><dd>Drive. Hold brake when stopped to reverse</dd><dt>Space</dt><dd>Handbrake</dd><dt>Q, E</dt><dd>Shift down, up (manual gears)</dd><dt>C</dt><dd>Camera: chase, driver, bonnet, trackside</dd><dt>T</dt><dd>Tyre telemetry</dd><dt>L</dt><dd>Suggested line</dd><dt>O</dt><dd>Autopilot</dd><dt>Comma, full stop</dt><dd>Autopilot slower, faster. The red end is too fast for the bends</dd><dt>R</dt><dd>Reset to track</dd><dt>P or Esc</dt><dd>Pause</dd><dt>Brake + throttle at a stop</dt><dd>Launch control: release the brake to go</dd><dt>Gamepad</dt><dd>Left stick, triggers, bumpers to shift</dd></dl>
   </details>
 </main>
 </body>

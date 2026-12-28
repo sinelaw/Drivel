@@ -5,7 +5,7 @@
      steering   turns the front wheels to where the car is really going, then a little either side of that to turn the nose faster or slower
      gas        keeps the rear tyres spinning, more for speed or angle, less when the angle runs away
      handbrake  a short pull to break the rear loose when the angle is late in coming
-   At a lower pace the slides get smaller and slower, and below a half it drives round without sliding. */
+   At a lower pace the slides get smaller and slower, and below a half it drives round without sliding. Past 1 it goes in too fast, and now and then spins. */
 (function (root) {
   const node = typeof module !== 'undefined', Track = node ? require('./track.js') : root.Track;
   const { PI, sin, cos, atan, atan2, sqrt, abs, min, max, sign, hypot, floor, round, exp } = Math, clamp = (v, a, b) => v < a ? a : v > b ? b : v, wrap = a => atan2(sin(a), cos(a));
@@ -14,7 +14,7 @@
     constructor(T, car, margin, set, pace) { super(T, car, margin, pace); this.full = { ...SET, ...set }; this.pull = 0; this.rest = 0; this.shifted = 0; this.on = { i: 0 }; this.plan(); }
     setPace(p) { super.setPace(p); this.plan(); }
     plan() {
-      const u = clamp(this.pace * 2 - 1, 0, 1); this.set = { ...this.full, angle: this.full.angle * (0.4 + 0.6 * u), grip: this.full.grip * (0.75 + 0.25 * u) };
+      const u = clamp(this.pace * 2 - 1, 0, 1); this.set = { ...this.full, angle: this.full.angle * (0.4 + 0.6 * u), grip: this.full.grip * (0.75 + 0.25 * u + 0.15 * Track.over(this.pace)) };
       const T = this.t, S = this.set, N = T.N, ds = T.ds, mod = i => (i % N + N) % N, near = (A, w) => { const n = max(1, round(w / ds)), o = new Float64Array(N); let s = 0; for (let k = -n; k <= n; k++) s += A[mod(k)]; for (let i = 0; i < N; i++) { o[i] = s / (2 * n + 1); s += A[mod(i + n + 1)] - A[mod(i - n)]; } return o; };
       const k0 = near(near(T.k, 14), 14), off = new Float64Array(N);
       /* where the road runs straight, weave from side to side, a whole number of times */

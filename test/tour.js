@@ -1,4 +1,4 @@
-/* The autopilot drives the endless roads without drawing them, taking turnings as it finds them. node test/tour.js [car|all] [km] [seed] [low: 1 or 0] [pace, 0 to 1] [grip] */
+/* The autopilot drives the endless roads without drawing them, taking turnings as it finds them. node test/tour.js [car|all] [km] [seed] [low: 1 or 0] [pace, 0 to 1.25] [grip] */
 const { Car } = require('../js/physics.js'), CARS = require('../js/cars.js'), { build, Driver } = require('../js/track.js');
 for (const s of CARS) {
   if (process.argv[2] && process.argv[2] !== 'all' && s.id !== process.argv[2]) continue; const T = build('endless', +process.argv[4] || 3, process.argv[5] === '1'), c = new Car(s, T.ground), km = +process.argv[3] || 20, t0 = Date.now(); c.grip = +(process.argv[7] ?? 1); T.place(c, T.start); const d = new Driver(T, c, 0.92, +(process.argv[6] ?? 0.5)); d.find(false);

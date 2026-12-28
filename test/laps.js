@@ -1,4 +1,4 @@
-/* The autopilot laps a circuit with every car. node test/laps.js [car|all] [circuit] [pace, 0 to 1] */
+/* The autopilot laps a circuit with every car. node test/laps.js [car|all] [circuit] [pace, 0 to 1.25] */
 const { Car } = require('../js/physics.js'), CARS = require('../js/cars.js'), { build, Driver } = require('../js/track.js');
 let t0=Date.now(); const T = build(process.argv[3] || 'forest'); console.log('build ms', Date.now()-t0, 'length', T.length.toFixed(0), 'z', Math.min(...T.z).toFixed(1), Math.max(...T.z).toFixed(1));
 let kmax=0; for(const k of T.k) kmax=Math.max(kmax,Math.abs(k)); console.log('min radius', (1/kmax).toFixed(0));
