@@ -1,0 +1,48 @@
+# Checks every pull request, and main after each merge. Publishing is not here: GitHub Pages serves main by itself.
+name: Check
+on:
+  pull_request:
+  push:
+    branches: [main]
+permissions:
+  contents: read
+concurrency:
+  group: check-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  driving:
+    name: Driving physics
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+      - name: Every script can be read
+        run: for f in js/*.js test/*.js tools/*.js; do node --check "$f" || exit 1; done
+      - name: Loading screen sizes are up to date
+        run: node tools/sizes.js --check
+      - name: Cars match the real ones and get round every track
+        run: node test/check.js
+  page:
+    name: Game in a browser
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+      - run: npm install --no-audit --no-fund
+      - run: npx playwright install --with-deps chromium
+      - name: Loading screen
+        run: node test/loading.js
+      - name: Starts, drives and takes touch controls
+        run: node test/touch.js
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: pictures
+          path: shots/
+          if-no-files-found: ignore
