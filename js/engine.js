@@ -25,14 +25,14 @@
         const F = () => new Float64Array(n); this.th = F(); this.p = F().fill(P0); this.m = F(); this.fresh = F(); this.Q = F(); this.bs = F(); this.bl = F().fill(1); this.old = F(); this.me = F(); this.mi = F(); this.left = F(); this.surge = this.W = this.Wm = 0;
         const ev = e.at || e.order.map((_, i) => i * 720 / n); e.order.forEach((c, i) => { this.th[c - 1] = wrap(-ev[i]); }); for (let i = 0; i < n; i++) { this.m[i] = P0 * this.vol(this.th[i]) / (R * 400); this.old[i] = P0; }
         /* pipes and what joins them. End 2k is the way into pipe k, end 2k + 1 the way out */
-        this.pipes = []; this.joins = []; this.turbines = []; this.tails = [];
+        this.pipes = []; this.joins = []; this.turbines = []; this.sieves = []; this.tails = [];
         const pipe = (L, d, zone, loss = 1, S = disc(d)) => this.pipes.push({ L, S, zone, loss }) - 1, join = (...q) => this.joins.push(q);
         this.prim = x.prim.map(L => pipe(L, x.d1, 0)); const flow = (e.bore ** 2 * PI / 4 * e.stroke * n) * e.redline / 120 * 1.18 * (1 + e.boost), nb = x.banks.length;
         const mains = x.banks.map((gs, b) => {
           const ends = []; for (const q of gs) { const from = x.groups[q].map(c => 2 * this.prim[c - 1] + 1); if (x.sec) { const s = pipe(x.sec[0] * (1 + .06 * q), x.sec[1], 0); join(...from, 2 * s); ends.push(2 * s + 1); } else ends.push(...from); }
           const m = pipe(x.pipe[0] * (1 + (x.uneven || 0) * b), x.pipe[1], 1);
           if (x.turbine) { const s = pipe(.09, x.pipe[1] * .8, 0); join(...ends, 2 * s); this.turbines.push({ a: 2 * s + 1, b: 2 * m, k: x.turbine * 1e5 / (flow / nb) ** 2, q: 0 }); } else join(...ends, 2 * m); return 2 * m + 1; });
-        const box = (from, k) => { const b = pipe(x.box[0], x.box[1], 2, x.box[2]), t = pipe(x.tail[0] * (1 + .05 * k), x.tail[1], 2); join(...from, 2 * b); join(2 * b + 1, 2 * t); this.tails.push({ e: 2 * t + 1, lp: 0, k: 1 - exp(-2 * PI * 450 / (2 * PI * .6 * x.tail[1] / 2) / sr), pan: 0, jet: .012 / disc(x.tail[1]) ** 2 }); };
+        const box = (from, k) => { const b = pipe(x.box[0], x.box[1], 2, x.box[2]), t = pipe(x.tail[0] * (1 + .05 * k), x.tail[1], 2); if (x.louvre) { const c = from.length > 1 ? pipe(.05, x.pipe[1], 1) : -1; if (c >= 0) join(...from, 2 * c); this.sieves.push({ a: c < 0 ? from[0] : 2 * c + 1, b: 2 * b, r: x.louvre[0] }, { a: 2 * t, b: 2 * b + 1, r: x.louvre[1] }); } else { join(...from, 2 * b); join(2 * b + 1, 2 * t); } this.tails.push({ e: 2 * t + 1, lp: 0, k: 1 - exp(-2 * PI * 450 / (2 * PI * .6 * x.tail[1] / 2) / sr), pan: 0, jet: .012 / disc(x.tail[1]) ** 2 }); };
         if (x.cross && nb > 1) { const c = mains.map(() => pipe(.25, x.pipe[1], 1)); join(...mains, ...c.map(k => 2 * k)); c.forEach((k, i) => box([2 * k + 1], i)); } else if (x.y) box(mains, 0); else mains.forEach((m, i) => box([m], i));
         const T = this.tails; T.forEach((t, i) => { t.pan = T.length > 1 ? (i ? 1 : -1) * (e.wide || .3) : 0; });
         /* intake: a runner to each cylinder, a plenum, the throttle, and the duct to the open air */
@@ -40,7 +40,7 @@
         this.Vp = Vs * n * 1.1; this.Pp = P0 * .5; this.Up = P0; this.mt = this.puff = this.jetM = this.jetS = 0; this.kb = 1 - exp(-2 * PI * 1100 / sr);
         const K = this.pipes.length, Z = this.size = 1 << Math.ceil(Math.log2(sr * .016)); this.mask = Z - 1; this.K = K; this.buf = new Float32Array(2 * K * Z); this.D = new Float64Array(K); this.Y = new Float64Array(K); this.arr = new Float64Array(2 * K); this.out = new Float64Array(2 * K); this.lp = new Float64Array(2 * K); this.kl = new Float64Array(K); this.gl = new Float64Array(K); this.w = 0;
         this.joinsE = this.joins.map(q => Int32Array.from(q));
-        this.cat = x.cat || .84; this.Te = 650; this.rpm = e.idle; this.load = .1; this.boost = 0; this.cut = 0; this.level = 1; const at = k => 1 - (1 - k) ** (48000 / sr); this.k1 = at(.35); this.k2 = at(.06); this.k3 = at(.3); this.k4 = at(.5); this.dc = 0; this.dcx = 0; this.bk = 0; this.b2 = 0; this.spin = 0; this.ph = 0; this.n1 = this.n2 = this.n3 = this.n4 = this.n5 = this.n6 = 0; this.Pc = P0; this.mc = this.mv = this.md = this.lid = this.still = 0; this.L = this.Rr = 0; this.flowSum = 0; this.heatSum = 0; this.peak = 0; this.wet = 0; this.tune();
+        this.cat = x.cat || .84; this.Te = 650; this.rpm = e.idle; this.load = .1; this.boost = 0; this.cut = 0; this.level = 1; const at = k => 1 - (1 - k) ** (48000 / sr); this.k1 = at(.35); this.k2 = at(.06); this.k3 = at(.3); this.k4 = at(.5); this.dc = 0; this.dcx = 0; this.bk = 0; this.b2 = 0; this.spin = 0; this.ph = 0; this.n1 = this.n2 = this.n3 = this.n4 = this.n5 = this.n6 = this.f1 = this.f2 = 0; this.Pc = P0; this.mc = this.mv = this.md = this.lid = this.still = 0; this.L = this.Rr = 0; this.flowSum = 0; this.heatSum = 0; this.peak = 0; this.wet = 0; this.tune();
       }
       vol(d) { const f = wrap(d) * N / 720, i = floor(f); return this.V[i] + (this.V[i + 1] - this.V[i]) * (f - i); }
       /* the slow part, once a block: gas temperature, so pipe delays, and how far the throttle is open */
@@ -102,6 +102,9 @@
         const J = this.joinsE; for (let j = 0; j < J.length; j++) { const q = J[j]; let a = 0, b = 0; for (let i = 0; i < q.length; i++) { const y = Y[q[i] >> 1]; a += y * arr[q[i]]; b += y; } const P = 2 * a / b; for (let i = 0; i < q.length; i++) out[q[i]] = P - arr[q[i]]; }
         /* a turbine is a tight nozzle: it holds the pulses back and lets the average through */
         for (const u of this.turbines) { const ya = 1 / Y[u.a >> 1], yb = 1 / Y[u.b >> 1], q = 2 * (arr[u.a] - arr[u.b]) / (ya + yb + 4000 + u.k * abs(u.q)); u.q += (q - u.q) * this.k4; out[u.a] = arr[u.a] - ya * q; out[u.b] = arr[u.b] + yb * q; }
+        /* a silencer with louvred tubes: gas has to squeeze through many small holes between pipe and chamber. Their drag, r times what the pipe itself puts up,
+           soaks up the wave that comes back along the pipe. Without them a long tailpipe rings like an organ pipe */
+        for (const u of this.sieves) { const ya = 1 / Y[u.a >> 1], yb = 1 / Y[u.b >> 1], q = 2 * (arr[u.a] - arr[u.b]) / (ya + yb + u.r * ya); out[u.a] = arr[u.a] - ya * q; out[u.b] = arr[u.b] + yb * q; }
         /* tailpipes: low notes mostly turn back at the open end, high ones leave. Fast gas adds a rush of its own */
         let L = 0, Q = 0; const T = this.tails; for (let i = 0; i < T.length; i++) { const t = T[i], a = arr[t.e]; t.lp += (a - t.lp) * t.k; const b = -.97 * t.lp; out[t.e] = b; const u = (a - b) * Y[t.e >> 1], s = a + b + (random() - .5) * u * u * t.jet; L += s * (1 - t.pan); Q += s * (1 + t.pan); }
         /* plenum, throttle, intake mouth */
@@ -112,6 +115,8 @@
         for (let k = 0, o = 0; k < K; k++, o += 2 * size) { buf[o + w] = out[2 * k]; buf[o + size + w] = out[2 * k + 1]; }
         /* block: the sharp part of the pressure rise, through the metal */
         this.bk += (knock * this.sr / 48000 - this.bk) * this.k1; this.b2 += (this.bk - this.b2) * this.k2; const blk = (this.bk - this.b2) * e.block;
+        /* an air-cooled engine's fan, turning with the crank: the rush grows with the fifth power of its rim speed and rises in pitch along with it */
+        let fan = 0; if (e.fan) { const u = PI * e.fan.d * e.fan.ratio * rpm / 60, k = 1 - exp(-2 * PI * u / e.fan.slot * dt); this.f1 += ((random() - .5) * e.fan.k * u ** 2.5 / sqrt(k) - this.f1) * k; this.f2 += (this.f1 - this.f2) * k; fan = this.f2; }
         /* turbocharger: a tone at the speed the shaft really turns, air rushing through the wheel, and the jet through the relief valve */
         let tb = 0; if (e.boost) {
           const s = this.spin, h = random() - .5; this.ph += s * e.shaft / 60 * dt; if (this.ph > 1) this.ph -= 1; const a = 2 * PI * this.ph, kf = min(.9, (900 + 5200 * s) * 2 * PI * dt * .6);
@@ -120,7 +125,7 @@
           const M = this.jetM, kj = min(.9, 2 * PI * .2 * M * 345 / e.charge.valve * dt); this.n3 += (h * JET * this.jetS * M ** 4 / sqrt(kj + 1e-4) - this.n3) * kj; this.n4 += (this.n3 - this.n4) * kj * .5; this.n5 += (this.n3 - this.n4 - this.n5) * this.kb;
           this.n6 += ((sin(a) + .35 * sin(2 * a + .4)) * s ** 4 * 9 + (this.n1 - this.n2) * 1.6 - this.n6) * this.kb;   // the whistle and the rush through the wheel leave by the same filter box
           tb = (this.n6 + this.n5) * e.whistle; }
-        this.tb = tb; this.L = L * e.exh + inl * e.inl + blk; this.Rr = Q * e.exh + inl * e.inl + blk;
+        this.tb = tb; this.L = L * e.exh + inl * e.inl + blk + fan; this.Rr = Q * e.exh + inl * e.inl + blk + fan;
       }
       /* Between compressor and throttle lies a volume of squeezed air. The wheel pushes air in as hard as its speed allows, the engine draws it out, and
          when the throttle shuts, the sudden gap between charge pipe and plenum lifts the relief valve off its spring. The air leaves at the speed its
@@ -136,11 +141,13 @@
         this.Pc = max(.7 * P0, this.Pc + 1.4 * R * 320 / c.vol * (this.mc - this.md - this.mv) * dt);
         const net = this.mc - this.mv - this.md; this.still += (net - this.still) * 20 * dt; this.puff = net - this.still;   // what the mouth of the intake feels of all this
       }
-      /* fill one block, gliding to the new revs. Quiet and loud are brought closer together, as an ear or a small speaker needs */
+      /* fill one block, gliding to the new revs. Quiet and loud are brought closer together, as an ear or a small speaker needs, but slowly: turned up during a gear change, the first beat after it would come as a bang */
       block(l, r, rpm, load, boost, cut, spin = 0) {
-        const n = l.length, r0 = this.rpm, e = this.e; rpm = max(150, rpm || 0); this.load = load; this.boost = boost; this.cut = cut; this.spin = max(0, spin); this.flowSum = this.heatSum = 0; this.rpmNow = rpm; this.tune(); let E = 0; const g0 = this.lift || 0, K1 = this.Kt, U1 = this.Up; if (this.K0 === undefined) { this.K0 = K1; this.U0 = U1; } const K0 = this.K0, U0 = this.U0; this.K0 = K1; this.U0 = U1; const g1 = this.lift = (this.age = min(1, (this.age || 0) + n * this.dt * 2)) ** 3 * this.e.gain / this.level ** .5;   // fades in while the pipes fill
+        const n = l.length, r0 = this.rpm, e = this.e; rpm = max(150, rpm || 0); if (e.carb && cut > .5) load = cut = 0;   /* an old car's driver lifts to change gear; nothing cuts the spark */
+        this.load += (load - this.load) * (1 - exp(-n * this.dt / .045));   // the throttle plate takes a moment to swing; shut in an instant, the air in the intake would hit it like a hammer
+        this.boost = boost; this.cut = cut; this.spin = max(0, spin); this.flowSum = this.heatSum = 0; this.rpmNow = rpm; this.tune(); let E = 0; const g0 = this.lift || 0, K1 = this.Kt, U1 = this.Up; if (this.K0 === undefined) { this.K0 = K1; this.U0 = U1; } const K0 = this.K0, U0 = this.U0; this.K0 = K1; this.U0 = U1; const g1 = this.lift = (this.age = min(1, (this.age || 0) + n * this.dt * 2)) ** 3 * this.e.gain / this.level ** .5;   // fades in while the pipes fill
         for (let i = 0; i < n; i++) { const f = (i + 1) / n, lift = g0 + (g1 - g0) * f; this.Kt = K0 + (K1 - K0) * f; this.Up = U0 + (U1 - U0) * f; this.step(r0 + (rpm - r0) * f); let a = this.L, b = this.Rr; const M = .5 * (a + b), S = a - M; this.dc += (M - this.dc) * 90 * this.dt; const y = M - this.dc; E += y * y; const w = this.tb * e.gain * .06; l[i] = Math.tanh((y + S) * lift + w); if (r) r[i] = Math.tanh((y - S) * lift + w); }
-        this.rpm = rpm; E = sqrt(E / n) || 0; const k = 1 - exp(-n * this.dt / (E > this.level ? .03 : .35)); this.level = max(40, this.level + (E - this.level) * k); if (!(this.level < 1e7)) this.level = 1e3;
+        this.rpm = rpm; E = sqrt(E / n) || 0; const k = 1 - exp(-n * this.dt / (E > this.level ? .03 : 1.5)); this.level = max(40, this.level + (E - this.level) * k); if (!(this.level < 1e7)) this.level = 1e3;
         if (this.flowSum > 0) { const T = max(480, min(1200, this.heatSum / this.flowSum * .82)); this.Te += (T - this.Te) * min(1, n * this.dt / .5); }
       }
     }
