@@ -1,7 +1,7 @@
-/* Runs the driving tests and judges their results, for pull requests. node test/check.js [part]   parts: cars, forest, stunt, drift, endless, pace, keys, flip, sound */
+/* Runs the driving tests and judges their results, for pull requests. node test/check.js [part]   parts: cars, forest, stunt, drift, endless, pace, keys, flip, leap, sound */
 const { execFileSync } = require('child_process'), path = require('path'), CARS = require('../js/cars.js'), part = process.argv[2]; let bad = 0;
 const ok = (name, good, more = '') => { if (!good) bad++; console.log(good ? 'ok  ' : 'FAIL', name, more); };
-const run = (f, ...a) => { try { return execFileSync('node', [path.join(__dirname, f), ...a], { encoding: 'utf8', timeout: 240000 }); } catch (e) { ok(`${f} ${a.join(' ')} runs to the end`, false, String(e.stderr || e.message).slice(0, 600)); return ''; } };
+const run = (f, ...a) => { try { return execFileSync('node', [path.join(__dirname, f), ...a], { encoding: 'utf8', timeout: 400000 }); } catch (e) { ok(`${f} ${a.join(' ')} runs to the end`, false, String(e.stderr || e.message).slice(0, 600)); return ''; } };
 const num = (s, re) => +(re.exec(s) || [])[1];                          // NaN when the figure is missing, and every comparison with NaN fails
 /* Each car against the published figures of the real one, with 15% to spare. */
 if (!part || part === 'cars') for (const c of CARS) {
@@ -13,11 +13,12 @@ if (!part || part === 'cars') for (const c of CARS) {
 for (const t of ['forest', 'stunt', 'drift']) if (!part || part === t) {
   const s = run('laps.js', 'all', t);
   for (const c of CARS) { const rows = s.split('\n').filter(l => l.startsWith(c.id + ' grip')); ok(`${c.id} laps the ${t} track cleanly`, rows.length > 0 && rows.every(l => /laps [\d.]+ [\d.]+ vmax/.test(l) && num(l, /offroad s ([\d.]+)/) <= 2 && num(l, /wall hit ([\d.]+)/) <= .5), rows.map(l => l.slice(4, 60)).join(' | ')); }
-  if (t === 'stunt') ok('no car leaves a loop at racing speed', (s.match(/loop\d: in at/g) || []).length === CARS.length * 3 && !s.includes('LEFT THE ROAD'));
+  if (t === 'stunt') ok('no car leaves a loop or the corkscrew at racing speed', (s.match(/loop\d: in at/g) || []).length === CARS.length * 4 && !s.includes('LEFT THE ROAD'));
 }
 if (!part || part === 'endless') { const s = run('tour.js', 'mx5', '10'); ok('10 km of endless road without leaving it', num(s, /off the road ([\d.]+)/) <= 1 && num(s, /stopped ([\d.]+)/) <= 5 && num(s, /hardest wall ([\d.]+)/) <= 1, s.slice(0, 80)); }
 if (!part || part === 'pace') { const s = run('pace.js'); ok('the pace slider, on every kind of track', s.includes('all passed'), s.split('\n').filter(l => l.startsWith('FAIL')).join('; ')); }
 if (!part || part === 'keys') { const s = run('keys.js'); ok('steering with keys', s.includes('all passed'), s.split('\n').filter(l => l.startsWith('FAIL')).join('; ')); }
 if (!part || part === 'flip') { const s = run('flip.js'); ok('flipped cars are righted where they lie', s.includes('all passed'), s.split('\n').filter(l => l.startsWith('FAIL')).join('; ')); }
+if (!part || part === 'leap') { const s = run('leap.js'); ok('the big jump and the corkscrew take real speed', s.includes('all passed'), s.split('\n').filter(l => l.startsWith('FAIL')).join('; ')); }
 if (!part || part === 'sound') { const s = run('engine.js'); ok('engine sound model', s.includes('ok  ') && !s.includes('FAIL'), s.split('\n').filter(l => l.startsWith('FAIL')).join('; ')); const t = run('thunder.js'); ok('thunder model', t.includes('ok  ') && !t.includes('FAIL'), t.split('\n').filter(l => l.startsWith('FAIL')).join('; ')); const u = run('offroad.js'); ok('off-road sound model', u.includes('ok  ') && !u.includes('FAIL'), u.split('\n').filter(l => l.startsWith('FAIL')).join('; ')); const q = run('squeal.js'); ok('tyre squeal model', q.includes('ok  ') && !q.includes('FAIL'), q.split('\n').filter(l => l.startsWith('FAIL')).join('; ')); const r = run('rain.js'); ok('rain and cabin sound model', r.includes('ok  ') && !r.includes('FAIL'), r.split('\n').filter(l => l.startsWith('FAIL')).join('; ')); }
 console.log(bad ? bad + ' failed' : 'all passed'); process.exit(bad ? 1 : 0);
