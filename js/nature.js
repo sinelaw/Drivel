@@ -13,7 +13,8 @@
   /* murk, gapC, fogK, dimS and dimA describe the weather (see weather.js); wet is how much of the clear evening they replace. wx holds fog, snow, how far the sun is out, and the headlamps. beam: the car's dipped headlamps.
      Weather that stands somewhere on the map comes as up to six round places, the furthest first. wxA: middle, radius, top. wxB: colour of the rain or fog, and how thick it is. wxC: light on the land below, snow, streaks,
      and in the first one the light at the car, inverted, in the next two how far away the nearest place and the one after it begin. wxD: foot and top of the cloud, how far it has faded in, anvil. lid.y: how many. lid.z: cover of the air between them.
-     lightAt: light on a spot compared with the light at the car. snowAt: snow lying there. veil: what the rain and fog in between do to the view. */
+     lightAt: light on a spot compared with the light at the car. snowAt: snow lying there. veil: what the rain and fog in between do to the view.
+     strand: soft noise that rain is drawn out with, into slanting curtains and fine threads. */
   const AIR = `
     uniform vec3 murk,gapC,dimS,dimA,lampP,lampD,lampU,lid;uniform vec4 wx;uniform vec4 wxA[6],wxB[6],wxC[6],wxD[6];
     #define fogK wx.x
@@ -30,11 +31,14 @@
     float lightAt(vec3 r){ if(lid.y<.5)return 1.; float k=wxC[0].w,D=dot(r.xz,r.xz); if(gapD>0.&&D<gapD*gapD)return k; vec2 p=r.xz+cameraPosition.xz; if(gapE>0.&&D<gapE*gapE){ int i=int(lid.y)-1; return k*mix(1.,wxC[i].x,inCell(i,p)); }
       for(int i=0;i<6;i++){ if(float(i)>=lid.y)break; k*=mix(1.,wxC[i].x,inCell(i,p)); } return k; }
     float snowAt(vec3 r){ if(lid.y<.5)return wx.y; float k=0.,D=dot(r.xz,r.xz); if(gapD>0.&&D<gapD*gapD)return k; vec2 p=r.xz+cameraPosition.xz; for(int i=0;i<6;i++){ if(float(i)>=lid.y)break; if(wxC[i].y>0.)k=max(k,wxC[i].y*inCell(i,p)); } return k; }
+    float strand(vec2 p){ vec2 i=floor(p),f=p-i; f=f*f*(3.-2.*f); vec4 h=fract(sin(vec4(0.,1.,57.,58.)+mod(i.x,512.)+mod(i.y,64.)*57.)*4375.85); return mix(mix(h.x,h.y,f.x),mix(h.z,h.w,f.x),f.y); }
     vec3 veil1(vec3 c,vec3 r,int i,float top){ vec4 A=wxA[i],B=wxB[i]; float L=max(length(r.xz),.5),g=r.y/L; vec2 d=r.xz/L,o=A.xy-cameraPosition.xz; float b=dot(o,d),q=A.z*A.z-dot(o,o)+b*b; if(q<=0.)return c;
       float s=sqrt(q),t0=max(b-s,0.),t1=min(b+s,L),h=top-cameraPosition.y; if(g>1e-4)t1=min(t1,h/g); else if(g<-1e-4)t0=max(t0,h/g); else if(h<0.)return c; if(t1<=t0)return c;
       float u=t0-b,w=t1-b,m=B.a*sqrt(1.+g*g)*(q*(w-u)-(w*w*w-u*u*u)/3.)/(A.z*A.z),far=smoothstep(0.,700.,t0);
-      if(wxC[i].z>0.&&far>0.){ float x=(o.y*d.x-o.x*d.y)*.0052+(cameraPosition.y+g*t0)*.0016+A.z; m*=max(.3,1.+wxC[i].z*far*(.34*sin(x*2.3)+.26*sin(x*5.9+1.)+.17*sin(x*13.7+2.))); }
-      vec3 a=airCol(vec3(d.x,0.,d.y),0.); return mix(mix(c,min(c,vec3(1.4)),1.-exp(-m*14.)),mix(a,B.rgb*(1.12-.30*dot(d,SUN.xz)),exp(-t0*.00006)),1.-exp(-m)); }
+      vec3 rc=B.rgb*(1.12-.30*dot(d,SUN.xz));
+      if(wxC[i].z>0.&&far>0.){ float y=cameraPosition.y+g*b,e=o.y*d.x-o.x*d.y,x=e+y*.22+A.z*7.,k=far*wxC[i].z,fine=smoothstep(5200.,1500.,t0);
+        float n=.62*strand(vec2(x/520.,y/2600.))+.38*strand(vec2(x/170.,y/1500.+3.)),f=strand(vec2(x/58.,y/700.+7.))-.5; m*=max(.12,1.+k*((n-.5)*1.7+f*.34*fine))*mix(1.,smoothstep(1.,.62,abs(e)/A.z+(n-.5)*.35)*(1.-.75*smoothstep(.45,1.,(cameraPosition.y+g*t0)/(wxD[i].x+60.))),far); rc*=(1.-.24*far*smoothstep(.40,.60,wxC[i].x))*(1.+k*(.52*(1.-wxC[i].x)*smoothstep(700.,0.,y)-.10-(n-.5)*.35-f*.10*fine)); }
+      vec3 a=airCol(vec3(d.x,0.,d.y),0.); return mix(mix(c,min(c,vec3(1.4)),1.-exp(-m*14.)),mix(a,rc,exp(-t0*.00006)),1.-exp(-m)); }
     vec3 veil(vec3 c,vec3 r){ if(lid.y<.5)return c; float D=dot(r.xz,r.xz); if(gapD>0.&&D<gapD*gapD)return c; if(gapE>0.&&D<gapE*gapE){ int i=int(lid.y)-1; return veil1(c,r,i,wxA[i].w); }
       for(int i=0;i<6;i++){ if(float(i)>=lid.y)break; c=veil1(c,r,i,wxA[i].w); } return c; }
   `;

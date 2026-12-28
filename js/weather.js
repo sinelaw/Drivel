@@ -102,10 +102,12 @@
   };
 
   /* The sky is drawn last, so pixels already covered by trees and road cost nothing. The clouds of the places on the map are drawn over it where they stand:
-     side: the flank of a cloud, seen from outside. deck: its underside, seen from below. anvil: the flat top of a storm, spreading far beyond it. */
+     side: the flank of a cloud, seen from outside. belly: its underside, seen from below, found by stepping along the view until it meets the lumps. anvil: the flat top of a storm, spreading far beyond it. */
   const CLOUDS = `
     float fluff(vec2 p,float l){ return textureLod(noi,p,l).r*.72+textureLod(noi,p*4.+.37,l+2.).g*.28; }
     float heap(vec2 p,float l){ return abs(textureLod(noi,p,l).b-.5)*2.6*.62+abs(textureLod(noi,p*3.+.21,l+1.6).g-.5)*2.6*.38; }
+    /* how high the underside hangs over a spot: soft lumps, and a ragged rim that lifts towards the flank */
+    float belly(vec2 P,float R,vec2 id,float foot,float l){ vec4 n=textureLod(noi,P/1900.+id,l); return foot+130.*smoothstep(.55,1.05,length(P)/R+(n.g-.5)*.4)-150.*smoothstep(.30,.75,n.b); }
     vec3 clouds(vec3 c,vec3 v){ float H=max(length(v.xz),.0005),g=v.y/H,cy=cameraPosition.y; vec2 d=v.xz/H,S=normalize(SUN.xz); vec3 far=airCol(v,0.); float sun=max(dot(v,SUN),0.),sun8=pow(sun,8.);
       for(int i=0;i<6;i++){ if(float(i)>=lid.y)break; vec4 A=wxA[i],E=wxD[i]; { vec2 o=A.xy-cameraPosition.xz; float b=dot(o,d),q=dot(o,o)-b*b,R=A.z*(E.w>0.?2.7:1.36); if(q>R*R||(b<0.&&dot(o,o)>R*R))continue; } if(E.x>0.){ vec2 o=A.xy-cameraPosition.xz; float b=dot(o,d),dark=1.-wxC[i].x; vec2 id=vec2(A.z*.137,A.z*.071);
         if(E.w>0.&&g>.002){ float t=(E.y*.96-cy)/g; vec2 P=d*t-o; float R=A.z*2.3,e=length(P-S*A.z*-.35)/R; if(e<1.&&t<26000.){ float n=fluff(P/5200.+id,log2(1.+t/9000.)); c=mix(c,mix(mix(vec3(.60,.52,.52),vec3(1.10,.86,.66),clamp(n*1.3-.15,0.,1.))*(.72+.5*sun8),far,1.-exp(-t*.00005)),smoothstep(1.,.35,e+(n-.5)*.9)*.80*E.z); } }
@@ -113,8 +115,12 @@
           float l=log2(1.+t/2600.); vec2 p=vec2(x*R/2400.+atan(o.y,o.x)*.4775,y/2400.)+id; float n=heap(p,l),f=textureLod(noi,p*2.,l+1.).r,best=-1.,near=1e9; vec3 N=vec3(0.),C0=vec3(o.x,E.x-cy,o.y); 
           for(int k=0;k<7;k++){ float h=float(k)/6.,an=float(k)*2.4+A.z,r=A.z*(.60-.20*h)*min(1.,T/1500.); vec3 C=C0+vec3(cos(an)*A.z*(.52-.30*h),r*.62+h*(T-1.55*r),sin(an)*A.z*(.52-.30*h)); r*=.80+.42*n; float bb=dot(C,v),q=1.-(dot(C,C)-bb*bb)/(r*r); if(q>best)best=q; if(q>0.){ float z=bb-r*sqrt(q); if(z<near){ near=z; N=(v*z-C)/r; } } }
           if(best>0.){ vec2 gr=vec2(f-textureLod(noi,p*2.+vec2(.035,0.),l+1.).r,f-textureLod(noi,p*2.+vec2(0.,.035),l+1.).r); vec3 side=vec3(-d.y,0.,d.x); N=normalize(N+(side*gr.x+vec3(0.,gr.y,0.))*3.4); float h=clamp((y-E.x)/T,0.,1.),a=smoothstep(0.,.16,best+(f-.5)*.12)*smoothstep(-90.,70.,y-E.x+(f-.5)*160.),lit=smoothstep(-.35,.95,dot(N,SUN)+.12*N.y+(n-.4)*.35);
-            vec3 k=mix(vec3(.215,.25,.335)*(.80+.35*N.y),vec3(1.42,1.03,.70),lit)*mix(1.-.85*dark,1.,smoothstep(-.02,.55,h)); k+=vec3(1.1,.66,.32)*sun8*(1.-smoothstep(.0,.45,best))*.9; c=mix(c,mix(k,far,1.-exp(-t*.00005)),a*E.z); } } }
-        if(g>.0005&&cy<E.x){ float t=(E.x-cy)/g; vec2 P=d*t-o; float r=length(P)/A.z; if(r<1.35){ float l=log2(1.+t/1500.),n=fluff(P/2100.+id,l),m=fluff((P+S*110.)/2100.+id,l),w=1.-dark*1.12; vec3 k=mix(vec3(.26,.30,.35)*w*w,vec3(.52,.57,.62)*w,clamp(.5+(n-m)*4.5+(n-.5)*.8,0.,1.)); k+=vec3(.85,.50,.22)*smoothstep(.62,1.15,r+(n-.5)*.4)*(.10+.6*sun8); c=mix(c,mix(k,far,1.-exp(-t*.000022)),smoothstep(1.16,.94,r+(n-.5)*.42)*E.z); } }
+            vec3 k=mix(vec3(.215,.25,.335)*(.80+.35*N.y),vec3(1.42,1.03,.70),lit); { float w=1.-dark*1.12; k=mix(mix(vec3(.26,.30,.35)*w*w,vec3(.52,.57,.62)*w,clamp(.35+n*.6+lit*.3,0.,1.)),k,smoothstep(-.05,.42,(cy+g*max(b-.95*A.z,200.)-E.x)/T+(n-.4)*.25)); } k+=vec3(1.1,.66,.32)*sun8*(1.-smoothstep(.0,.45,best))*.9; c=mix(c,mix(k,far,1.-exp(-t*.00005)),a*E.z); } } }
+        if(g>.0005&&cy<E.x-40.){ float Q=A.z*1.08,q=Q*Q-dot(o,o)+b*b; if(q>0.){ float s=sqrt(q),ta=max(max(b-s,0.),(E.x-150.-cy)/g),tb=min(b+s,(E.x+131.-cy)/g); if(tb>ta){
+          float l=clamp(log2(max(ta,1.)*.0004/max(g,.08)),3.2,5.5),w=1.-dark*1.12,dt=(tb-ta)/9.,t=tb,f0=-1.,top=-1e4,on=0.,in0=0.,W=A.z*mix(.70,.97,min(1.,(E.y-E.x)/1500.));
+          for(int k=0;k<10;k++){ float u=ta+dt*float(k),f=cy+g*u-belly(d*u-o,A.z,id,E.x,l); if(k==0)in0=smoothstep(-130.,20.,f); on=max(on,smoothstep(-15.,75.,f)*smoothstep(1.06,.80,length(d*u-o)/W)); if(f>0.&&top<=0.)t=k==0?ta:u-dt*f/max(f-f0,1.); top=max(top,f); f0=f; }
+          vec2 P=d*t-o,p=P/1900.+id; float r=length(P)/A.z,y0=belly(P,A.z,id,E.x,l),face=belly(P-d*90.,A.z,id,E.x,l)-y0,sunny=belly(P+S*90.,A.z,id,E.x,l)-y0,n=fluff(p*1.7+.13,max(l-2.2,0.)),thin=smoothstep(.60,1.12,r+(n-.5)*.3);
+          vec3 k=mix(vec3(.26,.30,.35)*w*w,vec3(.52,.57,.62)*w,clamp(.36+face*.0030+sunny*.0016+(n-.5)*1.1+.25*thin,0.,1.)); k+=vec3(.85,.50,.22)*thin*sun8*.16; c=mix(c,mix(k,far,1.-exp(-t*.00004)),clamp(mix(on+(n-.5)*3.*on*(1.-on),smoothstep(-25.,75.,top)*smoothstep(1.06,.80,r*A.z/W+(n-.5)*.3),in0),0.,1.)*E.z); } } }
         } c=veil1(c,v*1e5,i,E.x>0.?E.x+120.:A.w); } return c; }`;
   api.dome = (scene, noi) => {
     const m = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.ShaderMaterial({ depthWrite: false, uniforms: { ...A, noi, cube: { value: null }, flash: { value: 0 }, near: { value: 1 }, bolt: { value: new THREE.Vector3(1, 0, 0) } },
