@@ -15,9 +15,9 @@
   let planned = 0; const planning = f => { const g = car.grip; car.grip = g * climate.p.plan; f(); car.grip = g; planned = g * climate.p.plan; };
   const plan = () => { planning(() => { const same = driver && driver.c === car && driver.t === T, m = same ? driver.m : 0; driver = Track.pilot(T, car, 0.92, same ? driver.pace : pace()); driver.m = m; if (same && pilot) driver.find(false); }); driver.cap = climate.p.cap; };
   /* How hard the autopilot drives, 0 to 1 and a little beyond, set by the slider that shows while it does. The endless road and the circuits each keep their own. */
-  const paceKey = () => T.endless ? 'pace.tour' : 'pace.lap', pace = () => paces[paceKey()] ??= clamp(+store.get(paceKey(), Track.usual(T)) || 0, 0, Track.TOP), paces = {}, paceWord = p => p > 1 ? 'Reckless' : ['Relaxed', 'Easy', 'Brisk', 'Fast', 'Flat out'][min(4, floor(p * 5))];
+  const paceKey = () => T.endless ? 'pace.tour' : 'pace.lap', pace = () => paces[paceKey()] ??= clamp(+store.get(paceKey(), Track.usual(T)) || 0, 0, Track.TOP), paces = {}, paceWord = p => p > Track.WILD ? 'Insane' : p > 1 ? 'Reckless' : ['Relaxed', 'Easy', 'Brisk', 'Fast', 'Flat out'][min(4, floor(p * 5))];
   const showPace = () => { const p = pace(), r = $('prange'); r.value = Math.round(p * 100); r.style.setProperty('--f', p / Track.TOP); r.classList.toggle('hot', p > 1); r.setAttribute('aria-valuetext', $('pword').textContent = paceWord(p)); };
-  const setPace = p => { paces[paceKey()] = p = clamp(Math.round(p * 100) / 100, 0, Track.TOP); store.set(paceKey(), p); showPace(); };
+  const setPace = p => { paces[paceKey()] = p = clamp(Math.round(p * 100) / 100, 0, Track.TOP); store.set(paceKey(), p); applyAids(); };
   const forecast = () => { car.grip = grip(); car.wind = climate.wind; car.film = climate.p.film > 0.02 ? climate.film : null; if (driver) driver.cap = climate.p.cap; if (driver && (pilot || world && world.line.visible) && abs(car.grip * climate.p.plan - planned) > (T.endless ? 0.08 : 0.05)) plan(); };          // a new plan takes a moment, so only for those who look at it
   /* On the endless road the drawing origin (T.O) moves along with the car, so that numbers stay small. */
   const v3 = (x, y, z) => T && T.O ? new THREE.Vector3(x - T.O[0], z, T.O[1] - y) : new THREE.Vector3(x, z, -y);
@@ -39,7 +39,7 @@
   /* What the phone can keep up with. 0 is everything; then glare goes, then mist and grass, then sharpness, a step at a time. It is remembered, and the next visit tries one step better. */
   const full = min(devicePixelRatio || 1, low ? 1.5 : 2), lowest = 2 + Math.ceil(Math.log(0.75 / full) / Math.log(0.82)); let level = clamp((store.get('level', 0) | 0) - 1, 0, lowest);
   const applyFx = () => { if (glare) { glare.on = opt.fx && level < 1; world.nature.setExtras(opt.fx && level < 2); if (people) people.cap = level < 2 ? people.most ??= people.cap : 6; const r = max(min(0.75, full), full * 0.82 ** max(0, level - 2)); if (r !== ratio) { ratio = r; resize(); } } };
-  const applyAids = () => { if (car) { car.aids.auto = opt.auto; car.aids.abs = opt.abs; car.aids.tc = opt.tc || pilot; car.aids.esc = opt.esc || pilot; } if (world) world.line.visible = opt.line && mode === 'drive'; if (T) atWheel(); };
+  const applyAids = () => { if (car) { car.aids.auto = opt.auto; car.aids.abs = opt.abs; car.aids.tc = opt.tc || pilot; car.aids.esc = pilot ? pace() <= Track.WILD : opt.esc; }  /* at the wildest pace nothing catches a slide */ if (world) world.line.visible = opt.line && mode === 'drive'; if (T) atWheel(); };
   /* While the autopilot drives, the pace slider shows and the steering pad moves over for it. When the player takes over, the controls go back to showing the fingers. */
   const atWheel = () => { $('pace').hidden = !pilot; document.body.classList.toggle('auto', pilot); showPace(); if (!pilot) { $('tsteer').firstElementChild.style.left = ''; for (const f of [freeSteer, freePedals, freeHand]) f.again(); } };
   /* The on-screen controls move as the autopilot works them: each stands where a thumb would have to be to do the same. */
@@ -164,7 +164,7 @@
     /* on its roof, or stuck somewhere it can't drive out of: put it back after a moment */
     down = car.speed < 2 && hypot(...car.v) < 2 && (car.R[8] < 0.35 || T.rib[L.i]) ? down + dt : 0; if (down > 2.2) { reset(true); say('Back on the road', 1.5); }
     /* the autopilot ran into something it can't drive out of, or can't find its way back */
-    stuck = pilot && car.speed < 1 && lap.t > 1 && body.out <= 0 ? stuck + dt : 0; astray = pilot && abs(L.d) > T.hw[L.i] + 3 ? astray + dt : 0; if (stuck > 4 || astray > 12) { stuck = astray = 0; reset(true); say('Back on the road', 1.5); }
+    stuck = pilot && car.speed < 1 && lap.t > 1 && body.out <= 0 ? stuck + dt : 0; astray = pilot && abs(L.d) > T.hw[L.i] + 3 ? astray + dt : 0; const hurry = pilot && pace() > Track.WILD; if (stuck > (hurry ? 2.5 : 4) || astray > (hurry ? 7 : 12)) { stuck = astray = 0; reset(true); say('Back on the road', 1.5); }
     if (T.endless) { journey(s, dt); return; }
     if (lap.prev > len * 0.9 && s < len * 0.1) { if (lap.on) finish(); lap.on = true; newLap(false); } else if (lap.prev < len * 0.1 && s > len * 0.9) { lap.on = false; } lap.prev = s;
     if (pilot) lap.auto = true;

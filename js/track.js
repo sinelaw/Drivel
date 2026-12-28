@@ -241,8 +241,8 @@
     for (let i = from; i < N0; i++) run.push(side(i, off(i))); run.push(P[0]); lay(run, false); return { P: out, RB, loops };
   }
 
-  /* The autopilot's pace runs from 0, a gentle outing, to 1, all the grip it dares to use, and on to TOP, where it takes bends faster than the tyres can hold and runs wide. On the endless road it normally tours at a half, on a circuit it races. */
-  const usual = T => T.endless ? 0.5 : 1, TOP = 1.25, over = p => max(0, p - 1) / (TOP - 1), share = p => 0.32 + 0.68 * min(1, p) + 0.50 * over(p);
+  /* The autopilot's pace runs from 0, a gentle outing, to 1, all the grip it dares to use, and on to TOP, where it takes bends faster than the tyres can hold and runs wide. Past WILD it crashes a good deal. On the endless road it normally tours at a half, on a circuit it races. */
+  const usual = T => T.endless ? 0.5 : 1, TOP = 1.5, over = p => max(0, p - 1) * 4, share = p => 0.32 + 0.68 * min(1, p) + 0.50 * min(1, over(p)) + 0.30 * max(0, over(p) - 1);
   /* Autopilot: follows the racing line and speed profile using the same controls a player has */
   class Driver {
     constructor(track, car, margin, pace = usual(track)) { this.t = track; this.c = car; this.margin = margin; this.pace = pace; this.v = track.speeds(car, margin, pace); if (track.pace) track.pace.driver = this; this.m = 0; this.i = 0; this.at = { i: 0 }; this.fr = { u: 0, d: 0, h: 0, p: [0, 0, 0], t: [0, 0, 0], n: [0, 0, 0], l: [0, 0, 0] }; }
@@ -274,6 +274,6 @@
       if (c.gear < 1) c.shift(1);
     }
   }
-  const api = { build, Driver, TRACKS, usual, share, over, TOP };
+  const api = { build, Driver, TRACKS, usual, share, over, TOP, WILD: 1.25 };
   root.Track = api; if (typeof module !== 'undefined') module.exports = api;
 })(typeof window !== 'undefined' ? window : globalThis);
