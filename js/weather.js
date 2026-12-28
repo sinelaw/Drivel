@@ -181,7 +181,7 @@
       if (!job) return; const F = lights.length * 6; if (job.i === F) { lit0 = job.p; job = null; if (other) local = other; relight(); o.seen(local); return; }
       const [cc, sc] = lights[floor(job.i / 6)]; if (other) first.renderTarget = other; air(job.p, job.p, 0, 1, 0); paint(job.p); face(cc, sc, job.i++ % 6);
     };
-    const go = (x, z, r, a, foot, dir) => { const g = exp(-max(0, r - 2200) / 1500); hit = { t: 0, r, g, dir: new THREE.Vector3(cos(a), .75, sin(a)).normalize(), again: .13 + random() * .12, pow: lerp(1, clamp(1.25 - r / 4200, .45, 1.1), g) }; D.near.value = g; D.bolt.value.copy(dir).normalize(); bolt.build(x, z, foot[0], foot[1], clamp(2600 / r, .45, 1)); out.thunder.push({ at: c.t + r / 343, r }); wait = 3.2 + random() ** 1.5 * 9; };
+    const go = (x, z, r, a, foot, dir) => { const g = exp(-max(0, r - 2200) / 1500); hit = { t: 0, r, g, dir: new THREE.Vector3(cos(a), .75, sin(a)).normalize(), again: .13 + random() * .12, pow: lerp(1, clamp(1.25 - r / 4200, .45, 1.1), g) }; D.near.value = g; D.bolt.value.copy(dir).normalize(); bolt.build(x, z, foot[0], foot[1], clamp(2600 / r, .45, 1)); out.thunder.push({ at: c.t + r / 343, r, side: clamp((sin(a) * V.x - cos(a) * V.z) / max(hypot(V.x, V.z), .01), -1, 1) }); wait = 3.2 + random() ** 1.5 * 9; };
     const strike = cam => {
       cam.getWorldDirection(V); const E = cam.position; if (c.type === 'mixed') { const O = o.origin ? o.origin() : null, S = c.near.filter(q => q.kind === 'storm' && q.fade > .5 && q.far < 8500); if (!S.length) { wait = 2; return; } let best = null;
         for (let i = 0; i < 5; i++) { const q = S[floor(random() * S.length)], h = random() * 6.3, u = q.R * .8 * sqrt(random()), x = q.x - (O ? O[0] : 0) + cos(h) * u - E.x, z = (O ? O[1] : 0) - q.y + sin(h) * u - E.z, r = hypot(x, z), s = (x * V.x + z * V.z) / r + random() * .5; if (r > 320 && (!best || s > best.s)) best = { x, z, r, s, q }; }
@@ -207,6 +207,7 @@
   };
 
   /* Sound: rain, wind and thunder, played through the car's own output so that pause, volume and blackout treat them alike */
+  const LOUD = 1.5;                                                              // thunder is mostly short peaks, which the limiter in audio.js rounds off
   api.Sound = class {
     constructor(s) {
       const X = this.x = s.ctx; this.s = s; const loop = (type, f, q, rate) => { const n = X.createBufferSource(), b = X.createBiquadFilter(), g = X.createGain(); n.buffer = s.noise; n.loop = true; n.playbackRate.value = rate; b.type = type; b.frequency.value = f; b.Q.value = q; g.gain.value = 0; n.connect(b); b.connect(g); g.connect(s.out); n.start(0, random()); s.nodes.push(n); return { g: g.gain, f: b.frequency }; };
@@ -215,18 +216,11 @@
     update(c, sky, v, inside) {
       const t = this.x.currentTime, S = (p, q, k = .15) => p.setTargetAtTime(q, t, k), p = c.p, air = max(0, c.gust - 3);
       S(this.rain.g, p.rain * (inside ? .065 : .14)); S(this.rain.f, inside ? 1500 : 3800); S(this.roof.g, p.rain * (inside ? .32 : .07)); S(this.wind.g, clamp(air / 18, 0, 1) * (inside ? .35 : .55), .3); S(this.wind.f, 170 + c.gust * 17, .3);
-      for (const q of sky.thunder.splice(0)) if (q.r >= 7500) continue; else if (q.at > c.t) { q.roll ||= this.roll(q.r); if (!q.b) q.b = q.roll.next().value; sky.thunder.push(q); } else this.clap(q.r, q.roll, q.b);
+      for (const q of sky.thunder.splice(0)) { if (q.r >= 7500) continue; q.made ||= Thunder.order(q.r, q.side); Thunder.step(q.made); if (q.at <= c.t && q.made.l) this.clap(q.r, q.made); else sky.thunder.push(q); }
     }
-    /* near: a crack, then the roll. far: only the roll, low and long. It is made bit by bit while the sound is on its way, because all at once would hold up a frame */
-    *roll(r) {
-      const X = this.x, sr = X.sampleRate, near = clamp(1 - r / 1600, 0, 1), T = 3.2 + r / 900, n = floor(sr * T), b = X.createBuffer(1, n, sr), d = b.getChannelData(0), E = Array.from({ length: 9 }, (_, i) => [i ? random() ** 1.3 * T * .6 : 0, .35 + random() * .65, 1.6 + random() * 3]); let lp = 0, l2 = 0; const k = .012 + .05 * near, M = 48;
-      const swell = t => { let e = 0; for (const [a, g, q] of E) if (t > a) e += g * min(1, (t - a) * 40) * exp(-(t - a) * q); return e * 7 * min(1, max(0, T - t) * 2); }, crack = t => near > .3 ? near * .5 * exp(-t * 16) : 0;
-      for (let i = 0, e0 = swell(0), c0 = crack(0); i < n; i += M) { const t = (i + M) / sr, e1 = swell(t), c1 = crack(t); for (let j = 0; j < M && i + j < n; j++) { const f = j / M, w = random() * 2 - 1; lp += (w - lp) * k; l2 += (lp - l2) * .25; d[i + j] = l2 * (e0 + (e1 - e0) * f) + w * (c0 + (c1 - c0) * f); } e0 = e1; c0 = c1; if (i % (M * 160) === M * 159) yield; }
-      return b;
-    }
-    clap(r, roll = this.roll(r), b) {
-      while (!b) b = roll.next().value;
-      const X = this.x, s = X.createBufferSource(), g = X.createGain(); s.buffer = b; g.gain.value = clamp(1.5 - r / 3600, .4, 1.4) * (1 - smooth(3500, 7500, r)); s.connect(g); g.connect(this.s.out); s.start();
+    clap(r, { l, r: right }) {
+      const X = this.x, s = X.createBufferSource(), g = X.createGain(), b = X.createBuffer(2, l.length, Thunder.RATE); b.copyToChannel(l, 0); b.copyToChannel(right, 1);
+      s.buffer = b; g.gain.value = LOUD * clamp(1.5 - r / 3600, .4, 1.4) * (1 - smooth(3500, 7500, r)); s.connect(g); g.connect(this.s.out); s.start();
     }
   };
 })(typeof window !== 'undefined' ? window : globalThis);
