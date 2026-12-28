@@ -68,7 +68,7 @@
       const cy = cos(yaw / 2), sy = sin(yaw / 2), cp = cos(pitch / 2), sp = sin(pitch / 2), cr = cos(roll / 2), sr = sin(roll / 2);
       this.q = [cr * cp * cy + sr * sp * sy, sr * cp * cy - cr * sp * sy, cr * sp * cy + sr * cp * sy, cr * cp * sy - sr * sp * cy];
       this.v = [0, 0, 0]; this.o = [0, 0, 0]; this.vb = [0, 0, 0]; this.acc = [0, 0, 0]; this.gs = [0, 0, 0]; this.azb = 0;
-      this.we = this.spec.engine.idle / RPM; this.boost = 0; this.spin = 0.05; this.vent = 0; this.air = 0; this.gear = 1; this.shiftT = 0; this.nextGear = 1; this.cut = 0;
+      this.we = this.spec.engine.idle / RPM; this.boost = 0; this.spin = 0.05; this.air = 0; this.gear = 1; this.shiftT = 0; this.nextGear = 1; this.cut = 0;
       this.shiftHold = 0; this.clutchT = 1; this.og = 0; this.twist = 0; this.upHold = 0; this.tcCut = 1; this.steer = 0; this.te = 0; this.thr = 0; this.hit = 0; this.scrape = 0; this.time = 0;
       this.idleI = 0.1; this.absOn = 0; this.tcOn = 0; this.escOn = 0; this.steerTq = 0; this.speed = 0; this.odo = 0; this.lock = 0;
       this.esc = [0, 0, 0, 0]; this.over = 0; this.righting = null;
@@ -137,14 +137,13 @@
 
     /* Turbocharger, as a wheel with real inertia. The exhaust drives the turbine, the compressor takes power to squeeze the intake air, and what is
        left over speeds the shaft up or slows it down: that is the lag. Boost goes with shaft speed squared. A wastegate opens at the target,
-       and when the throttle shuts a valve lets the charge out while the shaft runs on. spin and boost are 1 at the target. */
+       and when the throttle shuts a relief valve does, so the compressor keeps pumping into nothing and that work slows the shaft. spin and boost are 1 at the target. */
     turbo(dt, rpm, air, T3) {
       const t = this.spec.engine.turbo, d = this.spec.engine.sound, wm = t.shaft / RPM, B = t.boost, head = this.spin * this.spin * B;
       const Vd = PI / 4 * d.bore * d.bore * d.stroke * this.spec.engine.cyl, map = min(1 + B * this.boost, 0.25 + air * (0.80 + B)), m = 0.92 * Vd * rpm / 120 * 1.15 * map / t.n;   // air through each turbo, kg/s
       const open = smooth(0.02, 0.25, air), bleed = 1 - 0.85 * smooth(0.97, 1.03, this.spin), f = m / t.flow, er = 1 + min(1.8, 1.1 * f * f) * bleed;
-      const drive = m * 1150 * T3 * 0.70 * (1 - er ** -0.25), work = (m * (0.25 + 0.75 * open) + 0.006 * this.spin) * 1005 * 300 / 0.72 * ((1 + head) ** 0.286 - 1), w = max(300, this.spin * wm);
+      const drive = m * 1150 * T3 * 0.70 * (1 - er ** -0.25), blow = PI / 4 * d.charge.valve ** 2 * 0.7 * 236 * (1 + head) * smooth(0.02, 0.3, head), work = (m * open + blow * (1 - open) + 0.006 * this.spin) * 1005 * 300 / 0.72 * ((1 + head) ** 0.286 - 1), w = max(300, this.spin * wm);
       this.spin = max(0.02, this.spin + dt * ((drive - work) / w - 1.2e-6 * w) / (t.I * wm));
-      this.vent = this.boost > 0.06 ? (1 - open) * min(1, this.boost * 1.4) : 0;                    // the relief valve
       const to = this.spin * this.spin * open; this.boost += (to - this.boost) * dt / (to > this.boost ? 0.06 : 0.13);
     }
 

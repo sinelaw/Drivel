@@ -11,7 +11,7 @@
    SI units. The whole file is one function so that audio.js can hand its text to the audio thread. */
 (function (root) {
   function make(G) {
-    const P0 = 101325, R = 287, g = 1.35, N = 1440, { sqrt, min, max, abs, sin, cos, exp, PI, floor, random } = Math, disc = d => PI * d * d / 4;
+    const P0 = 101325, R = 287, g = 1.35, N = 1440, { sqrt, min, max, abs, sin, cos, exp, PI, floor, random } = Math, JET = 6.5e3, disc = d => PI * d * d / 4;
     const bump = x => x <= 0 || x >= 1 ? 0 : min(1, 1.35 * sin(PI * x) ** 2), wrap = d => ((d % 720) + 720) % 720;
 
     class Engine {
@@ -37,10 +37,10 @@
         const T = this.tails; T.forEach((t, i) => { t.pan = T.length > 1 ? (i ? .3 : -.3) : 0; });
         /* intake: a runner to each cylinder, a plenum, the throttle, and the duct to the open air */
         this.run = this.th.length ? Array.from(this.th, (_, i) => pipe(e.runner * (1 + .03 * (i % 2)), sqrt(4 * A * .26 / PI), 3)) : []; this.duct = pipe(e.duct, sqrt(4 * A * n * .16 / PI), 3); this.dl = 0;
-        this.Vp = Vs * n * 1.1; this.Pp = P0 * .5; this.Up = P0; this.mt = 0;
+        this.Vp = Vs * n * 1.1; this.Pp = P0 * .5; this.Up = P0; this.mt = this.puff = this.jetM = this.jetS = 0; this.kb = 1 - exp(-2 * PI * 1100 / sr);
         const K = this.pipes.length, Z = this.size = 1 << Math.ceil(Math.log2(sr * .016)); this.mask = Z - 1; this.K = K; this.buf = new Float32Array(2 * K * Z); this.D = new Float64Array(K); this.Y = new Float64Array(K); this.arr = new Float64Array(2 * K); this.out = new Float64Array(2 * K); this.lp = new Float64Array(2 * K); this.kl = new Float64Array(K); this.gl = new Float64Array(K); this.w = 0;
         this.joinsE = this.joins.map(q => Int32Array.from(q));
-        this.cat = x.cat || .84; this.Te = 650; this.rpm = e.idle; this.load = .1; this.boost = 0; this.cut = 0; this.level = 1; const at = k => 1 - (1 - k) ** (48000 / sr); this.k1 = at(.35); this.k2 = at(.06); this.k3 = at(.3); this.k4 = at(.5); this.dc = 0; this.dcx = 0; this.bk = 0; this.b2 = 0; this.spin = this.vent = 0; this.ph = 0; this.n1 = this.n2 = this.n3 = this.n4 = 0; this.L = this.Rr = 0; this.flowSum = 0; this.heatSum = 0; this.peak = 0; this.wet = 0; this.tune();
+        this.cat = x.cat || .84; this.Te = 650; this.rpm = e.idle; this.load = .1; this.boost = 0; this.cut = 0; this.level = 1; const at = k => 1 - (1 - k) ** (48000 / sr); this.k1 = at(.35); this.k2 = at(.06); this.k3 = at(.3); this.k4 = at(.5); this.dc = 0; this.dcx = 0; this.bk = 0; this.b2 = 0; this.spin = 0; this.ph = 0; this.n1 = this.n2 = this.n3 = this.n4 = this.n5 = 0; this.Pc = P0; this.mc = this.mv = this.md = this.lid = this.still = 0; this.L = this.Rr = 0; this.flowSum = 0; this.heatSum = 0; this.peak = 0; this.wet = 0; this.tune();
       }
       vol(d) { const f = wrap(d) * N / 720, i = floor(f); return this.V[i] + (this.V[i + 1] - this.V[i]) * (f - i); }
       /* the slow part, once a block: gas temperature, so pipe delays, and how far the throttle is open */
@@ -100,21 +100,37 @@
         /* plenum, throttle, intake mouth */
         let sum = 0; const Pr = this.Pp - P0; for (let c = 0; c < n; c++) { const j = 2 * this.run[c], a = arr[j], b = Pr - a; out[j] = b; sum += (b - a) * Y[j >> 1]; }
         const dj = 2 * this.duct, da = arr[dj], up = this.Up + 2 * da * (e.boost ? .25 : 1), x = up - this.Pp, qk = this.Kt * this.Kt * 2 * this.rhoU, z = qk / Y[this.duct]; const mt = x > 0 ? .5 * (sqrt(z * z + 4 * qk * x) - z) : -.5 * (sqrt(z * z - 4 * qk * x) - z);
-        this.Pp = max(9000, this.Pp + 1.35 * R * 305 / this.Vp * (mt - sum) * dt); out[dj] = da - (mt - this.mt) / Y[this.duct]; this.mt += (mt - this.mt) * 20 * dt;   // the steady draw is left out: only its ripple sounds
+        this.Pp = max(9000, this.Pp + 1.35 * R * 305 / this.Vp * (mt - sum) * dt); if (e.boost) this.charge(mt); out[dj] = da - (mt - this.mt + this.puff) / Y[this.duct]; this.mt += (mt - this.mt) * 20 * dt;   // the steady draw is left out: only its ripple sounds
         const me = arr[dj + 1]; this.dl += (me - this.dl) * this.k3; out[dj + 1] = -.93 * this.dl; const inl = (me - .93 * this.dl) * (e.boost ? .35 : 1);
         for (let k = 0, o = 0; k < K; k++, o += 2 * size) { buf[o + w] = out[2 * k]; buf[o + size + w] = out[2 * k + 1]; }
         /* block: the sharp part of the pressure rise, through the metal */
         this.bk += (knock * this.sr / 48000 - this.bk) * this.k1; this.b2 += (this.bk - this.b2) * this.k2; const blk = (this.bk - this.b2) * e.block;
-        /* turbocharger: a tone at the speed the shaft really turns, air rushing through the wheel, and the charge let out when the throttle snaps shut */
+        /* turbocharger: a tone at the speed the shaft really turns, air rushing through the wheel, and the jet through the relief valve */
         let tb = 0; if (e.boost) {
           const s = this.spin, h = random() - .5; this.ph += s * e.shaft / 60 * dt; if (this.ph > 1) this.ph -= 1; const a = 2 * PI * this.ph, kf = min(.9, (900 + 5200 * s) * 2 * PI * dt * .6);
-          this.n1 += (h * s * s * (6 + 260 * max(0, mt)) - this.n1) * kf; this.n2 += (this.n1 - this.n2) * kf * .25; const v = this.vent; this.n3 += (h * v * 420 - this.n3) * this.k4; this.n4 += (this.n3 - this.n4) * this.k2 * (.5 + 1.5 * v);
-          tb = ((sin(a) + .35 * sin(2 * a + .4)) * s ** 4 * 9 + (this.n1 - this.n2) * 1.6 + (this.n3 - this.n4) * 1.5) * e.whistle; }
+          this.n1 += (h * s * s * (6 + 260 * abs(this.mc)) - this.n1) * kf; this.n2 += (this.n1 - this.n2) * kf * .25;
+          /* a jet is loudest near .2 U / d, so the rush falls in pitch as well as strength while the pressure runs out. It blows back into the intake, whose pipe and filter box swallow the hiss */
+          const M = this.jetM, kj = min(.9, 2 * PI * .2 * M * 345 / e.charge.valve * dt); this.n3 += (h * JET * this.jetS * M ** 4 / sqrt(kj + 1e-4) - this.n3) * kj; this.n4 += (this.n3 - this.n4) * kj * .5; this.n5 += (this.n3 - this.n4 - this.n5) * this.kb;
+          tb = ((sin(a) + .35 * sin(2 * a + .4)) * s ** 4 * 9 + (this.n1 - this.n2) * 1.6 + this.n5) * e.whistle; }
         this.tb = tb; this.L = L * e.exh + inl * e.inl + blk; this.Rr = Q * e.exh + inl * e.inl + blk;
       }
+      /* Between compressor and throttle lies a volume of squeezed air. The wheel pushes air in as hard as its speed allows, the engine draws it out, and
+         when the throttle shuts, the sudden gap between charge pipe and plenum lifts the relief valve off its spring. The air leaves at the speed its
+         pressure gives it. Too little flow for the shaft speed and the wheel stalls: the air rushes back through it and the charge flutters (surge). */
+      charge(mt) {
+        const c = this.e.charge, dt = this.dt, s = this.spin, nv = c.n, B = this.e.boost * P0; this.md += (mt - this.md) * 200 * dt;
+        const w = 1 / (c.surge * (s + .02)), x = this.mc * w, v = 1 / (5.5 * c.surge * (.35 + .65 * s)), z = abs(this.mc) * v, head = x < 0 ? .3 : x < 1 ? .3 + .7 * x * x * (3 - 2 * x) : 1;
+        const k = nv * disc(c.duct[1]) / c.duct[0] * dt, drag = B * (.8 * z ** 3 * v + (x < 0 ? s * s * -x * w : 0));   // the wheel chokes at high flow, and resists air coming back
+        this.mc = (this.mc + k * (P0 + B * s * s * head - this.Pc)) / (1 + k * drag);
+        const to = this.Pc - this.Pp < 2e4 ? 0 : max(0, min(1, (1.4 - (this.md + (mt - this.md) * 2) / (c.surge * (s + .02))) / .4)); this.lid += (to - this.lid) * dt / .012;
+        const pr = max(1, this.Pc / P0), u = min(313, sqrt(2 * 1005 * 320 * (1 - pr ** -.2857))), a = this.lid * nv * disc(c.valve) * .7, rho = P0 / (R * (320 - u * u / 2010)) * max(1, pr / 1.893);
+        this.mv = a * rho * u; this.jetM = u / 345; this.jetS = sqrt(a) * rho;
+        this.Pc = max(.7 * P0, this.Pc + 1.4 * R * 320 / c.vol * (this.mc - this.md - this.mv) * dt);
+        const net = this.mc - this.mv - this.md; this.still += (net - this.still) * 20 * dt; this.puff = net - this.still;   // what the mouth of the intake feels of all this
+      }
       /* fill one block, gliding to the new revs. Quiet and loud are brought closer together, as an ear or a small speaker needs */
-      block(l, r, rpm, load, boost, cut, spin = 0, vent = 0) {
-        const n = l.length, r0 = this.rpm, e = this.e; rpm = max(150, rpm || 0); this.load = load; this.boost = boost; this.cut = cut; this.spin = max(0, spin); this.vent = max(0, vent); this.flowSum = this.heatSum = 0; this.rpmNow = rpm; this.tune(); let E = 0; const g0 = this.lift || 0, K1 = this.Kt, U1 = this.Up; if (this.K0 === undefined) { this.K0 = K1; this.U0 = U1; } const K0 = this.K0, U0 = this.U0; this.K0 = K1; this.U0 = U1; const g1 = this.lift = (this.age = min(1, (this.age || 0) + n * this.dt * 2)) ** 3 * this.e.gain / this.level ** .5;   // fades in while the pipes fill
+      block(l, r, rpm, load, boost, cut, spin = 0) {
+        const n = l.length, r0 = this.rpm, e = this.e; rpm = max(150, rpm || 0); this.load = load; this.boost = boost; this.cut = cut; this.spin = max(0, spin); this.flowSum = this.heatSum = 0; this.rpmNow = rpm; this.tune(); let E = 0; const g0 = this.lift || 0, K1 = this.Kt, U1 = this.Up; if (this.K0 === undefined) { this.K0 = K1; this.U0 = U1; } const K0 = this.K0, U0 = this.U0; this.K0 = K1; this.U0 = U1; const g1 = this.lift = (this.age = min(1, (this.age || 0) + n * this.dt * 2)) ** 3 * this.e.gain / this.level ** .5;   // fades in while the pipes fill
         for (let i = 0; i < n; i++) { const f = (i + 1) / n, lift = g0 + (g1 - g0) * f; this.Kt = K0 + (K1 - K0) * f; this.Up = U0 + (U1 - U0) * f; this.step(r0 + (rpm - r0) * f); let a = this.L, b = this.Rr; const M = .5 * (a + b), S = a - M; this.dc += (M - this.dc) * 90 * this.dt; const y = M - this.dc; E += y * y; const w = this.tb * e.gain * .06; l[i] = Math.tanh((y + S) * lift + w); if (r) r[i] = Math.tanh((y - S) * lift + w); }
         this.rpm = rpm; E = sqrt(E / n) || 0; const k = 1 - exp(-n * this.dt / (E > this.level ? .03 : .35)); this.level = max(40, this.level + (E - this.level) * k); if (!(this.level < 1e7)) this.level = 1e3;
         if (this.flowSum > 0) { const T = max(480, min(1200, this.heatSum / this.flowSum * .82)); this.Te += (T - this.Te) * min(1, n * this.dt / .5); }
@@ -132,9 +148,9 @@
     }
     G.Voice = Voice;
     if (typeof registerProcessor === 'function') registerProcessor('engine', class extends AudioWorkletProcessor {
-      static get parameterDescriptors() { return ['rpm', 'load', 'boost', 'cut', 'spin', 'vent', 'run'].map(name => ({ name, defaultValue: 0, automationRate: 'k-rate' })); }
+      static get parameterDescriptors() { return ['rpm', 'load', 'boost', 'cut', 'spin', 'run'].map(name => ({ name, defaultValue: 0, automationRate: 'k-rate' })); }
       constructor(o) { super(); this.m = new Voice(o.processorOptions, sampleRate); this.on = true; this.port.onmessage = () => { this.on = false; }; }
-      process(_, [o], p) { if (p.run[0] > .5) this.m.block(o[0], o[1], p.rpm[0], p.load[0], p.boost[0], p.cut[0], p.spin[0], p.vent[0]); return this.on; }
+      process(_, [o], p) { if (p.run[0] > .5) this.m.block(o[0], o[1], p.rpm[0], p.load[0], p.boost[0], p.cut[0], p.spin[0]); return this.on; }
     });
     G.Engine = Engine; return Engine;
   }
