@@ -183,7 +183,7 @@
     const face = (cc, sc, i) => { if (cc.coordinateSystem !== renderer.coordinateSystem) { cc.coordinateSystem = renderer.coordinateSystem; cc.updateCoordinateSystem(); } cc.updateMatrixWorld(true); const t = cc.renderTarget, gm = t.texture.generateMipmaps, tm = renderer.toneMapping, was = renderer.getRenderTarget(); renderer.toneMapping = THREE.NoToneMapping; t.texture.generateMipmaps = gm && i === 5; renderer.setRenderTarget(t, i); renderer.render(sc, cc.children[i]); renderer.setRenderTarget(was); t.texture.generateMipmaps = gm; renderer.toneMapping = tm; };
     const relight = () => { const e = pm.fromCubemap(o.env(local)); scene.environment = e.texture; if (env) env.dispose(); env = e; };
     const all = p => { air(p, p, 0, 1, 0); paint(p); for (const [cc, sc] of o.cams) for (let i = 0; i < 6; i++) face(cc, sc, i); };
-    const ground = p => { const w = max(p.water, p.snow * .15); G.waterK.value = p.water; G.poolK.value = max(min(1, p.pool / .9), 0); G.rainK.value = p.rain; o.wet(p, w); };
+    const ground = p => { const w = max(p.water, p.snow * .15); G.waterK.value = p.water; G.poolK.value = max(min(1, p.pool / .9), 0); G.rainK.value = p.rain; o.wet(p, w, c); };
     /* start afresh in this weather */
     out.set = climate => { c = climate; job = null; first.renderTarget = local = cubeA; all(c.base); relight(); D.cube.value = cubeA.texture; o.seen(cubeA); lit0 = c.base; flash = 0; hit = null; bolt.show(0, 1); out.thunder.length = 0; wait = 3.5; ground(c.p); out.tick(null, 0); };
     let lit0 = null;
