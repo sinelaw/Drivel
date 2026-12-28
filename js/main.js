@@ -300,7 +300,7 @@
   function render(dt) {
     if (T.endless && world.recentre(car.p)) camInit = camInit && opt.cam !== 3;
     if (mode === 'drive') { advance(dt); effects(dt); } pose(); cameraTick(dt); if (mode !== 'drive') climate.tick(dt, ...car.p); skyTick(dt);
-    if (mode === 'drive') { if (pilot && touch.ui) ghost(); if (world.line.visible) { driver.find(true); world.paintLine(driver.m, driver.v, car.speed); } if (!touch.ui) { gauges(); sight(dt); } else if (beat = !beat) gauges(); else sight(dt * 2); if (msgT > 0 && (msgT -= dt) <= 0) $('msg').classList.remove('on'); if (sound) sound.update(car, dt, opt.sound, opt.black ? body.loss : 0); if (sound) { if (!roar) roar = new Weather.Sound(sound); roar.update(climate, world.sky, car.speed, opt.cam === 1); } }
+    if (mode === 'drive') { if (pilot && touch.ui) ghost(); if (world.line.visible) { driver.find(true); world.paintLine(driver.m, driver.v, car.speed); } if (!touch.ui) { gauges(); sight(dt); } else if (beat = !beat) gauges(); else sight(dt * 2); if (msgT > 0 && (msgT -= dt) <= 0) $('msg').classList.remove('on'); if (sound) sound.update(car, dt, opt.sound, opt.black ? body.loss : 0, opt.cam === 1); if (sound) { if (!roar) roar = new Weather.Sound(sound); roar.update(climate, world.sky, car.speed, opt.cam === 1); } }
     world.tick(camera.position, dt, footprint()); if (people) people.tick(camera, v3(...car.p), dt); glare.draw(scene, camera, world.sky);
   }
   /* A mistake in the game would otherwise only look like a frozen picture. Say what went wrong, in words that fit a screenshot. */

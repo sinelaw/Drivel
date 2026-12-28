@@ -5,6 +5,8 @@
    shuts, intake opens, shuts], pops a second after lifting off, and pipes as [length, bore] from the head back. Pipe sizes, boost and valve timing are estimates.
    sound.charge is the squeezed air between the compressors and the throttle: how many turbos, volume (m3), the air flow (kg/s, all turbos) under which the wheels
    stall at target speed, each inlet as [length, bore] and the bore of each relief valve. Estimates too.
+   cabin is only heard too, by cabin.js and rain.js: glass as [m2, mm], skin (doors, floor, bulkheads) as [m2, kg/m2, how well it is lined], gap: m2 left open by seals and vents,
+   soft: m2 of absorption by seats and carpet, room: m3 of air, mounts: how much of the engine's shake they let through, rake of the windscreen in degrees and its [width, height]. Estimates.
    engine.turbo does drive the car: target boost in bar, shaft speed there in rpm, inertia of its wheels, how many, and the air flow (kg/s) that fills its turbine. */
 (function (root) {
   const CARS = [
@@ -31,6 +33,7 @@
       brake: { torque: 4500, bias: 0.655, discF: 5.6, discR: 4.4, fade: 480 },
       steerLock: 34, steerRatio: 15.5,
       real: { t100: [6.3, 6.5], qm: [14.4], top: [219, 233], stop100: [35], skid: [0.95] },
+      cabin: { glass: [1.0, 4.5], skin: [2.2, 8, 0], gap: 1.9, soft: 2.2, room: 1.6, mounts: 0.5, roof: null, rake: 32, screen: [1.25, 0.60] },   // the top is down
       look: { hood: 0.60, cabin: 'roadster', colour: 0xaab4b9 }
     },
     {
@@ -54,6 +57,7 @@
       brake: { torque: 7400, bias: 0.72, discF: 9.4, discR: 4.2, fade: 560 },
       steerLock: 34, steerRatio: 11.6,
       real: { t100: [5.4], qm: [13.0], top: [275], stop100: [36.3], skid: [1.04] },
+      cabin: { glass: [2.9, 4.0], skin: [7.5, 8, 1], gap: 0.0012, soft: 4.6, room: 3.1, mounts: 0.6, roof: 'steel', rake: 28, screen: [1.35, 0.85] },
       look: { hood: 0.50, cabin: 'hatch', colour: 0xb30d0d }
     },
     {
@@ -77,6 +81,7 @@
       brake: { torque: 8800, bias: 0.585, discF: 11.5, discR: 9.5, fade: 700 },
       steerLock: 33, steerRatio: 14.0,
       real: { t100: [3.4], t200: [10.8], qm: [11.0], top: [311], stop100: [31.9], skid: [1.10, 1.11] },
+      cabin: { glass: [2.1, 3.5], skin: [6.0, 6.5, 0.6], gap: 0.0016, soft: 3.2, room: 2.3, mounts: 1.3, roof: 'carbon', rake: 30, screen: [1.25, 0.75] },   // (S) thin glass, carbon roof as an option
       look: { hood: 0.40, cabin: 'fastback', colour: 0xd8480a }
     },
     {
@@ -100,6 +105,7 @@
       brake: { torque: 10200, bias: 0.64, discF: 12.0, discR: 10.5, fade: 640 },
       steerLock: 33, steerRatio: 15.0,
       real: { t100: [3.0], t200: [10.5], qm: [10.9], top: [315, 320], stop100: [32], skid: [0.98] },
+      cabin: { glass: [2.6, 4.5], skin: [7.0, 9, 1], gap: 0.0010, soft: 4.4, room: 2.8, mounts: 0.7, roof: 'steel', rake: 28, screen: [1.35, 0.80] },
       look: { hood: 0.56, cabin: 'coupe', colour: 0x125a42 }
     },
     {
@@ -123,6 +129,7 @@
       brake: { torque: 9800, bias: 0.60, discF: 11.0, discR: 9.5, fade: 700 },
       steerLock: 32, steerRatio: 13.5,
       real: { t100: [2.6, 2.9], t200: [7.1], qm: [9.9], top: [341, 348], stop100: [29], skid: [1.10] },
+      cabin: { glass: [2.6, 4.0], skin: [5.0, 6.5, 0.8], gap: 0.0012, soft: 3.2, room: 2.0, mounts: 1.2, roof: 'carbon', rake: 25, screen: [1.35, 0.95] },
       look: { hood: 0.30, cabin: 'cab-forward', colour: 0xb04a10 }
     },
     {
@@ -147,6 +154,7 @@
       brake: { torque: 6600, bias: 0.62, discF: 8.0, discR: 6.5, fade: 560 },
       steerLock: 52, steerRatio: 9.0,
       real: { t100: [], qm: [], top: [], stop100: [38], skid: [1.00] },       // the last two are estimates, used by the autopilot
+      cabin: { glass: [2.4, 4.0], skin: [6.8, 6.5, 0], gap: 0.0035, soft: 2.0, room: 2.7, mounts: 1.6, roof: 'bare', rake: 28, screen: [1.30, 0.75] },   // stripped out, on hard engine mounts
       look: { hood: 0.52, cabin: 'coupe', colour: 0x0c4152 }
     },
     {
@@ -173,6 +181,7 @@
       brake: { torque: 5300, bias: 0.66, discF: 8.0, discR: 5.5, fade: 420 },
       steerLock: 36, steerRatio: 18,
       real: { t100: [6.3], qm: [13.4, 13.8], top: [201], stop100: [47.6], skid: [0.75] },   // the last is an estimate
+      cabin: { glass: [2.8, 5.0], skin: [8.0, 9, 0.5], gap: 0.0060, soft: 4.4, room: 3.3, mounts: 0.8, roof: 'steel', rake: 35, screen: [1.45, 0.65] },   // doors without frames, and old seals
       look: { hood: 0.60, cabin: 'coupe', colour: 0xf0b000 }
     },
     {
@@ -197,6 +206,7 @@
       brake: { torque: 1500, bias: 0.55, discF: 3.6, discR: 3.0, fade: 420 },
       steerLock: 34, steerRatio: 13,
       real: { t100: [], qm: [], top: [140], stop100: [45], skid: [0.80] },
+      cabin: { glass: [1.5, 4.0], skin: [4.5, 6.5, 0], gap: 0.0080, soft: 1.8, room: 1.5, mounts: 1.3, roof: 'canvas', rake: 48, screen: [0.95, 0.42] },
       look: { hood: 0.30, cabin: 'bubble', colour: 0x8fc0b4 }
     }
   ];
