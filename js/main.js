@@ -131,8 +131,11 @@ function play(renderer) {
     world.boards(driver.v); settleDown(); drawMapBase(); resize(); applyAids();
     $('klast').textContent = T.endless ? 'Height' : 'Last'; $('kbest').textContent = T.endless ? 'Farthest' : 'Best'; $('watch').textContent = T.endless ? 'Watch the drive' : 'Watch a lap';
     const land = world.land; if (!land) { if (!going) world.settle(v3of(car.p), low ? 1800 : 2500); return; }                               // no crowd out on the endless roads
-    const mine = scene; setTimeout(() => { if (mine === scene) People.load({ scene, renderer, T, low, land, U: world.U }).then(p => { if (mine === scene) { people = some(p); applyFx(); } }); }, 60);
+    const mine = scene; setTimeout(() => { if (mine === scene) fillStands(); }, 60);
   }
+  /* the crowd, as the player has made it in the workshop */
+  const fillStands = () => { const mine = scene, land = world.land; if (land) People.load({ scene, renderer, T, low, land, U: world.U, mine: Workshop.mine }).then(p => { if (mine === scene) { people = some(p); applyFx(); } }); };
+  $('spectators').onclick = () => { if (low) pictures.drop(); Workshop.open(changed => { if (!changed) return; const old = people; people = null; if (old) old.free(); People.forget(); fillStands(); }); };
   /* Scenery never moves, so three.js need not work out thousands of positions again for every frame. */
   const settleDown = () => { scene.updateMatrixWorld(true); scene.matrixAutoUpdate = world.W.matrixAutoUpdate = false; const d = dive, wet = d ? d.meshes : []; for (const o of world.W.children) if (o !== model.group && !o.userData.moves && o !== world.line && !wet.includes(o)) o.traverse(q => { q.matrixAutoUpdate = q.matrixWorldAutoUpdate = false; }); };
   let building = 0;
@@ -151,7 +154,7 @@ function play(renderer) {
   { const depth = () => history.state?.guard | 0; let t = 0;
     const arm = () => { for (let d = depth(); d < 2; d++) history.pushState({ guard: d + 1 }, ''); $('leaving').hidden = true; };
     for (const n of ['click', 'pointerup', 'touchend', 'keydown']) addEventListener(n, arm, true);
-    addEventListener('popstate', () => { if (mode === 'drive') { pause(); return; } if (depth()) { history.back(); return; } $('leaving').hidden = false; clearTimeout(t); t = setTimeout(() => { $('leaving').hidden = true; }, 4000); }); }
+    addEventListener('popstate', () => { if (mode === 'drive') { pause(); return; } if (depth()) { history.back(); return; } if (Workshop.on) { Workshop.close(); arm(); return; } $('leaving').hidden = false; clearTimeout(t); t = setTimeout(() => { $('leaving').hidden = true; }, 4000); }); }
   /* keep the screen on while driving, where the browser allows it */
   let lock = none(); const awake = on => { if (!on) { const had = lock; if (had) had.then(l => { if (l) l.release(); }).catch(() => { }); lock = null; } else if (!lock) try { { const w = navigator.wakeLock; if (w) lock = some(w.request('screen').then(l => some(l)).catch(() => none())); } } catch (e) { } };
   let msgT = 0; const say = (t, s = 2) => { $('msg').textContent = t; $('msg').classList.add('on'); msgT = s; };
@@ -168,7 +171,7 @@ function play(renderer) {
   const once = { KeyC: nextCamera, KeyT: () => { opt.tele = !opt.tele; $('tele').hidden = !opt.tele; saveKept('opt', opt); }, KeyL: () => { opt.line = !opt.line; applyAids(); saveKept('opt', opt); }, KeyO: () => { pilot = !pilot; drift.run = drift.total = 0; applyAids(); if (pilot) driver.find(false); car.in.throttle = car.in.brake = 0; say(pilot ? 'Autopilot on' : 'You have control', 1.2); }, Comma: () => nudge(-0.1), Period: () => nudge(0.1), KeyR: () => reset(false), KeyP: pause, Escape: pause, KeyQ: () => man(-1), KeyE: () => man(1) };
   const nudge = d => { if (pilot) setPace(pace() + d); };
   const man = d => { if (!car.aids.auto) car.shift(car.gear + d); };
-  addEventListener('keydown', e => { if (e.ctrlKey || e.metaKey || e.altKey) return; if (mode !== 'drive') { if (mode === 'pause' && (e.code === 'KeyP' || e.code === 'Escape')) start(pilot); return; } if (/^(Arrow|Space|Backspace)/.test(e.code)) e.preventDefault(); if (e.code === 'Backspace') { if (!e.repeat) { backing = true; rewind(); } return; } const act = once[e.code]; if (!e.repeat && act) act(); if (!e.repeat) fresh.add(e.code); lifted.delete(e.code); keys.add(e.code); });
+  addEventListener('keydown', e => { if (e.ctrlKey || e.metaKey || e.altKey || Workshop.on) return; if (mode !== 'drive') { if (mode === 'pause' && (e.code === 'KeyP' || e.code === 'Escape')) start(pilot); return; } if (/^(Arrow|Space|Backspace)/.test(e.code)) e.preventDefault(); if (e.code === 'Backspace') { if (!e.repeat) { backing = true; rewind(); } return; } const act = once[e.code]; if (!e.repeat && act) act(); if (!e.repeat) fresh.add(e.code); lifted.delete(e.code); keys.add(e.code); });
   /* A tap that is over before the next picture still counts, for one picture. */
   addEventListener('keyup', e => { if (e.code === 'Backspace') backing = false; if (fresh.has(e.code)) lifted.add(e.code); else keys.delete(e.code); }); addEventListener('blur', () => { backing = false; keys.clear(); fresh.clear(); lifted.clear(); letGo(); }); document.addEventListener('visibilitychange', () => { if (document.hidden) pause(); });
   /* Buttons act when the finger lands: browsers drop the click event while another finger is held down. */
@@ -394,7 +397,7 @@ function play(renderer) {
   let fails = 0, told = false;
   const trouble = (what, where) => { if (told) return; told = true; const note = document.createElement('div'); note.id = 'trouble'; note.setAttribute('role', 'alert'); const at = where.match(/[\w.-]+\.js[^\s:]*:\d+:\d+/), b = document.createElement('button'); b.textContent = 'Reload the game'; b.onclick = () => location.reload(); note.append(document.createTextNode(`The game stopped because of an error. Please send a screenshot of this: ${what}${at ? ` (${at[0].replace(/\?[^:]*/, '')})` : ''}`), b); document.body.append(note); };
   function frame(t) {
-    requestAnimationFrame(frame); if (gone) return; const raw = (t - prev) / 1000, dt = min(0.05, raw); if (raw < 0.0005) return; prev = t; try { render(dt); fails = 0; } catch (e) { if (++fails > 2) { console.error(e); if (e instanceof Error) trouble(e.message, e.stack); else trouble(`${e}`, ''); }; return; }      // the menu runs at the full rate too: its camera never stops turning, and skipped pictures show
+    requestAnimationFrame(frame); if (gone || Workshop.on) return; const raw = (t - prev) / 1000, dt = min(0.05, raw); if (raw < 0.0005) return; prev = t; try { render(dt); fails = 0; } catch (e) { if (++fails > 2) { console.error(e); if (e instanceof Error) trouble(e.message, e.stack); else trouble(`${e}`, ''); }; return; }      // the menu runs at the full rate too: its camera never stops turning, and skipped pictures show
     if (mode !== 'drive' || ++frames < 30) return; took += (min(raw, 0.1) - took) * (frames === 30 ? 1 : 0.04); slow = clamp(slow + (raw > 0.024 ? 1 : -0.6), 0, 60); if (slow < 60 || tried) return;
     /* Too slow: give something up. If giving up everything did not help, the picture is not what holds the frames back (a phone saving power stops at 30 a second), so take it all back. */
     slow = frames = 0; if (level === 0) first = took; if (level < lowest) level++; else { tried = true; if (first && took > first * 0.92) level = 0; } saveKept('level', level); applyFx();
