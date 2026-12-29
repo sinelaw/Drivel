@@ -22,21 +22,31 @@
   const FEATURES = [
     { id: 'height', name: 'Height', lo: 90, hi: 108, sex: '' }, { id: 'head', name: 'Head', lo: 88, hi: 115, sex: '' }, { id: 'neck', name: 'Neck', lo: 75, hi: 135, sex: '' }, { id: 'shoulders', name: 'Shoulders', lo: 85, hi: 118, sex: '' },
     { id: 'chest', name: 'Chest', lo: 85, hi: 125, sex: 'm' }, { id: 'belly', name: 'Belly', lo: 70, hi: 180, sex: 'm' }, { id: 'waist', name: 'Waist', lo: 82, hi: 130, sex: 'f' }, { id: 'hips', name: 'Hips', lo: 88, hi: 120, sex: 'f' },
-    { id: 'upper', name: 'Upper arms', lo: 80, hi: 120, sex: '' }, { id: 'fore', name: 'Forearms', lo: 80, hi: 120, sex: '' }, { id: 'hands', name: 'Hands', lo: 80, hi: 125, sex: '' }, { id: 'legs', name: 'Legs', lo: 88, hi: 112, sex: '' }, { id: 'limbs', name: 'Arm and leg width', lo: 80, hi: 130, sex: '' }];
-  /* What each spectator was tuned to in the workshop. The model's upper arms are a sixth too short beside measured people, so all of them have longer ones. */
+    { id: 'upper', name: 'Upper arms', lo: 80, hi: 120, sex: '' }, { id: 'fore', name: 'Forearms', lo: 80, hi: 120, sex: '' }, { id: 'hands', name: 'Hands', lo: 80, hi: 125, sex: '' }, { id: 'legs', name: 'Legs', lo: 88, hi: 112, sex: '' }, { id: 'armwide', name: 'Arm width', lo: 80, hi: 130, sex: '' }, { id: 'legwide', name: 'Leg width', lo: 80, hi: 130, sex: '' }];
+  /* What each spectator was tuned to in the workshop. The model's upper arms are a sixth too short beside measured people, and its arms an eighth too thin. */
   /** const TUNED: Dict<Dict<Number>> */
   const TUNED = {
-    m1: { shoulders: 94, upper: 118 }, f1: { upper: 117, fore: 104, hands: 106 }, m2: { height: 96, shoulders: 94, upper: 117, fore: 97 }, f2: { upper: 118, fore: 104, hands: 107 }, m3: { shoulders: 93, upper: 114, fore: 98 }, f3: { height: 103, upper: 116, fore: 104, hands: 106 },
-    m4: { shoulders: 94, belly: 112, upper: 122, fore: 106 }, f4: { upper: 118, fore: 103, hands: 103 }, m5: { shoulders: 94, neck: 106, belly: 115, upper: 119 }, f5: { upper: 117, fore: 104, hands: 105 }, m6: { shoulders: 94, neck: 108, upper: 118, fore: 102 }, m7: { shoulders: 94, upper: 120, legs: 98 } };
+    m1: { shoulders: 91, upper: 115, armwide: 110 },
+    f1: { upper: 113, armwide: 114, fore: 104, hands: 106 },
+    m2: { height: 96, shoulders: 91, upper: 114, armwide: 114, fore: 97 },
+    f2: { upper: 114, armwide: 112, fore: 104, hands: 107 },
+    m3: { shoulders: 90, upper: 112, armwide: 110, fore: 98 },
+    f3: { height: 103, upper: 113, armwide: 115, fore: 104, hands: 106 },
+    m4: { shoulders: 91, belly: 112, upper: 119, armwide: 114, fore: 106 },
+    f4: { upper: 115, armwide: 112, fore: 103, hands: 103 },
+    m5: { shoulders: 91, neck: 106, belly: 115, upper: 117, armwide: 109 },
+    f5: { upper: 113, armwide: 115, fore: 104, hands: 105 },
+    m6: { shoulders: 91, neck: 108, upper: 116, armwide: 112, fore: 102 },
+    m7: { shoulders: 91, upper: 116, armwide: 114, legs: 98 } };
 
   /* One body with its proportions set. c: a person from the data, with the points of the body as they come. mine: the player's shares, on top of the tuned ones */
   function shape(c, body, mine) {
     const { P: P0, bi, bw } = body, J0 = c.J, n = P0.length / 3, own = TUNED[c.id] || {}, k = id => (own[id] ?? 100) / 100 * (mine[id] ?? 100) / 100, P = new Float32Array(P0.length), J = [], A /*: Number[][] */ = [], H0 = c.H, one = [1, 0, 0, 0, 1, 0, 0, 0, 1];
     const along = (a, b, s, g) => { const u = unit(sub(J0[b], J0[a])), t = s - g; return [g + t * u[0] * u[0], t * u[0] * u[1], t * u[0] * u[2], t * u[0] * u[1], g + t * u[1] * u[1], t * u[1] * u[2], t * u[0] * u[2], t * u[1] * u[2], g + t * u[2] * u[2]]; }, wide = (x, y, z) => [x, 0, 0, 0, y, 0, 0, 0, z];
     for (let i = 0; i < NB; i++) A.push(one);
-    const sh = k('shoulders'), hip = k('hips'), g = k('limbs'), hd = k('hands'); A[0] = wide(hip, 1, 1 + (hip - 1) * .7); A[2] = wide(1 + (sh - 1) * .6 + (k('chest') - 1) * .35, 1, k('chest')); A[3] = along(3, 4, k('neck'), 1); A[4] = wide(k('head'), k('head'), k('head'));
-    for (const a of ARM) { A[a] = wide(sh, 1, 1); A[a + 1] = A[a + 2] = along(a + 1, a + 3, k('upper'), g); A[a + 3] = A[a + 4] = along(a + 3, a + 5, k('fore'), g); for (let i = 5; i < 11; i++) A[a + i] = wide(hd, hd, hd); }
-    for (const a of LEG) { A[a] = along(a, a + 1, k('legs'), g); A[a + 1] = along(a + 1, a + 2, k('legs'), g); }
+    const sh = k('shoulders'), hip = k('hips'), g = k('armwide'), gl = k('legwide'), hd = k('hands'); A[0] = wide(hip, 1, 1 + (hip - 1) * .7); A[2] = wide(1 + (sh - 1) * .6 + (k('chest') - 1) * .35, 1, k('chest')); A[3] = along(3, 4, k('neck'), 1); A[4] = wide(k('head'), k('head'), k('head'));
+    for (const a of ARM) { A[a] = wide(sh, 1, 1); A[a + 1] = along(a + 1, a + 3, k('upper'), 1 + (g - 1) * .3); A[a + 2] = along(a + 1, a + 3, k('upper'), g); A[a + 3] = A[a + 4] = along(a + 3, a + 5, k('fore'), g); for (let i = 5; i < 11; i++) A[a + i] = wide(hd, hd, hd); }
+    for (const a of LEG) { A[a] = along(a, a + 1, k('legs'), gl); A[a + 1] = along(a + 1, a + 2, k('legs'), gl); }
     for (let i = 0; i < NB; i++) { const p = PAR[i]; J.push(i && i < PHONE ? plus(J[p], app(A[p], sub(J0[i], J0[p]))) : J0[i].slice()); }
     /* the middle of the body: a belly grows forwards, a waist all round */
     const belly = k('belly') - 1, waist = k('waist') - 1, mid = J0[1][1] + .035 * H0, zb = J0[1][2];
@@ -55,11 +65,11 @@
      A pose is a list of angles, and two poses make a movement. For an arm: raise, from hanging to straight up; front, where it is raised to, 0 the side and 90 forwards; bend of the elbow; roll of the upper arm, inwards;
      palm, from thumb up to palm down; wrist, bent towards the palm; and how far the index and the other fingers close beyond a hand at rest. */
   const ARMS = [{ id: 'raise', name: 'Raise', lo: 0, hi: 170, d: 6 }, { id: 'front', name: 'Side to front', lo: -40, hi: 120, d: 20 }, { id: 'bend', name: 'Elbow', lo: 0, hi: 145, d: 14 }, { id: 'roll', name: 'Turn in', lo: -85, hi: 85, d: 20 }, { id: 'palm', name: 'Palm down', lo: -80, hi: 85, d: 10 }, { id: 'wrist', name: 'Wrist', lo: -65, hi: 70, d: 0 }, { id: 'index', name: 'Index finger', lo: -25, hi: 75, d: 0 }, { id: 'grip', name: 'Fingers', lo: -25, hi: 75, d: 0 }];
-  const LEGS = [{ id: 'hip', name: 'Thigh forward', lo: -20, hi: 110, d: 1 }, { id: 'apart', name: 'Legs apart', lo: -5, hi: 30, d: 5 }, { id: 'knee', name: 'Knee', lo: 0, hi: 130, d: 3 }];
+  const LEGS = [{ id: 'hip', name: 'Thigh forward', lo: -20, hi: 110, d: 1 }, { id: 'apart', name: 'Legs apart', lo: -5, hi: 30, d: 3 }, { id: 'knee', name: 'Knee', lo: 0, hi: 130, d: 3 }];
   const TRUNK = [{ id: 'lean', name: 'Lean forward', lo: -15, hi: 60, d: 0 }, { id: 'twist', name: 'Twist', lo: -35, hi: 35, d: 0 }, { id: 'tilt', name: 'Lean sideways', lo: -20, hi: 20, d: 0 }, { id: 'nod', name: 'Head down', lo: -35, hi: 35, d: 0 }, { id: 'pelvis', name: 'Turn of the hips', lo: -20, hi: 20, d: 0 }, { id: 'shift', name: 'Hip to one side', lo: -8, hi: 8, d: 0 }];
   /* every angle in its place in the list: id is part.angle, with the parts body, armL, armR, legL and legR */
   const parted = (part, L) => L.map(q => ({ ...q, id: `${part}.${q.id}`, part })), ANGLES = [...parted('body', TRUNK), ...parted('armL', ARMS), ...parted('armR', ARMS), ...parted('legL', LEGS), ...parted('legR', LEGS)], AT = { L: 6, R: 14, l: 22, r: 25 };
-  const SEAT = { hip: 86, apart: 9, knee: 84 }, HANG = { raise: 8, front: 25, bend: 16, roll: 25, palm: 15 }, LOW = { raise: 5, front: 10, bend: 20, roll: 28, palm: 18 };
+  const SEAT = { hip: 86, apart: 9, knee: 84 }, HANG = { raise: 8, front: 15, bend: 14, roll: 12, palm: 8 }, LOW = { raise: 6, front: 0, bend: 19, roll: 16, palm: 10 };
   /* touch: what both hands stay on, however long the arms are. '' nothing, meet: each other, hips, lap, knees: together between the knees, phone: a phone held up between them. gap: how far apart the hands are when they meet, in cm.
      The right side does as the left unless told otherwise. w: how fast */
   /** const MOVES: Dict<{ name: String, sit: Boolean, touch: String, w: Number, gap: Number[], a: Any, b: Any }> */
@@ -68,9 +78,9 @@
     clap: { name: 'Clap', sit: false, touch: 'meet', w: 17, gap: [0, 11], a: { arm: { raise: 30, front: 65, bend: 98, roll: 38, grip: -14, index: -14 } }, b: { arm: { raise: 32, front: 60, bend: 96, roll: 20, grip: -14, index: -14 } } },
     wave: { name: 'Wave', sit: false, touch: '', w: 8, gap: [0, 0], a: { body: { tilt: 3 }, arm: HANG, armR: { raise: 112, front: 30, bend: 72, roll: -62, palm: 60, grip: -14, index: -14 } }, b: { body: { tilt: -2 }, arm: HANG, armR: { raise: 116, front: 25, bend: 40, roll: -62, palm: 60, grip: -14, index: -14 } } },
     fist: { name: 'Raise a fist', sit: false, touch: '', w: 7, gap: [0, 0], a: { body: { nod: -5 }, arm: { raise: 18, front: 30, bend: 88, roll: 25, palm: 10, grip: 60, index: 60 }, armR: { raise: 148, front: 40, bend: 24, roll: -40, palm: 20, grip: 70, index: 70 } }, b: { arm: { raise: 20, front: 20, bend: 78, roll: 18, palm: 10, grip: 60, index: 60 }, armR: { raise: 82, front: 50, bend: 96, roll: -20, palm: 20, grip: 70, index: 70 }, leg: { hip: 9, knee: 16 } } },
-    hips: { name: 'Hands on hips', sit: false, touch: 'hips', w: .9, gap: [0, 0], a: { body: { pelvis: 5, shift: 3 }, arm: { raise: 42, front: -18, bend: 85, roll: 45, grip: 6 }, leg: { apart: 8 }, legR: { apart: 4 } }, b: { body: { pelvis: -3, shift: -1, lean: 2, twist: 3 }, arm: { raise: 42, front: -16, bend: 85, roll: 45, grip: 6 }, leg: { apart: 7 }, legR: { apart: 6 } } },
+    hips: { name: 'Hands on hips', sit: false, touch: 'hips', w: .9, gap: [0, 0], a: { body: { pelvis: 5, shift: 3 }, arm: { raise: 42, front: -18, bend: 85, roll: 45, grip: 6 }, leg: { apart: 6 }, legR: { apart: 3 } }, b: { body: { pelvis: -3, shift: -1, lean: 2, twist: 3 }, arm: { raise: 42, front: -16, bend: 85, roll: 45, grip: 6 }, leg: { apart: 5 }, legR: { apart: 4 } } },
     film: { name: 'Film', sit: false, touch: 'phone', w: 1.1, gap: [0, 0], a: { arm: { raise: 60, front: 74, bend: 104, roll: 16, grip: 22, index: 8 } }, b: { body: { pelvis: 3, shift: 1 }, arm: { raise: 63, front: 74, bend: 102, roll: 16, grip: 22, index: 8 } } },
-    stand: { name: 'Stand', sit: false, touch: '', w: .8, gap: [0, 0], a: { body: { pelvis: 4, shift: 2 }, arm: HANG, leg: { apart: 6 } }, b: { body: { pelvis: -4, shift: -2, lean: 2 }, arm: LOW } },
+    stand: { name: 'Stand', sit: false, touch: '', w: .8, gap: [0, 0], a: { body: { pelvis: 4, shift: 2 }, arm: HANG, leg: { apart: 4 } }, b: { body: { pelvis: -4, shift: -2, lean: 2 }, arm: LOW } },
     point: { name: 'Point', sit: false, touch: '', w: 1.6, gap: [0, 0], a: { body: { lean: 2, twist: -7 }, arm: HANG, armR: { raise: 84, front: 68, bend: 14, roll: 10, palm: 70, index: -20, grip: 68 } }, b: { body: { lean: 2, twist: 5 }, arm: LOW, armR: { raise: 87, front: 76, bend: 10, roll: 10, palm: 70, index: -20, grip: 68 } } },
     rest: { name: 'Sit', sit: true, touch: 'lap', w: .8, gap: [0, 0], a: { body: { lean: 6 }, arm: { raise: 26, front: 65, bend: 55, roll: 10, grip: 8, index: 4 }, leg: SEAT }, b: { body: { lean: 10, twist: 3 }, arm: { raise: 26, front: 65, bend: 55, roll: 10, grip: 8, index: 4 }, leg: SEAT } },
     lean: { name: 'Sit and lean', sit: true, touch: 'knees', w: .7, gap: [0, 0], a: { body: { lean: 34, nod: -22 }, arm: { raise: 40, front: 60, bend: 70, roll: 30, grip: 18, index: 14 }, leg: { ...SEAT, apart: 13 } }, b: { body: { lean: 30, twist: 3, nod: -19 }, arm: { raise: 40, front: 60, bend: 70, roll: 30, grip: 18, index: 14 }, leg: { ...SEAT, apart: 13 } } },
@@ -95,8 +105,8 @@
     const palms /*: Number[][] */ = [], C = R[2], toChest = p => plus(J[2], back(C, sub(p, P[2]))), { touch } = move, gap = touch === 'phone' ? .076 : lerp(move.gap[0], move.gap[1], t) / 100;
     ARM.forEach((a, s) => {
       const o = s ? AT.R : AT.L, m = s ? -1 : 1, { d1, d2, h, F, n, curl, L1, L2, palm } = c.limbs[s], [raise, front, bend, roll, flat, wrist, index, grip] = q.slice(o, o + 8);
-      /* the shoulder blade does its share: the collar bone lifts as the arm goes up, and comes forward with it */
-      const lift = .36 * clamp((raise - .5) / 2.2, 0, 1), out = [sin(raise) * cos(front) * m, -cos(raise), sin(raise) * sin(front)]; const K = euler(0, -m * .16 * max(0, out[2]), m * lift), S = plus(J[a], app(K, sub(J[a + 1], J[a])));
+      /* The shoulder blade does its share: the collar bone lifts as the arm goes up, and comes forward with it. The bodies are modelled with their arms half raised, so for a hanging arm the shoulder comes down, though by less than it goes up: in photos of people standing it stays nearly level. */
+      const lift = (raise - acos(-d1[1])) * (raise < acos(-d1[1]) ? .12 : .27), out = [sin(raise) * cos(front) * m, -cos(raise), sin(raise) * sin(front)]; const K = euler(0, -m * .16 * max(0, out[2]), m * lift), S = plus(J[a], app(K, sub(J[a + 1], J[a])));
       let t1 = out, flex = app(turn(out, m * roll), level(app(aim(DOWN, out), [0, 0, 1]), out)), t2 = plus(t1.map(v => v * cos(bend)), flex, sin(bend)), side = unit(cross(t1, flex)), E = plus(S, t1, L1), W = plus(E, t2, L2);
       const straight = m > 0 ? side : side.map(v => -v); let N = app(turn(t2, m * flat), straight), G = t2;                       // the way the palm faces, and the fingers point
       if (touch) {                                                                                                  // the hands have a place to be, and the elbow follows
@@ -128,7 +138,7 @@
     vec3 spun(vec4 q,vec3 v){ return v+2.*cross(q.xyz,cross(q.xyz,v)+q.w*v); } vec3 moved(vec4 q,vec4 d,vec3 v){ return spun(q,v)+2.*(q.w*d.xyz-d.w*q.xyz+cross(q.xyz,d.xyz)); }
     void rigged(out vec3 p,out vec3 n){ vec4 w=vec4(bw,max(0.,1.-bw.x-bw.y-bw.z)),r=vec4(0.),d=vec4(0.),first=vec4(0.); vec3 flat3=vec3(0.); float body=0.; int y=int(slot+.5);
       for(int k=0;k<4;k++){ int b=int(bi[k]+.5); vec4 a=texelFetch(bones,ivec2(b*2,y),0),e=texelFetch(bones,ivec2(b*2+1,y),0); if(k==0)first=a; float s=dot(a,first)<0.?-w[k]:w[k]; r+=a*s; d+=e*s; flat3+=w[k]*moved(a,e,position); if(b==1||b==2||b==5||b==16)body+=w[k]; }
-      float l=length(r); r/=l; d/=l; float mild=.8*min(1.,6.*body*(1.-body)); p=mix(moved(r,d,position),flat3,mild); n=spun(r,normal); }`;
+      float l=length(r); r/=l; d/=l; float mild=min(1.,6.*body*(1.-body)); p=mix(moved(r,d,position),flat3,mild); n=spun(r,normal); }`;
   /* shirts are stored as grey cloth and take their colour from the wearer; the texture marks them with a lower alpha */
   const CLOTH = 'vec2 lu=fract(vU*vec2(4.,3.));float cl=lu.x<.5625&&lu.y<.625?1.-smoothstep(.86,.94,t.a):0.;vec3 al=mix(t.rgb,t.rgb*1.7*vT,cl);';
 

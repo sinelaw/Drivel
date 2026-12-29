@@ -20,7 +20,7 @@ def dye(im,m):
     x[m]=g[m][:,None];a=np.full((H,W,1),255,np.float32);a[m]=205;return Image.fromarray(np.concatenate([x,a],2).astype(np.uint8),'RGBA')
 def bleed(im,tris):
     """The drawings end in pale outlines. The colour a little inside each piece is spread over its edge, so that no outline shows on the body."""
-    W,H=im.size;core=drawn(tris,W,H,-max(2,W//110));edge=drawn(tris,W,H,max(3,W//60));_,(iy,ix)=ndimage.distance_transform_edt(~core,return_indices=True);yy,xx=np.mgrid[0:H,0:W];near=np.hypot(iy-yy,ix-xx)<W/40;x=np.asarray(im).copy();c=x[...,:3].astype(int);m=edge&~core&near&(c.min(2)>150)&(c.max(2)-c.min(2)<45)&(c.sum(2)>x[iy,ix][...,:3].astype(int).sum(2)+60);x[m]=x[iy[m],ix[m]];return Image.fromarray(x,'RGBA')
+    W,H=im.size;core=drawn(tris,W,H,-max(2,W//50));edge=drawn(tris,W,H,max(3,W//60));_,(iy,ix)=ndimage.distance_transform_edt(~core,return_indices=True);yy,xx=np.mgrid[0:H,0:W];near=np.hypot(iy-yy,ix-xx)<W/18;x=np.asarray(im).copy();c=x[...,:3].astype(int);m=edge&~core&near&(c.min(2)>185)&(c.max(2)-c.min(2)<45)&(c.sum(2)>x[iy,ix][...,:3].astype(int).sum(2)+60);x[m]=x[iy[m],ix[m]];return Image.fromarray(x,'RGBA')
 for n,p in enumerate(R['people']):
     ox,oy=(n%cols)*S,(n//cols)*S;UV=np.array(p['UV']).reshape(-1,2);NU=UV.copy()
     for i in p['info']:
