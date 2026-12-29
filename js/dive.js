@@ -3,7 +3,7 @@
    In sight coordinates x and z lie flat and y is up; the car's own are x and y flat and z up. */
 (function () {
   const { min, max, abs, hypot, random, exp, sqrt, PI } = Math, clamp = (v, a, b) => v < a ? a : v > b ? b : v, lerp = (a, b, t) => a + (b - a) * t, smooth = (a, b, v) => { v = clamp((v - a) / (b - a), 0, 1); return v * v * (3 - 2 * v); }, G = 9.81;
-  const END = '\n#include <tonemapping_fragment>\n#include <colorspace_fragment>\n}', SPRAY = 0, FROTH = 1, BUBBLE = 2, SAND = 3;
+  const END = '\n#include <tonemapping_fragment>\n#include <colorspace_fragment>\n}', SPRAY = 0, FROTH = 1, BUBBLE = 2, SAND = 3, FLOOR = .27;                        // how high the cabin floor lies
   class Dive {
     constructor(world, scene, T, low) {
       this.world = world; this.T = T; this.sea = world.water; const U = world.nature.U, A = Nature.AIRU, N = this.N = low ? 420 : 800; this.k = 0; this.L = Array.from({ length: N }, () => ({ t: 9, life: 1 })); this.live = 0;
@@ -27,8 +27,8 @@
           float g=max(dot(v,SUNW),0.); vec3 c=vec3(.20,.50,.46)*(s/N)*(.35+1.9*g*g*g)*on*clear*under.w; gl_FragColor=vec4(c,1.);${END}` })); beams.renderOrder = 2.5;
       /* the water inside: a level sheet that ends at the walls of the cabin */
       this.hull = { value: this.sea.hull }; this.box = { value: new THREE.Vector4() }; const pg = new THREE.PlaneGeometry(6, 6);
-      const pool = this.pool = new THREE.Mesh(pg, new THREE.ShaderMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, uniforms: { ...A, wet: U.wet, time: U.time, noi: U.noi, hull: this.hull, box: this.box }, vertexShader: 'varying vec3 vRel,p;uniform mat4 hull;void main(){ vec4 w=modelMatrix*vec4(position,1.); p=(hull*w).xyz; vRel=w.xyz-cameraPosition; gl_Position=projectionMatrix*viewMatrix*w; }',
-        fragmentShader: HEAD + `varying vec3 p;uniform vec4 box; void main(){ if(p.x<box.x||p.x>box.y||abs(p.y)>box.z-max(p.z-.35,0.)*.55||p.z>box.w)discard; vec3 v=normalize(vRel),w=vRel+cameraPosition; vec2 n=vec2(texture2D(noi,w.xz/2.3+time*.05).r-.5,texture2D(noi,w.zx/1.9-time*.06).g-.5)+(texture2D(noi,w.xz/.7-time*.09).rb-.5)*.4; vec3 m=normalize(vec3(n.x*.5,1.,n.y*.5)); float F=.03+.97*pow(1.-abs(dot(v,m)),5.);
+      const pool = this.pool = new THREE.Mesh(pg, new THREE.ShaderMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, uniforms: { ...A, wet: U.wet, time: U.time, noi: U.noi, hull: this.hull, box: this.box, shape: this.sea.shape, span: this.sea.span }, vertexShader: 'varying vec3 vRel,p;uniform mat4 hull;void main(){ vec4 w=modelMatrix*vec4(position,1.); p=(hull*w).xyz; vRel=w.xyz-cameraPosition; gl_Position=projectionMatrix*viewMatrix*w; }',
+        fragmentShader: HEAD + `varying vec3 p;uniform vec4 box,span;uniform sampler2D shape; void main(){ if(p.x<box.x||p.x>box.y||p.z<box.w||abs(p.y)>texture2D(shape,(p.xz-span.xz)/span.yw).r*1.5-box.z)discard; vec3 v=normalize(vRel),w=vRel+cameraPosition; vec2 n=vec2(texture2D(noi,w.xz/2.3+time*.05).r-.5,texture2D(noi,w.zx/1.9-time*.06).g-.5)+(texture2D(noi,w.xz/.7-time*.09).rb-.5)*.4; vec3 m=normalize(vec3(n.x*.5,1.,n.y*.5)); float F=.03+.97*pow(1.-abs(dot(v,m)),5.);
           vec3 sunC=mix(vec3(1.5,1.02,.58),dimS,wet)*sunK,skyC=mix(vec3(.30,.40,.60),dimA,wet); float day=under.x>.5?.35:1.; vec3 c=vec3(.035,.15,.16)*(sunC*.4+skyC)*day+(skyC*.8+sunC*.25*smoothstep(.15,.4,n.x))*F*day; gl_FragColor=vec4(c,.70+.3*F);${END}` })); pool.renderOrder = 1.6; pool.visible = false;
       for (const m of [bits, specks, beams, pool]) m.frustumCulled = false; scene.add(specks, beams); world.W.add(bits, pool); this.meshes = [bits, specks, beams, pool]; this.sea.dry.w = 99; this.sea.skirt.w = 0;
     }
@@ -72,10 +72,20 @@
       const p = climate.p; A.under.value.set(eye ? 1 : inside && H.sub > 0 ? .3 : 0, s, this.time % 1000, lerp(1, clamp(A.dimA.value.y * 1.2 + .2, .3, 1), p.cover) * lerp(.55, 1, A.wx.value.z)); this.on.value += ((eye ? 1 : 0) - this.on.value) * (1 - exp(-dt * 2)); if (!eye) this.on.value = 0;
       this.clear.value = (1 - p.cover * .9) * A.wx.value.z; const warm = this.frames++ < 4; this.beams.visible = eye && this.clear.value > .05 || warm; this.specks.visible = eye || warm;
       /* the car in the surface, and the water in the car */
-      if (H.sub > 0) { group.updateWorldMatrix(true, false); S.hull.copy(group.matrixWorld).invert(); const cg = car.spec.cg, f = cab.cells, x0 = min(...f.map(q => q.x - q.dx / 2)), x1 = max(...f.map(q => q.x + q.dx / 2)); S.dry.set(x0, x1 + .25, car.spec.wid / 2 - .10, full ? 99 : -9); S.skirt.set(car.tail + .12, car.nose - .12, car.spec.wid / 2 - .10, H.under < .3 ? max(this.wade, .10) : this.wade); this.box.value.set(x0 - .1, x1 + .35, car.spec.wid / 2 - .11, car.spec.hgt - cg - .1); } else { S.dry.w = 99; S.skirt.w = this.wade = 0; }
+      if (H.sub > 0) { group.updateWorldMatrix(true, false); S.hull.copy(group.matrixWorld).invert(); const cg = car.spec.cg, f = cab.cells, x0 = min(...f.map(q => q.x - q.dx / 2)), x1 = max(...f.map(q => q.x + q.dx / 2)); if (group !== this.of) this.fit(group); S.dry.set(x0, x1 + .25, .04, full ? 99 : FLOOR - cg); S.skirt.set(car.tail + .12, car.nose - .12, car.spec.wid / 2 - .10, H.under < .3 ? max(this.wade, .10) : this.wade); this.box.value.set(x0 - .1, x1 + .35, .05, FLOOR - cg); } else { S.dry.w = 99; S.skirt.w = this.wade = 0; }
       this.pool.visible = H.sub > 0 && !full && cab.level > -1e8 || warm; if (cab.level > -1e8) this.pool.position.set(car.p[0], car.p[1], cab.level);
     }
-    dispose() { Nature.AIRU.under.value.x = 0; for (const m of this.meshes) { m.geometry.dispose(); m.material.dispose(); } }
+    /* Measure the painted body from the side: how far out it reaches at each place along it and each height. The sea is cut away, and the water in the cabin shown, only within that, however the car lies. */
+    fit(group) {
+      this.of = group; const G = group.children.find(o => o.geometry && o.geometry.attributes.near).geometry, P = G.attributes.position.array, I = G.index.array, W = 128, H = 48, M = new Uint8Array(W * H); G.computeBoundingBox(); const { min: a, max: b } = G.boundingBox, sx = (b.x - a.x) / W, sz = (b.z - a.z) / H;
+      for (let t = 0; t < I.length; t += 3) {
+        const [i, j, k] = [I[t] * 3, I[t + 1] * 3, I[t + 2] * 3]; if (P[i + 1] < 0 || P[j + 1] < 0 || P[k + 1] < 0) continue; const X = [i, j, k].map(q => (P[q] - a.x) / sx - .5), Z = [i, j, k].map(q => (P[q + 2] - a.z) / sz - .5), d = (Z[1] - Z[2]) * (X[0] - X[2]) + (X[2] - X[1]) * (Z[0] - Z[2]); if (abs(d) < 1e-9) continue;
+        for (let x = max(0, Math.ceil(min(...X))); x <= min(W - 1, max(...X)); x++) for (let z = max(0, Math.ceil(min(...Z))); z <= min(H - 1, max(...Z)); z++) { const l = ((Z[1] - Z[2]) * (x - X[2]) + (X[2] - X[1]) * (z - Z[2])) / d, m = ((Z[2] - Z[0]) * (x - X[2]) + (X[0] - X[2]) * (z - Z[2])) / d; if (l < -.001 || m < -.001 || l + m > 1.001) continue; M[z * W + x] = max(M[z * W + x], min(255, (l * P[i + 1] + m * P[j + 1] + (1 - l - m) * P[k + 1]) / 1.5 * 255)); }
+      }
+      for (let x = 0; x < W; x++) M[x] = M[(H - 1) * W + x] = 0; for (let z = 0; z < H; z++) M[z * W] = M[z * W + W - 1] = 0;          // nothing outside it
+      if (this.sea.shape.value) this.sea.shape.value.dispose(); const T = this.sea.shape.value = new THREE.DataTexture(M, W, H, THREE.RedFormat); T.minFilter = T.magFilter = THREE.LinearFilter; T.unpackAlignment = 1; T.needsUpdate = true; this.sea.span.value.set(a.x, b.x - a.x, a.z, b.z - a.z);
+    }
+    dispose() { if (this.sea.shape.value) this.sea.shape.value.dispose(); this.sea.shape.value = null; Nature.AIRU.under.value.x = 0; for (const m of this.meshes) { m.geometry.dispose(); m.material.dispose(); } }
   }
   window.Dive = Dive;
 })();
