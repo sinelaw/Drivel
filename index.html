@@ -50,7 +50,7 @@
   js/rain.js 9710 4166
   js/audio.js 8705 3506
   js/dial.js 7851 2864
-  js/main.js 58911 21281
+  js/main.js 59561 21470
 </script>
 <script>
 /* Fetches the game's files, shows how much has really arrived, and picks up where it stopped when the connection drops. */
@@ -121,15 +121,18 @@
   <div id="tpedals" class="lever"><u></u><div id="tgas" class="gas"><b>Gas</b></div><div id="tbrake" class="brake"><b>Brake</b></div><i></i></div>
 </div>
 
-<main id="menu">
-  <header><h1 class="title">Drivel</h1><p>Real tyre, suspension and engine physics.</p></header>
-  <fieldset id="tracks"><legend>Track</legend></fieldset>
-  <p id="tnote"></p>
-  <button id="anew" class="quiet" hidden>Start somewhere new</button>
-  <fieldset id="weathers"><legend>Weather</legend></fieldset>
-  <fieldset id="cars"><legend>Car</legend></fieldset>
-  <section id="spec" aria-live="polite"></section>
-  <fieldset id="opts"><legend>Setup</legend>
+<main id="menu" data-tab="track">
+  <header><h1 class="title">Drivel</h1><p>Real tyre, suspension and engine physics.</p>
+    <!-- phones show one section at a time, and these open them. Elsewhere all the sections stand below each other -->
+    <nav id="tabs" class="tabs" aria-label="Menu sections"><button data-tab="track" aria-current="true">Track<span id="ptrack"></span></button><button data-tab="car">Car<span id="pcar"></span></button><button data-tab="weather">Weather<span id="pweather"></span></button><button data-tab="setup">Setup<span>Aids, controls</span></button></nav>
+  </header>
+  <fieldset id="tracks" data-in="track"><legend>Track</legend></fieldset>
+  <p id="tnote" data-in="track"></p>
+  <button id="anew" data-in="track" class="quiet" hidden>Start somewhere new</button>
+  <fieldset id="weathers" data-in="weather"><legend>Weather</legend></fieldset>
+  <fieldset id="cars" data-in="car"><legend>Car</legend></fieldset>
+  <section id="spec" data-in="car" aria-live="polite"></section>
+  <fieldset id="opts" data-in="setup"><legend>Setup</legend>
     <label class="switch">Automatic gears<input type="checkbox" id="oauto" checked></label>
     <label class="switch">Anti-lock brakes<input type="checkbox" id="oabs" checked></label>
     <label class="switch">Traction control<input type="checkbox" id="otc" checked></label>
@@ -140,7 +143,7 @@
     <label class="switch">Driver blackout<input type="checkbox" id="oblack" checked></label>
     <label class="switch">Glare, mist and grass<input type="checkbox" id="ofx" checked></label>
   </fieldset>
-  <details id="feel"><summary>Keyboard steering</summary>
+  <details id="feel" data-in="setup"><summary>Keyboard steering</summary>
     <p>Pause with P while driving to change these, then go on.</p>
     <label class="slide" for="ftap">Tap strength<output id="ftapv"></output><input type="range" id="ftap" min="0" max="100"></label>
     <label class="slide" for="fwait">Hold time before it speeds up<output id="fwaitv"></output><input type="range" id="fwait" min="0" max="100"></label>
@@ -149,7 +152,7 @@
     <button id="fusual" class="quiet">Back to normal</button>
   </details>
   <div id="go"><button id="drive" class="start" disabled>Preparing the track</button><button id="watch" class="quiet" disabled>Watch a lap</button></div>
-  <details id="keys"><summary>Controls</summary>
+  <details id="keys" data-in="setup"><summary>Controls</summary>
     <dl id="ktouch"><dt>Left pad</dt><dd>Put your thumb down and slide it to steer</dd><dt>Right slider</dt><dd>Up for gas, down for brake, middle to coast. Farther presses harder. Copper means the tyres are at their limit</dd><dt>Reverse</dt><dd>Hold the slider down when stopped, then up to drive off forwards</dd><dt>Handbrake</dt><dd>Hold to lock the rear wheels</dd><dt>Back button</dt><dd>Pause</dd><dt>+ and −</dt><dd>Shift, when automatic gears are off</dd><dt>Launch control</dt><dd>At a stop, hold gas and brake with two fingers, then let go of the brake</dd><dt>Pace</dt><dd>While the autopilot drives, slide it up or down to choose how hard. In the red it is faster than the bends allow, and at the very top it crashes a lot</dd></dl>
     <dl id="kkeys"><dt>W A S D or arrows</dt><dd>Drive. Tap to steer a little, hold to turn hard. Hold brake when stopped to reverse</dd><dt>Space</dt><dd>Handbrake</dd><dt>Q, E</dt><dd>Shift down, up (manual gears)</dd><dt>C</dt><dd>Camera: chase, driver, bonnet, trackside</dd><dt>T</dt><dd>Tyre telemetry</dd><dt>L</dt><dd>Suggested line</dd><dt>O</dt><dd>Autopilot</dd><dt>Comma, full stop</dt><dd>Autopilot slower, faster. The red part is too fast for the bends</dd><dt>R</dt><dd>Reset: back to the road</dd><dt>P or Esc</dt><dd>Pause</dd><dt>Brake + throttle at a stop</dt><dd>Launch control: release the brake to go</dd><dt>Gamepad</dt><dd>Left stick, triggers, bumpers to shift</dd></dl>
   </details>
