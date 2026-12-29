@@ -3,9 +3,9 @@
   const $ = id => document.getElementById(id), { sin, cos, PI, min, max, abs, atan, atan2, hypot, floor, sqrt, sign, exp } = Math, clamp = Phys.clamp;
   const store = { get(k, d) { try { return JSON.parse(localStorage.getItem('drivel.' + k)) ?? d; } catch (e) { return d; } }, set(k, v) { try { localStorage.setItem('drivel.' + k, JSON.stringify(v)); } catch (e) { } } };
   const coarse = matchMedia('(pointer: coarse)').matches, low = coarse || (navigator.hardwareConcurrency || 8) <= 4;
-  const opt = Object.assign({ car: 'mx5', track: 'forest', auto: true, abs: true, tc: true, esc: true, line: false, weather: '', sound: true, mph: false, tele: true, cam: 0, fx: true, black: true, rivals: 0, race: 0 }, store.get('opt', {}));
+  const opt = Object.assign({ car: 'mx5', track: 'forest', auto: true, abs: true, tc: true, esc: true, line: false, weather: '', sound: true, mph: false, tele: true, cam: 0, fx: true, black: true, rivals: 0, race: 0, count: 3, size: 2 }, store.get('opt', {}));
   if (!Weather.TYPES[opt.weather]) opt.weather = opt.wet ? 'rain' : 'clear'; delete opt.wet; if (!opt.skies) { opt.skies = 1; if (opt.weather === 'clear') opt.weather = 'mixed'; store.set('opt', opt); } const climate = new Weather.Climate(opt.weather); let roar = null;
-  if (!Track.TRACKS.some(t => t.id === opt.track)) opt.track = 'forest'; if (!CARS.some(c => c.id === opt.car)) opt.car = 'mx5'; if (![0, 1, 3, 5].includes(opt.rivals)) opt.rivals = 0; if (![1, 2, 3].includes(opt.race) || !opt.rivals) opt.race = 0;
+  if (!Track.TRACKS.some(t => t.id === opt.track)) opt.track = 'forest'; if (!CARS.some(c => c.id === opt.car)) opt.car = 'mx5'; if (![0, 1, 3, 5].includes(opt.rivals)) opt.rivals = 0; if (![1, 2, 3].includes(opt.race) || !opt.rivals) opt.race = 0; if (![1, 3, 5].includes(opt.count)) opt.count = 3; if (![1, 2, 3].includes(opt.size)) opt.size = 2; opt.count = opt.rivals || opt.count; opt.size = opt.race || opt.size;
   let renderer, scene, camera, T, world, car, model, driver, marks, puffs, sound, glare, mode = 'menu', pilot = false, acc = 0, orbit = 0.4; const body = new Body();
   let people = null;
   /* The other cars: how they drive is in rivals.js, and here is what they look like */
@@ -53,8 +53,12 @@
   $('cars').insertAdjacentHTML('beforeend', CARS.map(c => `<label class="plate"><input type="radio" name="car" id="car-${c.id}" value="${c.id}"><i class="chip" style="background-color:#${c.look.colour.toString(16).padStart(6, '0')}"></i><b>${c.name}</b><span>${c.layout}</span></label>`).join(''));
   const RESULT = { mx5: 6.6, ctr: 5.9, gt3: 3.5, gtr: 3.2, sup: 2.9, drf: 5.9, mus: 6.6, cin: 14.5 };                       // 0-100 km/h as measured in test/validate.js
   const showSpec = () => { const c = CARS.find(c => c.id === opt.car), kw = max(...c.engine.curve.map(([r, t]) => r <= c.engine.redline ? r * t / 9549 : 0)); $('spec').innerHTML = `<p>${c.blurb} ${c.swap ? 'Based on the ' + c.basis + ', with ' + c.swap + '.' : 'Built from ' + c.basis + ' figures.'}</p><dl><div><dt>Power</dt><dd>${Math.round(kw * 1.341)} hp</dd></div><div><dt>Weight</dt><dd>${c.mass - 80} kg</dd></div><div><dt>0–100 km/h</dt><dd>${RESULT[c.id]} s</dd></div><div><dt>Engine</dt><dd>${c.engineName}</dd></div></dl>`; };
-  $('rivals').addEventListener('change', e => { opt.rivals = +e.target.value; if (!opt.rivals) opt.race = 0; store.set('opt', opt); syncMenu(); if (T) field(); });
-  $('races').addEventListener('change', e => { opt.race = +e.target.value; if (opt.race && !opt.rivals) opt.rivals = 3; store.set('opt', opt); syncMenu(); if (T) field(); });
+  /* Alone, with others or a race. How many cars and how far are kept for the next time, when they are not in use */
+  const drives = () => opt.race ? 'race' : opt.rivals ? 'others' : 'alone';
+  $('drives').addEventListener('change', e => { const v = e.target.value, n = e.target.name; if (n === 'rivals') opt.count = +v; if (n === 'races') opt.size = +v; const as = n === 'drives' ? v : drives(); opt.rivals = as === 'alone' ? 0 : opt.count; opt.race = as === 'race' ? opt.size : 0; store.set('opt', opt); syncMenu(); if (T) field(); });
+  const showDrives = () => { const as = drives(), road = opt.track === 'endless'; $('drives-' + as).checked = $('rivals-' + opt.count).checked = $('races-' + opt.size).checked = true; $('rivals').hidden = as === 'alone'; $('races').hidden = as !== 'race';
+    for (const n of [1, 2, 3]) { const l = Racing.LAPS[n], k = Racing.KM[n]; $('races-' + n).nextElementSibling.textContent = road ? opt.mph ? (k / 1.609344).toFixed(1) + ' mi' : k + ' km' : l === 1 ? '1 lap' : l + ' laps'; }
+    $('rnote').hidden = as === 'alone'; $('rnote').textContent = as === 'others' ? 'They start when you do. You can bump and push them.' : road ? 'Starts where you are. Follow the flags and arrows.' : 'Starts from the grid when the lights go green.'; };
   /* Other cars or another race: on a circuit everyone goes to the grid, on the endless roads it starts from here */
   const field = () => { if (mode === 'pause' && (T.endless || !opt.race)) { callUp(); if (opt.race) setRace(); else if (others) others.join(); } else { spawn(); mode = 'menu'; invite(); } };
   const flags = { oauto: 'auto', oabs: 'abs', otc: 'tc', oesc: 'esc', oline: 'line', osound: 'sound', omph: 'mph', oblack: 'black', ofx: 'fx' };
@@ -65,7 +69,7 @@
   /* On phones the menu shows one section at a time. Each tab names its section and what is picked in it. */
   const showPicks = () => { $('ptrack').textContent = Track.TRACKS.find(t => t.id === opt.track).name; $('pcar').textContent = CARS.find(c => c.id === opt.car).name; $('pweather').textContent = Weather.TYPES[opt.weather].name; };
   $('tabs').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; for (const t of $('tabs').children) t.toggleAttribute('aria-current', false); b.setAttribute('aria-current', 'true'); $('menu').dataset.tab = b.dataset.tab; $('menu').scrollTop = 0; });
-  const syncMenu = () => { $('car-' + opt.car).checked = $('track-' + opt.track).checked = $('weather-' + opt.weather).checked = $('rivals-' + opt.rivals).checked = $('races-' + opt.race).checked = true; $('rnote').textContent = opt.track === 'endless' ? 'Short is 2 km, medium 5 and long 10. The course begins where you are, and flags and arrows show the way.' : 'Short is 1 lap, medium 3 and long 5, against the other cars.'; for (const k in flags) $(k).checked = opt[flags[k]]; $('unit').textContent = opt.mph ? 'mph' : 'km/h'; showSpec(); showPicks(); $('tnote').textContent = Track.TRACKS.find(t => t.id === opt.track).blurb; };
+  const syncMenu = () => { $('car-' + opt.car).checked = $('track-' + opt.track).checked = $('weather-' + opt.weather).checked = true; showDrives(); for (const k in flags) $(k).checked = opt[flags[k]]; $('unit').textContent = opt.mph ? 'mph' : 'km/h'; showSpec(); showPicks(); $('tnote').textContent = Track.TRACKS.find(t => t.id === opt.track).blurb; };
   /* A drift car comes with traction and stability control off. The driver's own choice returns with the next car. */
   const carAids = () => { const a = CARS.find(c => c.id === opt.car).aids; if (a && !opt.kept) { opt.kept = { tc: opt.tc, esc: opt.esc }; Object.assign(opt, a); } else if (!a && opt.kept) { Object.assign(opt, opt.kept); opt.kept = null; } applyAids(); };
   $('tracks').addEventListener('change', e => { opt.track = e.target.value; store.set('opt', opt); syncMenu(); if (renderer) loadTrack(); });
@@ -83,7 +87,7 @@
     P.setProperty('--y', br > 0.02 ? `calc(58.5% + ${br.toFixed(3)}*(41.5% - 18px))` : gas > 0.02 ? `calc(51.5% - ${gas.toFixed(3)}*(51.5% - 18px))` : '55%'); $('tgas').style.setProperty('--f', gas.toFixed(3)); $('tbrake').style.setProperty('--f', br.toFixed(3)); $('thand').classList.toggle('on', i.handbrake > 0.5);
   };
   $('cars').addEventListener('change', e => { opt.car = e.target.value; carAids(); store.set('opt', opt); syncMenu(); showSpec(); if (T) { const d = T.endless && mode === 'pause' ? keep() : null; spawn(); mode = 'menu'; if (d) { restore(d); remember(); } invite(); } });
-  for (const k in flags) $(k).addEventListener('change', e => { opt[flags[k]] = e.target.checked; store.set('opt', opt); $('unit').textContent = opt.mph ? 'mph' : 'km/h'; applyAids(); if (k === 'ofx') { level = 0; store.set('level', 0); applyFx(); } });
+  for (const k in flags) $(k).addEventListener('change', e => { opt[flags[k]] = e.target.checked; store.set('opt', opt); $('unit').textContent = opt.mph ? 'mph' : 'km/h'; showDrives(); applyAids(); if (k === 'ofx') { level = 0; store.set('level', 0); applyFx(); } });
   $('ragain').onclick = () => { if (T.endless) setRace(); else { spawn(); mode = 'menu'; start(pilot); } $('view').focus(); }; $('rclose').onclick = () => { callOff(); $('view').focus(); };
   $('drive').onclick = () => start(false); $('anew').onclick = () => loadTrack(true); $('watch').onclick = () => start(true); syncMenu();
 
