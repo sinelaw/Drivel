@@ -10,6 +10,7 @@ from skimage.measure import marching_cubes
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 exp, hyp = np.exp, np.hypot
+GAP = 'rgba(3,4,5,.6)'                                     # the colour that js/carmodel.js knows a gap by
 
 def cv(*p):
     a = np.array(p, float); f = PchipInterpolator(a[:, 0], a[:, 1]); lo, hi = a[0, 0], a[-1, 0]
@@ -114,6 +115,24 @@ class Car:
     def fill(s, v, P, c, r=.5, m=0, g=0, clip=None): s.art.append([v, 0, P, 0, c, r, m, g, clip])
     def line(s, v, P, w, c='#060708', r=.7, m=0, g=0, clip=None, curved=True, closed=False): s.art.append([v, 2 if closed else 1, smooth(P, 6, closed) if curved and len(P) > 2 else np.array(P, float), w, c, r, m, g, clip])
     def dot(s, v, c, r, col, ro=.3, m=0, g=0, clip=None, sq=1.): q = np.arange(28) / 28 * 2 * np.pi; s.fill(v, np.c_[c[0] + np.cos(q) * r, c[1] + np.sin(q) * r * sq], col, ro, m, g, clip)
+    def seam(s, *runs, w=.0045):
+        """The gap between two panels, along points on the surface: (view, points) for each stretch, in order. The points are met on the body
+        and the line between them follows it, and each part is drawn on every sheet that may show it. So a gap goes round a corner in one piece"""
+        go = dict(s=(1, -1), t=(2, -1), f=(0, 1), r=(0, -1)); at = dict(s=(0, 2), t=(0, 1), f=(1, 2), r=(1, 2)); A = []
+        for v, P in runs:
+            P = smooth(P, 8, False) if len(P) > 2 else np.array(P, float); k, dirn = go[v]; q = np.zeros((len(P), 3)); q[:, at[v]] = P; q[:, k] = s.beside if v == 's' else s.TOP + .05 if v == 't' else -.1 if v == 'f' else s.L + .1
+            for _ in range(900):
+                f = s.field(*q.T); q[:, k] += dirn * np.where(f > .0006, np.clip(f * .6, .0005, .03), 0)
+            A.append(q)
+        A = np.concatenate(A); l = np.r_[0, np.cumsum(np.linalg.norm(np.diff(A, axis=0), axis=1))]; t = np.linspace(0, l[-1], int(l[-1] / .008) + 2); q = np.stack([np.interp(t, l, A[:, k]) for k in range(3)], 1)
+        for _ in range(12):
+            f = s.field(*q.T); g = np.stack([(s.field(*(q + e).T) - s.field(*(q - e).T)) / .004 for e in np.eye(3) * .002], 1); q = q - g * np.clip(f / np.maximum((g ** 2).sum(1), .2), -.02, .02)[:, None]
+        q[:, 1] = np.maximum(q[:, 1], 0); W = s.field(*q.T, full=True)[1]; box = lambda b: np.all([(q[:, k] > b[2 * k]) & (q[:, k] < b[2 * k + 1]) for k in range(3)], 0) if b else np.zeros(len(q), bool); face = box(s.frontbox) | box(s.rearbox)
+        for v, k in (('s', 0), ('t', 1), ('f', 2), ('r', 2)):
+            on = W[:, k] - np.delete(W, k, 1).max(1) > -.03; on = (on | face) & ((q[:, 0] < s.L / 2) == (v == 'f')) if k == 2 else on
+            on = on | np.r_[on[1:], False] | np.r_[False, on[:-1]]; e = np.flatnonzero(np.diff(np.r_[0, on.astype(int), 0]))
+            for a, b in zip(e[::2], e[1::2]):
+                if b - a > 2: s.line(v, np.array(LineString(q[a:b][:, at[v]]).simplify(.0005).coords), w, GAP, curved=False)
     def lamp(s, v, P, deep=.045, kind=1): s.lens.append((v, P, deep, kind))
     def arch(s, d, z, amp, lip=.10):
         o = 0

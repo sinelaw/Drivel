@@ -19,7 +19,7 @@
 
   const PLAIN = 0xffffff, EDGE = .03, SHEET = 2048, KF = 640, ROW = { s: 0, t: 612, f: 1036 };
   /* two sheets: colour, and how rough, metallic and glowing it is. Blue over a half is glow, and under it the depth of a groove. A gap between panels is drawn in the colour GAP */
-  const GAP = 'rgba(3,4,5,.88)';
+  const GAP = 'rgba(3,4,5,.6)';
   function drawArt(list, res, KS) {
     const { c: cA, g: a } = Nature.paper(res, res), { c: cB, g: b } = Nature.paper(res, res), k = res / SHEET; b.fillStyle = 'rgb(128,0,128)'; b.fillRect(0, 0, res, res);
     /** const V: Dict<Number[]> */
@@ -28,8 +28,8 @@
     for (const { v, kind, P, w, col, r, m, g, clip } of list) for (const c of [a, b]) {
       const [x0, y0, W, H, S] = V[v] ?? []; c.save(); c.beginPath(); c.rect(x0 * k, y0 * k, W * k, H * k); c.clip(); c.setTransform(S * k, 0, 0, -S * k, (x0 + (v === 'f' || v === 'r' ? EDGE * S : 0)) * k, (y0 + H - (v === 't' ? EDGE * S : 0)) * k); c.lineJoin = c.lineCap = 'round';
       if (clip) { c.beginPath(); path(c, clip); c.closePath(); c.clip(); } c.beginPath(); path(c, P); if (kind !== 1) c.closePath(); const f = c === a ? col : `rgb(${r * 255 | 0},${m * 255 | 0},${128 + g * 127 | 0})`;
-      if (kind) { c.lineWidth = w / 1000 + (c === b ? .003 : 0); c.strokeStyle = f; c.stroke(); } else { c.fillStyle = f; c.fill(); }
-      if (c === b && kind && col === GAP) { c.globalCompositeOperation = 'multiply'; c.strokeStyle = 'rgb(255,255,224)'; for (const more of [10, 8, 6, 4.5, 3, 1.5]) { c.lineWidth = (w + more) / 1000; c.stroke(); } } c.restore();
+      if (kind) { c.lineWidth = w / 1000 + (c === b && col !== GAP ? .003 : 0); c.strokeStyle = f; c.stroke(); } else { c.fillStyle = f; c.fill(); }
+      if (c === b && kind && col === GAP) { c.globalCompositeOperation = 'multiply'; c.strokeStyle = 'rgb(255,255,224)'; for (const more of [8, 6.5, 5, 3.5, 2, .5]) { c.lineWidth = (w + more) / 1000; c.stroke(); } } c.restore();
     }
     const tex = (c, pre) => { const t = new THREE.CanvasTexture(c); t.premultiplyAlpha = pre; t.anisotropy = 8; return t; }; return [tex(cA, true), tex(cB, false)];
   }
@@ -78,7 +78,7 @@
               vec2 uv=side?uvS:face?uvF:uvT; vec2 gx=side?dFdx(uvS):face?dFdx(uvF):dFdx(uvT),gy=side?dFdy(uvS):face?dFdy(uvF):dFdy(uvT);
               vec4 t=textureGrad(mapA,uv,gx,gy); artB=textureGrad(mapB,uv,gx,gy); artA=t.a;
               float gap=artB.b,m=side||!face?${num(KS)}:${num(KF)}; if(gap<.49||textureGrad(mapB,uv,gx*4.,gy*4.).b<.49){ float e=.75/m*${num(KS)}/${num(SHEET)}; vec2 q=vec2(textureGrad(mapB,uv+vec2(e,0.),gx,gy).b-textureGrad(mapB,uv-vec2(e,0.),gx,gy).b,textureGrad(mapB,uv+vec2(0.,e),gx,gy).b-textureGrad(mapB,uv-vec2(0.,e),gx,gy).b)*(-.007*m/(2.*e*${num(SHEET)})); float w=vO.y<0.?-1.:1.; dent=side?vec3(-q.x,0.,q.y):face?vec3(0.,q.x*w,q.y):vec3(-q.x,q.y*w,0.); }
-              { float deep=smoothstep(.16,.44,1.-gap*2.); diffuseColor.rgb*=1.-.9*deep; artB.r=mix(artB.r,.8,deep); artA=max(artA,deep); }
+              { float deep=smoothstep(.26,.54,1.-gap*2.); diffuseColor.rgb*=1.-.75*deep; artB.r=mix(artB.r,.7,deep); artA=max(artA,deep); }
               artB.b=max(0.,artB.b*2.-1.01); if(t.a>.002){ vec3 c=pow(t.rgb/t.a,vec3(2.2)); diffuseColor.rgb=mix(diffuseColor.rgb,c,t.a); glow=c*artB.b*(d<${num(L / 2)}?1.5:uTail)*t.a; }
               if(z<${num(D.floor)}){ diffuseColor.rgb*=.12;artB.r=.9;artA=1.; } } }`)
         .replace('#include <clearcoat_normal_fragment_begin>', 'if(dot(dent,dent)>0.){ vec3 o=normalMatrix*dent; normal=normalize(normal-min(1.,1.2/length(o))*(o-normal*dot(o,normal))); }\nvec3 clearcoatNormal=normal;').replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor=mix(roughnessFactor,artB.r,artA);').replace('#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\nmetalnessFactor=mix(metalnessFactor,artB.g,artA);')
