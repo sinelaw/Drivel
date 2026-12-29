@@ -64,6 +64,8 @@
     const geo = (o /*: Heap */, extra /*: { name: String, v: Number[], k: Number }[] */) => { const q = new THREE.BufferGeometry(); q.setAttribute('position', new THREE.Float32BufferAttribute(o.P, 3)); q.setAttribute('normal', new THREE.Float32BufferAttribute(o.N, 3)); for (const { name, v, k } of extra) q.setAttribute(name, new THREE.Float32BufferAttribute(v, k)); q.setIndex(o.I); return q; };
 
     const low = matchMedia('(pointer: coarse)').matches, [mapA, mapB] = drawArt(D.art, sheet, KS), uTail = { value: .35 }, uRev = { value: 0 }, uIn = { value: 0 }, num = v => v.toFixed(4);
+    /* where the red tail lamps are: out from the middle, up, and half their size, in the shader's own axes. Their light falls on the paint round them */
+    const lamps = [9, -9, 9, -9]; for (let i = 0; i < kinds.length; i++) if (kinds[i] === 2) { const y = abs(pan.P[i * 3 + 1]), z = pan.P[i * 3 + 2]; lamps[0] = min(lamps[0], y); lamps[1] = max(lamps[1], y); lamps[2] = min(lamps[2], z); lamps[3] = max(lamps[3], z); }
     const paint = new THREE.MeshPhysicalMaterial({ color: colour, roughness: K.rough, metalness: K.metal, clearcoat: 1, clearcoatRoughness: .03, envMapIntensity: 1.05 });
     const inBox = (q /*: Number[] | Null */) => q ? `(d>${num(q[0])}&&d<${num(q[1])}&&y>${num(q[2])}&&y<${num(q[3])}&&z>${num(q[4])}&&z<${num(q[5])})` : 'false';
     paint.onBeforeCompile = sh => {
@@ -80,7 +82,8 @@
               float gap=artB.b,m=side||!face?${num(KS)}:${num(KF)}; if(gap<.49||textureGrad(mapB,uv,gx*4.,gy*4.).b<.49){ float e=.75/m*${num(KS)}/${num(SHEET)}; vec2 q=vec2(textureGrad(mapB,uv+vec2(e,0.),gx,gy).b-textureGrad(mapB,uv-vec2(e,0.),gx,gy).b,textureGrad(mapB,uv+vec2(0.,e),gx,gy).b-textureGrad(mapB,uv-vec2(0.,e),gx,gy).b)*(-.007*m/(2.*e*${num(SHEET)})); float w=vO.y<0.?-1.:1.; dent=side?vec3(-q.x,0.,q.y):face?vec3(0.,q.x*w,q.y):vec3(-q.x,q.y*w,0.); }
               { float deep=smoothstep(.26,.54,1.-gap*2.); diffuseColor.rgb*=1.-.75*deep; artB.r=mix(artB.r,.7,deep); artA=max(artA,deep); }
               artB.b=max(0.,artB.b*2.-1.01); if(t.a>.002){ vec3 c=pow(t.rgb/t.a,vec3(2.2)); diffuseColor.rgb=mix(diffuseColor.rgb,c,t.a); glow=c*artB.b*(d<${num(L / 2)}?1.5:uTail)*t.a; }
-              if(z<${num(D.floor)}){ diffuseColor.rgb*=.12;artB.r=.9;artA=1.; } } }`)
+              if(z<${num(D.floor)}){ diffuseColor.rgb*=.12;artB.r=.9;artA=1.; }
+              ${lamps[1] < 0 ? '' : `if(d>${num(L - .5)}){ float o=length(max(max(vec2(${num(lamps[0])},${num(lamps[2])})-vec2(y,vO.z),vec2(y,vO.z)-vec2(${num(lamps[1])},${num(lamps[3])})),0.)); glow+=(diffuseColor.rgb*.5+.03)*vec3(1.,.05,.03)*(1.-artA)*uTail*.30*exp(-o*16.)*smoothstep(${num(L - .5)},${num(L - .15)},d); }`} } }`)
         .replace('#include <clearcoat_normal_fragment_begin>', 'if(dot(dent,dent)>0.){ vec3 o=normalMatrix*dent; normal=normalize(normal-min(1.,1.2/length(o))*(o-normal*dot(o,normal))); }\nvec3 clearcoatNormal=normal;').replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor=mix(roughnessFactor,artB.r,artA);').replace('#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\nmetalnessFactor=mix(metalnessFactor,artB.g,artA);')
         .replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance+=glow;')
         /* what the lacquer mirrors: the sky down to a line of far trees and hills, and dark ground below it. That edge is what makes paint look polished */
