@@ -12,9 +12,9 @@
   /* finish of the paint, seats, wheels and calipers */
   /** const LOOK: Dict<{ metal: Number, rough: Number, seat: Number, alloy: Number, cal: Number }> */
   const LOOK = {
-    mx5: { metal: .55, rough: .32, seat: 0x7c2f1c, alloy: 0xe2e4e6, cal: 0x55585b }, ctr: { metal: .0, rough: .42, seat: 0x1a1b1d, alloy: 0xa4a8ac, cal: 0xb01212 }, gt3: { metal: .0, rough: .42, seat: 0x141414, alloy: 0xb8893a, cal: 0x33363a },
+    mx5: { metal: .55, rough: .32, seat: 0x6e1c20, alloy: 0xe2e4e6, cal: 0x55585b }, ctr: { metal: .0, rough: .42, seat: 0x1a1b1d, alloy: 0xa4a8ac, cal: 0xb01212 }, gt3: { metal: .0, rough: .42, seat: 0x141414, alloy: 0xb8893a, cal: 0x33363a },
     gtr: { metal: .55, rough: .30, seat: 0x6b4a30, alloy: 0xc4c8cc, cal: 0xb01212 }, sup: { metal: .45, rough: .28, seat: 0x1b1c1e, alloy: 0x4a4d51, cal: 0xd8a010 }, drf: { metal: .55, rough: .32, seat: 0x121315, alloy: 0xe8e6e0, cal: 0xb01212 },
-    mus: { metal: .25, rough: .34, seat: 0x101112, alloy: 0xb9bcbf, cal: 0x33363a }, cin: { metal: .0, rough: .40, seat: 0x7c2f1c, alloy: 0xefe9da, cal: 0x33363a }
+    mus: { metal: .25, rough: .34, seat: 0x101112, alloy: 0xb9bcbf, cal: 0x33363a }, cin: { metal: .0, rough: .40, seat: 0xb4a98f, alloy: 0xefe9da, cal: 0x33363a }
   };
 
   const PLAIN = 0xffffff, EDGE = .03, SHEET = 2048, KF = 640, ROW = { s: 0, t: 612, f: 1036 };
@@ -200,7 +200,7 @@
     /* the driver's view: see interior.js. It is built when it is first looked at */
     const e = Interior.eye(s, D); let room = none();
     const whole = () => { const n = S.P.length / 3, I = S.I.slice(); for (let t = 0; t < pan.I.length; t += 3) if (kinds[pan.I[t]] === 0) I.push(pan.I[t] + n, pan.I[t + 1] + n, pan.I[t + 2] + n); const out = pan.P.map((x, i) => x + pan.N[i] * .007); return { P: S.P.concat(out), N: S.N.concat(pan.N), W: S.W.concat(pan.W), I }; };      // the shell with its windows closed, flush with the body
-    const inside = on => { uIn.value = on ? 1 : 0; const had = room, now = on && !had ? Interior.build(s, D, whole(), new THREE.Color(colour).getHex(), low) : had; if (now) { if (now !== had) { room = now; g.add(now.group); } now.group.visible = on; } if (outer) outer.visible = !on; behind.visible = !on; if (panes) panes.visible = !on; };
+    const inside = on => { uIn.value = on ? 1 : 0; wellM.visible = !on; const had = room, now = on && !had ? Interior.build(s, D, whole(), new THREE.Color(colour).getHex(), low) : had; if (now) { if (now !== had) { room = now; g.add(now.group); } now.group.visible = on; } if (outer) outer.visible = !on; behind.visible = !on; if (panes) panes.visible = !on; };
     const free = () => { g.traverse(o => { const map = o.material && o.material.map; if (map) map.dispose(); }); mapA.dispose(); mapB.dispose(); const r = room; if (r) r.free(); };
     return { group: g, wheels, paint, tail: uTail, rev: uRev, exhaust, under, shade, eye: [X(e[0]), e[1], Z(e[2])], bonnetEye: [X(D.view.base - .12), 0, Z(D.view.deck) + .17], get room() { return room; }, inside, free };
   }
