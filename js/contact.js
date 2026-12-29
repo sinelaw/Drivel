@@ -9,7 +9,7 @@
   /** type Hull = { P: Number[][], F: { I: Number[], n: Number[] }[], r: Number, at: Number[][], n: Number[][], o: Float64Array } */
   /** type Car = {
    *   spec: { wid: Number, cg: Number, hgt: Number, len: Number }, nose: Number, tail: Number,
-   *   p: Number[], v: Number[], o: Number[], R: Float64Array, m: Number, I: Number[], hull?: Hull,
+   *   p: Number[], v: Number[], o: Number[], R: Float64Array, m: Number, I: Number[], shell?: Hull,
    * } */
 
   /* The solid, in the car's own axes. A ring is eight corners, from how far it reaches ahead, back and to the side, and how much is cut off its corners. */
@@ -44,7 +44,7 @@
 
   class Pair {
     /** method constructor(a: Car, b: Car) => Undefined */
-    constructor(a, b) { this.a = a; this.b = b; this.ha = a.hull ||= hull(a); this.hb = b.hull ||= hull(b); this.face = -1; this.on = false; this.hit = 0; this.rub = 0; this.where = [0, 0, 0]; }
+    constructor(a, b) { this.a = a; this.b = b; this.ha = a.shell ||= hull(a); this.hb = b.shell ||= hull(b); this.face = -1; this.on = false; this.hit = 0; this.rub = 0; this.where = [0, 0, 0]; }
     /* Push the two apart for a time dt, if they touch. hit: how fast they met, in the moment they do. rub: power lost in rubbing. Returns whether they touch. */
     step(dt) {
       const { a, b, ha, hb } = this; this.hit = this.rub = 0;

@@ -17,6 +17,7 @@
     constructor(T, player, n) {
       this.T = T; this.player = { car: player, seat: 0, at: {}, driver: null }; this.going = false; this.tick = 0; this.race = null; this.hit = this.loud = 0; this.grip = -1;
       this.cars = field(player.spec.id, n).map(({ spec, colour }, k) => ({ car: new Phys.Car(spec, T.ground), spec, colour, seat: k + 1, at: {}, pace: 0.95 - 0.06 * k, driver: null, lost: 0, idle: 0, post: null }));
+      const sea = player.sea; if (sea) for (const e of this.cars) e.car.sea = { t: sea.t, level: (...a) => sea.level(...a) };        // the same waves for all, but each car counts its own time
       this.all = [this.player, ...this.cars]; this.pairs = []; for (let i = 0; i < this.all.length; i++) for (let j = 0; j < i; j++) this.pairs.push(new Pair(this.all[j].car, this.all[i].car));
     }
     as(e, f) { this.T.seat(e.seat); try { return f(); } finally { this.T.seat(0); } }
@@ -61,13 +62,13 @@
       const T = this.T, p = this.player.car; for (const e of this.all) if (e.driver && (e.seat || this.going)) this.as(e, () => { T.locate(e.car.p[0], e.car.p[1], 10, e.at, e.car.p[2]); this.look(e, dt); });
       if (!this.going) return;
       for (const e of this.cars) this.as(e, () => {
-        const c = e.car, d = e.driver, L = e.at, gone = hypot(c.p[0] - p.p[0], c.p[1] - p.p[1]); e.born += dt; if (![...c.p, ...c.v, ...c.o].every(Number.isFinite)) { c.reset(0, 0, 0); e.lost = 99; }
+        const c = e.car, d = e.driver, L = e.at, wet = c.hull.sub > 0.25, gone = hypot(c.p[0] - p.p[0], c.p[1] - p.p[1]); e.born += dt; if (c.sea) c.sea.t = p.sea.t; if (![...c.p, ...c.v, ...c.o].every(Number.isFinite)) { c.reset(0, 0, 0); e.lost = 99; }
         /* On the endless roads they wait for a player who is behind, and hurry after one who is ahead. The speed they get from their engines. */
         if (this.race && T.endless && gone > 200 && n25(this.tick)) T.ensure(c.p[0], c.p[1], 300);
         const lead = (c.p[0] - p.p[0]) * cos(p.yaw) + (c.p[1] - p.p[1]) * sin(p.yaw), want = this.race ? this.race.pace(e) : !T.endless ? e.pace : clamp(0.75 - 0.2 * (e.seat - 1) / 4 - lead / 400, 0.25, 1), to = d.towards(want, dt); if (to !== null && (abs(to - d.pace) > 0.02 || to === want || T.endless)) { c.grip *= this.plan; d.setPace(to); c.grip /= this.plan; }
         c.rescue(dt); if (hypot(c.p[0] - e.post[0], c.p[1] - e.post[1]) > 25) { e.post = [...c.p]; e.idle = 0; } else e.idle += dt;
-        e.lost = c.righting && c.righting.t > 8 || !c.righting && c.speed < 1 || abs(L.d) > T.hw[L.i] + 3 || T.rib[L.i] && c.speed < 2 ? e.lost + dt : 0;
-        if (T.endless && (!this.race && gone > 700 || c.p[2] < -0.7)) { T.seat(0); this.ahead(e, 420); } else if (e.lost > 7 || e.idle > 12) { const s = T.safe(L.s); T.seat(0); this.put(e, s); }
+        e.lost = wet || c.righting && c.righting.t > 8 || !c.righting && c.speed < 1 || abs(L.d) > T.hw[L.i] + 3 || T.rib[L.i] && c.speed < 2 ? e.lost + dt : 0;
+        if (T.endless && (!this.race && gone > 700 || wet && (e.lost > 7 || c.p[2] < -4 && gone > 60))) { T.seat(0); this.ahead(e, 420); } else if (e.lost > 7 || e.idle > 12) { const s = T.safe(L.s); T.seat(0); this.put(e, s); }
       });
     }
     /* Past a slower car on the side with room, or behind it when there is none. Beside one, each keeps to its own side as far as the road allows; past that they lean on each other. */

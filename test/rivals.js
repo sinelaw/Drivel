@@ -18,6 +18,12 @@ if (on('crash')) {
   const [f, g, s] = pair('mx5', 'gtr', [0, 0, 0], [4.5, 0, 0], 0, 0), alone = new Car(spec('mx5'), flat); f.in.throttle = alone.in.throttle = 1; for (let i = 0; i < 4000; i++) { s.step(0.001); f.step(0.001); g.step(0.001); alone.step(0.001); } ok('one car can push another along, and it is hard work', g.v[0] > 3 && f.v[0] < alone.v[0] * 0.6, `${(f.v[0] * 3.6).toFixed(0)} km/h after 4 s, alone ${(alone.v[0] * 3.6).toFixed(0)}`);
 }
 if (on('crash')) ok('cars that match the player’s', field('mx5', 5).every(f => !['gt3', 'sup', 'cin'].includes(f.spec.id)) && field('cin', 3).every(f => f.spec.id === 'cin') && new Set(field('cin', 5).map(f => f.colour)).size === 5, field('sup', 5).map(f => f.spec.id).join(' '));
+/* One that falls into the sea floats, goes down under its own weight of water, and is then put back on the road */
+if (on('crash')) {
+  const T = Track.build('endless', 3), c = new Car(spec('mx5'), T.ground); c.sea = { t: 0, level: () => 0 }; T.place(c, T.start); const F = new Field(T, c, 1), e = F.cars[0], q = e.car; F.weather(c, 1, 99); F.line(); F.going = true; const dry = q.hull.sub; let back = 0, low = 0, wet = 0; F.put = () => { back = back || F.tick / 1000; };
+  q.ground = (x, y, i, o) => Object.assign(flat(x, y, i, o), { z: -14 }); q.p[2] = 1; e.driver.drive = () => { }; for (let i = 0; i < 30000 && !back; i++) { c.step(0.001); F.touch(0.001); F.step(0.001); low = Math.min(low, q.p[2]); wet = Math.max(wet, q.hull.sub); }
+  ok('a rival in the sea floats before it is put back', !dry && wet > 0.4 && back > 5 && low < 0 && q.p.every(Number.isFinite), `after ${back} s, ${(-low).toFixed(1)} m down`);
+}
 /* The player's car is driven by the autopilot here, among five others */
 for (const [track, id, secs] of [['forest', 'mx5', 130], ['forest', 'sup', 100], ['stunt', 'gt3', 130], ['drift', 'ctr', 110], ['endless', 'mx5', 150]]) {
   if (!on(track)) continue; const T = Track.build(track, 3), c = new Car(spec(id), T.ground), F = new Field(T, c, 5), t0 = Date.now(); c.grip = T.def.grip || 1; if (T.endless) T.place(c, T.start); else T.place(c, ...Field.grid(T, 5)); const d = F.player.driver = Track.pilot(T, c, 0.92, T.endless ? 0.5 : 0.9); d.find(false); F.weather(c, 1, 99); F.line(); F.going = true;

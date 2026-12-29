@@ -7,6 +7,7 @@
 (function (root) {
   const G = 9.81, RHO = 1.2, RPM = 30 / Math.PI, AMB = 22;
   const { sin, cos, tan, atan, atan2, sqrt, abs, min, max, sign, hypot, exp, PI } = Math;
+  const Float = root.Float || require('./float.js');
   const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
   const smooth = (a, b, v) => { v = clamp((v - a) / (b - a), 0, 1); return v * v * (3 - 2 * v); };
 
@@ -29,7 +30,7 @@
 
   class Car {
     constructor(spec, ground) {
-      this.spec = spec; this.ground = ground; this.grip = 1; this.wind = [0, 0]; this.film = null;       // wind: m/s over the ground. film(x, y): millimetres of water on the road
+      this.spec = spec; this.ground = ground; this.grip = 1; this.wind = [0, 0]; this.film = null; this.sea = null;       // wind: m/s over the ground. film(x, y): millimetres of water on the road. sea: the open water, see float.js
       this.aids = { abs: true, tc: true, esc: true, auto: true };
       this.in = { throttle: 0, brake: 0, steer: 0, handbrake: 0, clutch: 0 };
       const s = spec, m = this.m = s.mass, L = s.wheelbase;
@@ -57,7 +58,7 @@
       for (const x of [this.nose, this.tail]) for (const y of [hy, -hy]) this.corners.push([x, y, zb + (x > 0 ? 0.07 : 0.11)]);      // bumpers sweep up at the ends, as on the drawn bodies
       for (const x of [hx * 0.15, -hx * 0.45]) for (const y of [hy * 0.7, -hy * 0.7]) this.corners.push([x, y, zt]);
       if (s.engine.turbo) this.steady = s.engine.curve.map(([rpm]) => { this.spin = 0.05; this.boost = 0; for (let i = 0; i < 6000; i++) this.turbo(0.002, rpm, 1, 1120); return [rpm, this.boost]; });   // boost with time to settle at full throttle: the torque curve was measured with it
-      this.reset(0, 0, 0);
+      this.hull = new Float(this); this.reset(0, 0, 0);
     }
 
     reset(x, y, yaw) {
@@ -71,7 +72,7 @@
       this.we = this.spec.engine.idle / RPM; this.boost = 0; this.spin = 0.05; this.air = 0; this.gear = 1; this.shiftT = 0; this.nextGear = 1; this.cut = 0;
       this.shiftHold = 0; this.clutchT = 1; this.og = 0; this.twist = 0; this.upHold = 0; this.tcCut = 1; this.steer = 0; this.te = 0; this.thr = 0; this.hit = 0; this.scrape = 0; this.time = 0;
       this.idleI = 0.1; this.absOn = 0; this.tcOn = 0; this.escOn = 0; this.steerTq = 0; this.speed = 0; this.odo = 0; this.lock = 0;
-      this.esc = [0, 0, 0, 0]; this.over = 0; this.righting = null;
+      this.esc = [0, 0, 0, 0]; this.over = 0; this.righting = null; this.hull.reset();
       for (const w of this.w) Object.assign(w, { c: 0, cv: 0, om: 0, ang: 0, kap: 0, alp: 0, Fz: w.Fz0, Fx: 0, Fy: 0, T: 45, Tc: 40, disc: 60, absF: 1, Fs: w.F0, slip: 0, delta: 0, vx: 0, vy: 0, tb: 0, Ftq: 0 });
       this.rot();
     }
@@ -118,7 +119,7 @@
     engine(dt) {
       const e = this.spec.engine, rpm = this.we * RPM, s = this.spec;
       let thr = this.thr * this.tcCut;
-      this.launching = this.aids.tc && this.in.brake > 0.5 && this.in.throttle > 0.8 && abs(this.vb[0]) < 1 && abs(this.gear) === 1;
+      this.launching = !this.hull.dead && this.aids.tc && this.in.brake > 0.5 && this.in.throttle > 0.8 && abs(this.vb[0]) < 1 && abs(this.gear) === 1;
       if (this.launching) thr = clamp((s.launch * 1.05 - rpm) / 400, 0, 1);          // launch control: hold revs, clutch open
       if (this.shiftT > 0) {                                                        // lift for an upshift; on a downshift blip to the speed the lower gear needs
         const x = 1 - this.shiftT / s.shift, down = this.nextGear < this.gear && this.nextGear > 0;
@@ -128,9 +129,10 @@
       const err = (e.idle - rpm) / e.idle;                                        // idle speed controller
       this.idleI = clamp(this.idleI + err * dt * 1.5, 0, 0.35);
       if (rpm < e.idle * 1.3) thr = max(thr, clamp(this.idleI + err * 1.2, 0, 0.6));
+      const dead = this.hull.dead; if (dead) thr = 0;                              // full of water: nothing burns, and the pistons soon lock
       const air = this.launching ? 1 : this.cut > 0 || s.dct && this.shiftT > 0 && this.nextGear > this.gear ? max(thr, this.thr) : thr;   // spark and fuel cuts leave the throttle open, so the turbo keeps its air
       let full = lookup(e.curve, rpm); if (e.turbo) { this.turbo(dt, rpm, air, this.cut > 0 ? 650 : 700 + 420 * max(thr, this.launching ? 1 : 0)); full *= (1 + e.turbo.boost * this.boost) / (1 + e.turbo.boost * lookup(this.steady, rpm)); } this.air = air;
-      const drag = (e.drag[0] + e.drag[1] * rpm) * (rpm > 50 ? 1 : 0);
+      const drag = dead ? (e.drag[0] * 3 + 25) * min(1, rpm / 60) : (e.drag[0] + e.drag[1] * rpm) * (rpm > 50 ? 1 : 0);
       this.te = thr * (full + drag) - drag; this.load = thr;
       return this.te;
     }
@@ -312,16 +314,21 @@
         if (!rib || i > 3) this.scrape = max(this.scrape, min(1, N * sl / 200000));     // heard as a scrape. Under 4 or 5 g the bumpers brush the smooth steel of a loop all the way round, which makes no noise worth hearing
       }
 
+      /* The sea. Water that has to move along with the car adds to its weight in every way but the pull of gravity */
+      let J0 = 0, J1 = 0, J2 = 0, h0 = 0, h1 = 0, h2 = 0;
+      if (this.sea && p[2] < 6) { this.sea.t += dt; if (this.hull.push(dt)) { const { F, A, J } = this.hull; Fx += F[0]; Fy += F[1]; Fzb += F[2]; Mx += F[3]; My += F[4]; Mz += F[5]; J0 = J[0]; J1 = J[1]; J2 = J[2]; h0 = A[0] / (this.m + A[0]); h1 = A[1] / (this.m + A[1]); h2 = A[2] / (this.ms + A[2]); } }
+      else if (this.hull.sub) this.hull.sub = 0;
+
       if (this.righting) { const [x, y] = this.heave(dt); Mx += x; My += y; }
 
       /* Newton-Euler with full 3D rotation */
-      const m = this.m, ax = Fx / m, ay = Fy / m, az = Fzb / this.ms;
+      const m = this.m, ax = Fx / m * (1 - h0) + h0 * G * R[6], ay = Fy / m * (1 - h1) + h1 * G * R[7], az = Fzb / this.ms * (1 - h2) + h2 * G * R[8];
       this.azb = az - G * R[8];
       const f1 = min(1, dt * 25);
       this.gs[0] += (ax / G - this.gs[0]) * f1; this.gs[1] += (ay / G - this.gs[1]) * f1; this.gs[2] += (az / G - this.gs[2]) * f1;
       v[0] += dt * (R[0] * ax + R[1] * ay + R[2] * az); v[1] += dt * (R[3] * ax + R[4] * ay + R[5] * az); v[2] += dt * (R[6] * ax + R[7] * ay + R[8] * az - G);
       const o0 = o[0], o1 = o[1], o2 = o[2];
-      o[0] += dt * (Mx - (I[2] - I[1]) * o1 * o2) / I[0]; o[1] += dt * (My - (I[0] - I[2]) * o2 * o0) / I[1]; o[2] += dt * (Mz - (I[1] - I[0]) * o0 * o1) / I[2];
+      o[0] += dt * (Mx - (I[2] - I[1]) * o1 * o2) / (I[0] + J0); o[1] += dt * (My - (I[0] - I[2]) * o2 * o0) / (I[1] + J1); o[2] += dt * (Mz - (I[1] - I[0]) * o0 * o1) / (I[2] + J2);
       p[0] += v[0] * dt; p[1] += v[1] * dt; p[2] += v[2] * dt;
       const Q = this.q, hd = dt / 2, a0 = Q[0], a1 = Q[1], a2 = Q[2], a3 = Q[3];
       Q[0] -= hd * (a1 * o[0] + a2 * o[1] + a3 * o[2]); Q[1] += hd * (a0 * o[0] + a2 * o[2] - a3 * o[1]);
@@ -338,7 +345,7 @@
 
     /* Call this as time passes, and a car left lying on its roof, side or nose gets pushed back onto its wheels. Returns true when a push begins. */
     rescue(dt) {
-      if (this.righting) return false;
+      if (this.hull.sub > 0.15) { this.over = 0; this.righting = null; return false; } if (this.righting) return false;                // nobody heaves at a car in the sea
       this.over = hypot(...this.v) < 1.5 && this.upright()[2] < 0.75 ? this.over + dt : 0; if (this.over < 1.2) return false;
       this.over = 0; this.righting = { t: 0, dir: 0, next: 5 }; return true;
     }

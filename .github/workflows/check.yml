@@ -42,6 +42,8 @@ jobs:
         run: node test/touch.js
       - name: Goes on with an endless drive after the page was closed
         run: node test/resume.js
+      - name: A fall into the sea
+        run: node test/sea.js
       - uses: actions/upload-artifact@v7
         if: always()
         with:
