@@ -13,9 +13,9 @@
       this.T = T; this.field = field; this.phase = 'grid'; this.t = -COUNT; const n = field.cars.length; this.laps = T.endless ? 0 : LAPS[size]; this.start = this.end = 0; this.length = this.laps * T.length;
       this.cars = field.all.map(e => ({ e, mine: e === field.player, s: null, m: 0, gone: 0, time: null, off: 0 })); field.race = this; field.going = false;
       if (T.endless) {
-        this.start = ROW * n + LEAD; this.length = KM[size] * 1000; this.course = T.course(field.player.car, this.start + this.length + AFTER); this.end = this.start + this.length;
+        this.start = ROW * n + LEAD; this.length = KM[size] * 1000; this.course = T.net.course(field.player.car, this.start + this.length + AFTER); this.end = this.start + this.length;
         for (const q of this.cars) { q.gone = -LEAD - ROW * (q.mine ? n : q.e.seat - 1); q.m = this.index(q.gone + this.start); }
-        for (const e of field.all) field.as(e, () => { T.follow(this.course); if (e.driver) e.driver.m = 0; });
+        for (const e of field.all) field.as(e, () => { T.net.follow(this.course); if (e.driver) e.driver.m = 0; });
         for (const q of this.cars) if (!q.mine) field.put(q.e, 0);
       } else field.line();
       for (const q of this.cars) this.where(q);
@@ -50,7 +50,7 @@
     get place() { return this.order().indexOf(this.me) + 1; }
     get lap() { return clamp(Math.floor(this.me.gone / this.T.length) + 1, 1, this.laps); }
     get left() { return clamp(this.length - this.me.gone, 0, this.length); }
-    leave() { const T = this.T; this.field.race = null; if (T.endless) for (const e of this.field.all) this.field.as(e, () => { T.follow(null); if (e.driver) e.driver.find(false); }); }
+    leave() { const T = this.T; this.field.race = null; if (T.endless) for (const e of this.field.all) this.field.as(e, () => { T.net.follow(null); if (e.driver) e.driver.find(false); }); }
   }
   const api = { Race, LAPS, KM };
   root.Racing = api; if (typeof module !== 'undefined') module.exports = api;

@@ -46,7 +46,7 @@
     /* T: the track. base: the air between the places, or the same weather everywhere. near: the places in sight, the furthest first. now: where the car is. */
     set(type, T = this.T) {
       this.T = T; this.type = TYPES[type] ? type : 'clear'; this.near = []; this.now = this.type; this.shade = 0; this.toward = 2.2; const place = this.type === 'mixed'; this.base = this.p = place ? FAIR : TYPES[this.type].p;
-      if (place) { const i = T && T.start === undefined ? 0 : T ? floor(T.start / T.ds) : 0, h = T ? Math.atan2(T.ty[i], T.tx[i]) : 0; this.seed = api.seed ?? floor(random() * 1e6); this.from = T ? [T.x[i], T.y[i]] : [0, 0]; this.map = new Map(); this.dry = 0; this.was = this.from; this.since = this.t; this.toward = h + PI + (this.hash(1, 2) - .5) * .7; this.pace = T && T.endless ? 3 : 13; { const s = Math.atan2(SUNY, SUNX), d = Math.atan2(sin(h - s), cos(h - s)); this.ahead = abs(d) < .56 ? s + (d < 0 ? -.56 : .56) : h + (this.hash(3, 4) - .5) * .3; } this.now = 'clear'; this.place(...this.from, T ? T.z[i] : 0); }
+      if (place) { const i = T && T.net ? floor(T.net.start / T.ds) : 0, h = T ? Math.atan2(T.ty[i], T.tx[i]) : 0; this.seed = api.seed ?? floor(random() * 1e6); this.from = T ? [T.x[i], T.y[i]] : [0, 0]; this.map = new Map(); this.dry = 0; this.was = this.from; this.since = this.t; this.toward = h + PI + (this.hash(1, 2) - .5) * .7; this.pace = T && T.endless ? 3 : 13; { const s = Math.atan2(SUNY, SUNX), d = Math.atan2(sin(h - s), cos(h - s)); this.ahead = abs(d) < .56 ? s + (d < 0 ? -.56 : .56) : h + (this.hash(3, 4) - .5) * .3; } this.now = 'clear'; this.place(...this.from, T ? T.z[i] : 0); }
       this.blow();
     }
     /* Changing weather, to go on with later: which sky it is, how far the wind has carried it, and the places that were moved or have been announced. */
@@ -57,10 +57,10 @@
     }
     hash(i, j) { let h = Math.imul(i, 374761393) + Math.imul(j, 668265263) + Math.imul(this.seed, 974634777) | 0; h = Math.imul(h ^ h >>> 13, 1274126177); return ((h ^ h >>> 16) >>> 0) / 4294967296; }
     make(i, j) {                                                              // one square of the sky; its corner is where the drive began, and it moves with the wind
-      const r = k => this.hash(i * 7 + k, j * 13 - k), first = i === 0 && j === 0, T = this.T, wild = !!T && T.endless; let a = [(i + (r(1) - .5) * .5) * GRID, (j + (r(2) - .5) * .5) * GRID], kind = 'storm', R = r(4);
+      const r = k => this.hash(i * 7 + k, j * 13 - k), first = i === 0 && j === 0, T = this.T, wild = !!T && !!T.net; let a = [(i + (r(1) - .5) * .5) * GRID, (j + (r(2) - .5) * .5) * GRID], kind = 'storm', R = r(4);
       if (first) { const h = this.ahead; a = [cos(h) * 4200, sin(h) * 4200]; R = .3; }   // the first storm stands ahead of the start
       else { const f = CELL.storm.R[1]; if (r(3) > .74 || hypot(...a) < f + 1500 || hypot(a[0] - cos(this.ahead) * 4200, a[1] - sin(this.ahead) * 4200) < f + 1400) return null; const b = a[0] * SUNX + a[1] * SUNY; if (b > 0 && abs(a[0] * SUNY - a[1] * SUNX) < f * 1.2) return null; }
-      const x = this.from[0] + a[0], y = this.from[1] + a[1], z = wild ? T.land(x, y, 0, 2) : T ? this.from2 ||= T.z[0] : 0, high = wild && T.Q ? T.Q.mtn : 0, dry = wild && T.Q ? T.Q.des : 0;
+      const x = this.from[0] + a[0], y = this.from[1] + a[1], z = wild ? T.net.land(x, y, 0, 2) : T ? this.from2 ||= T.z[0] : 0, high = wild ? T.net.Q.mtn : 0, dry = wild ? T.net.Q.des : 0;
       if (!first) { const q = r(5); kind = high > .45 ? q < .50 ? 'snow' : q < .75 ? 'storm' : q < .88 ? 'fog' : 'rain' : dry > .5 ? 'storm' : q < .40 ? 'storm' : q < .70 ? 'rain' : 'fog'; }
       const C = CELL[kind], low = max(z, 0); return { kind, C, a, R: lerp(C.R[0], C.R[1], R), foot: C.foot ? max(C.foot, low + 480) : 0, top: C.foot ? C.top + (r(6) - .5) * 300 : low + C.top, light: C.light, said: false };
     }

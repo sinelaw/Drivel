@@ -35,7 +35,7 @@
     }
     add(kind, p, v, size, a, life, grow = 0) { const o = this.L[this.k]; this.k = (this.k + 1) % this.N; o.kind = kind; o.t = 0; o.p = p; o.v = v; o.s = size; o.a = a; o.life = life; o.grow = grow; o.r = random(); }
     /* how high the sea stands at a place on the map */
-    level(x, y) { return this.sea.level(x, y, -this.T.surface(x, y), this.time); }
+    level(x, y) { return this.sea.level(x, y, -this.T.net.surface(x, y), this.time); }
 
     /* what the car does to the water, for a slice of time */
     stir(car, dt) {

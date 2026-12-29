@@ -30,14 +30,15 @@
     return { Z, X, Y };
   });
 
-  function open(T) {
-    const seed = T.seed || 1, cells = new Map();
+  /* T: the track, net: its roads */
+  function open(T, net) {
+    const seed = net.seed || 1, cells = new Map();
     const hash = (i, j) => { let h = Math.imul(i + 11, 374761393) + Math.imul(j + 5, 668265263) + Math.imul(seed, 1274126177) | 0; h = Math.imul(h ^ h >>> 13, 1274126177); return ((h ^ h >>> 16) >>> 0) / 4294967296; };
     const wave = (x, j) => { const i = floor(x), t = smooth(0, 1, x - i); return lerp(hash(i, j), hash(i + 1, j), t); };
     /* On the road network a place is known by its road and how far along it is, because the numbers of nodes are used again for other roads. Byroads are narrower and more worn. */
-    const run = s => T.runOf(floor(s / DS)), half = s => T.hw[floor(s / DS)], worn = T.worn;
+    const run = s => net.runOf(floor(s / DS)), half = s => T.hw[floor(s / DS)], worn = net.worn;
     /* good and bad stretches a few hundred metres long */
-    const age = s => { const q = run(s); return clamp((AGE[T.zone(s).k] ?? 0.6) * (q && q.cls ? 1.25 : 1) * (0.25 + 1.15 * (q ? wave((s - q.i0 * DS) / 210, 901 + q.salt | 0) : wave(s / 210, 901))), 0, 1); };
+    const age = s => { const q = run(s); return clamp((AGE[net.zone(s).k] ?? 0.6) * (q && q.cls ? 1.25 : 1) * (0.25 + 1.15 * (q ? wave((s - q.i0 * DS) / 210, 901 + q.salt | 0) : wave(s / 210, 901))), 0, 1); };
     /* the list for one cell. kind 0: pothole, 1: patch, 2: cracked and sunken, 3: a single crack. l, w: length and width. z: height of its middle */
     const cell = c => {
       const s0 = c * CELL, R = run(s0), id = R ? R.salt + c - R.i0 * DS / CELL : c; const old = cells.get(id); if (old && old.c === c) return old; if (cells.size > 600) cells.clear();

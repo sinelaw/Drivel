@@ -22,7 +22,7 @@ for (const s of CARS) for (const k of [0, 0.25]) {
 for (const t of ['forest', 'stunt', 'drift', 'endless']) {
   const T = Track.build(t, 3), out = []; let n = 0;
   for (const s of [CARS[1], CARS[4]]) for (const [d, at] of [[0, 200], [6, 700], [-9, 1100], [99, 500], [-99, 900]]) for (const p of ['roof', 'left side', 'right side']) {
-    const S = T.safe((T.start || 0) + at), i = Math.floor(S / T.ds || S / 2), side = Math.abs(d) < 50 ? d : Math.sign(d) * ((d > 0 ? T.wl : T.wr)[i] - s.wid * 0.6);
+    const S = T.safe((T.net ? T.net.start : 0) + at), i = Math.floor(S / T.ds || S / 2), side = Math.abs(d) < 50 ? d : Math.sign(d) * ((d > 0 ? T.wl : T.wr)[i] - s.wid * 0.6);
     const r = lay(s, T.ground, c => T.place(c, S, side), POSE[p], T.walls); n++; if (r.up === null || r.moved > 8) out.push(`${s.id} ${p} at ${S.toFixed(0)} m, ${side.toFixed(0)} m aside: ${r.up}, moved ${r.moved.toFixed(1)}, up ${r.c.upright()[2].toFixed(2)}`);
   }
   ok(`${t}: ${n} cars righted where they lay`, !out.length, out.join('; '));

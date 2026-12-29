@@ -3,12 +3,12 @@ const { Car } = require('../js/physics.js'), CARS = require('../js/cars.js'), Tr
 const ok = (n, c, x = '') => { if (!c) bad++; console.log(c ? 'ok  ' : 'FAIL', n, x); };
 /* Drives for some seconds. pace: what the slider says at each moment */
 function drive(track, id, secs, pace) {
-  const T = Track.build(track, 3), c = new Car(CARS.find(c => c.id === id), T.ground), L = {}; c.grip = T.def?.grip || 1; c.aids.esc = pace(0) <= Track.WILD; T.place(c, T.start ?? T.length - 14, 0); const d = Track.pilot(T, c, 0.92, pace(0)), r = { km: 0, off: 0, wall: 0, spin: 0, slide: 0, rescued: 0, loose: 0 }; let lost = 0, idle = 0, post = c.p.slice(); d.find(false);
+  const T = Track.build(track, 3), c = new Car(CARS.find(c => c.id === id), T.ground), L = {}; c.grip = T.def?.grip || 1; c.aids.esc = pace(0) <= Track.WILD; T.place(c, T.net ? T.net.start : T.length - 14, 0); const d = Track.pilot(T, c, 0.92, pace(0)), r = { km: 0, off: 0, wall: 0, spin: 0, slide: 0, rescued: 0, loose: 0 }; let lost = 0, idle = 0, post = c.p.slice(); d.find(false);
   for (let i = 0; i < secs * 1000; i++) {
     if (i % 16 === 0) { const p = d.towards(pace(i / 1000), 0.016); if (p !== null) d.setPace(p); } if (i % 5 === 0) d.drive(0.005); c.step(0.001); if (i % 2 === 0) r.wall = Math.max(r.wall, T.walls(c));
     if (i % 10) continue; T.locate(c.p[0], c.p[1], 11, L, c.p[2]); if (T.rib[L.i] && !L.rib) r.loose++;
     lost = c.speed < 2 && i > 4000 || c.R[8] < 0.35 ? lost + 0.03 : Math.abs(L.d) > T.hw[L.i] + 3 ? lost + 0.01 : 0; if (Math.hypot(c.p[0] - post[0], c.p[1] - post[1]) > 30) { post = c.p.slice(); idle = 0; } else idle += 0.01; if (lost > (pace(0) > Track.WILD ? 7 : 12) || idle > (pace(0) > Track.WILD ? 6 : 10)) { lost = idle = 0; r.rescued++; T.place(c, T.safe(L.s), 0); d.find(false); }          /* as the game does */
-    r.km += c.speed * 1e-5; if (Math.abs(L.d) > T.hw[L.i] + 0.5) r.off += 0.01; const b = Math.abs(Math.atan2(c.vb[1], c.vb[0])); if (c.speed > 6 && b > 0.2) r.slide += 0.01 / secs; if (c.speed > 3 && b > 1.6) r.spin += 0.01; if (T.endless) { T.ensure(c.p[0], c.p[1], 300); if (i % 20000 === 0) T.sweep(c.p[0], c.p[1]); }
+    r.km += c.speed * 1e-5; if (Math.abs(L.d) > T.hw[L.i] + 0.5) r.off += 0.01; const b = Math.abs(Math.atan2(c.vb[1], c.vb[0])); if (c.speed > 6 && b > 0.2) r.slide += 0.01 / secs; if (c.speed > 3 && b > 1.6) r.spin += 0.01; if (T.endless) { T.net.ensure(c.p[0], c.p[1], 300); if (i % 20000 === 0) T.net.sweep(c.p[0], c.p[1]); }
   }
   r.end = c.speed * 3.6; r.kmh = r.km / secs * 3600; r.clean = r.off < 1 && r.wall < 1 && r.spin === 0; return r;
 }

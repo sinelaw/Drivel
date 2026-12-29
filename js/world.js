@@ -70,7 +70,7 @@
     /* kerbs */
     const seg = 4;
     for (const s of [-1, 1]) strip(N * seg, 5, (r, c) => {
-      const f = r / seg, i = floor(f) % N, u = f - floor(f), j = (i + 1) % N, hw = lerp(T.hw[i], T.hw[j], u), cc = s > 0 ? c : 4 - c, d = s * (hw - 0.02 + cc / 4 * 1.32), K = s > 0 ? T.kl : T.kr, a = pos(i, d, 0), b = pos(j, d, 0);
+      const f = r / seg, i = floor(f) % N, u = f - floor(f), j = (i + 1) % N, hw = lerp(T.hw[i], T.hw[j], u), cc = s > 0 ? c : 4 - c, d = s * (hw - 0.02 + cc / 4 * 1.32), K = s > 0 ? T.ring.kl : T.ring.kr, a = pos(i, d, 0), b = pos(j, d, 0);
       const red = floor(r * T.ds / seg / 1.5) % 2, skip = min(K[i], K[j]) < 0.12 || T.rib[i];
       return { p: [lerp(a[0], b[0], u), lerp(a[1], b[1], u), T.height(i, u, d) + 0.012], c: red ? [0.62, 0.045, 0.03] : [0.80, 0.78, 0.73], skip };
     }, paint);
@@ -81,7 +81,7 @@
     for (const s of [-1, 1]) strip(N, f.length + 2, (r, c) => {
       const i = r % N, cc = s > 0 ? c : f.length + 1 - c, wall = s > 0 ? T.wl[i] : T.wr[i], hw = T.hw[i]; let d, z;
       if (cc < f.length) { d = hw + (wall + 0.4 - hw) * f[cc]; z = T.vis(i, 0, s * d) - 0.002; } else { d = wall + (cc === f.length ? 4 : 11); const p = pos(i, s * d, 0); z = cc === f.length ? T.vis(i, 0, s * (wall + 0.4)) : land(p[0], p[1]).z - 0.15; }
-      const p = pos(i, s * d, z), g = (s > 0 ? T.gl[i] : T.gr[i]) * smooth(4, 5, d - hw) * (d < wall + 1 ? 1 : 0), t = tone(p[0], p[1]), m = d < wall ? 1.12 : 1, n = 0.92 + 0.16 * noise(p[0], p[1]);
+      const p = pos(i, s * d, z), g = (s > 0 ? T.ring.gl[i] : T.ring.gr[i]) * smooth(4, 5, d - hw) * (d < wall + 1 ? 1 : 0), t = tone(p[0], p[1]), m = d < wall ? 1.12 : 1, n = 0.92 + 0.16 * noise(p[0], p[1]);
       return { p, c: [lerp(t[0] * m, 0.42 * n, g), lerp(t[1] * m, 0.365 * n, g), lerp(t[2] * m, 0.29 * n, g)], m: [0, d < wall - 0.2 ? 1 : 0, 0, lerp(t[3], 0.97, g)], u: [d / 4, r * T.ds / 4], skip: T.rib[i] };
     }, grassMat);
 
@@ -106,7 +106,7 @@
 
     /* tyre stacks in front of the barrier where cars arrive fastest */
     const tyres = []; const tg = new THREE.CylinderGeometry(0.33, 0.33, 0.98, 10); tg.rotateX(PI / 2);
-    for (let i = 0; i < N; i++) for (const s of [-1, 1]) if ((s > 0 ? T.gl[i] : T.gr[i]) > 0.8) for (const h of [0, 0.5]) { const w = (s > 0 ? T.wl[i] : T.wr[i]) + 0.55, p = pos(i, s * w, 0), a = pos(i + 1, s * w, 0), q = [lerp(p[0], a[0], h), lerp(p[1], a[1], h), T.height(i, h, s * w) + 0.52]; const b = floor((i * 2 + h * 2) / 8) % 2; tyres.push({ p: q, r: rnd() * 6, c: b ? [0.72, 0.70, 0.66] : [0.50, 0.04, 0.03] }); }
+    for (let i = 0; i < N; i++) for (const s of [-1, 1]) if ((s > 0 ? T.ring.gl[i] : T.ring.gr[i]) > 0.8) for (const h of [0, 0.5]) { const w = (s > 0 ? T.wl[i] : T.wr[i]) + 0.55, p = pos(i, s * w, 0), a = pos(i + 1, s * w, 0), q = [lerp(p[0], a[0], h), lerp(p[1], a[1], h), T.height(i, h, s * w) + 0.52]; const b = floor((i * 2 + h * 2) / 8) % 2; tyres.push({ p: q, r: rnd() * 6, c: b ? [0.72, 0.70, 0.66] : [0.50, 0.04, 0.03] }); }
     inst(tg, new THREE.MeshStandardMaterial({ roughness: 0.9 }), tyres, false);
 
     if (T.loops.length) stunts({ W, T, low, strip, pos, land, inst, steel, noise, M4 });
@@ -168,7 +168,7 @@
 
   /* The big jump: a ramp and a landing between concrete walls, nineteen buses side by side in the gap, and the road round it for slow cars */
   function leap({ T, W, strip, pos, deck, shellM, tubeM, inst, noise, low, DARK, WHITE, RED }) {
-    const j = T.big, N = T.N, B = 6.1, at = (x, d, h) => { const f = j.lip + x / T.ds, i = floor(f), u = f - i, a = pos((i + N) % N, d, T.z[(i + N) % N]), b = pos((i + 1 + N) % N, d, T.z[(i + 1 + N) % N]); return [0, 1, 2].map(k => lerp(a[k], b[k], u) + (k === 2 ? h : 0)); }, base = x => at(x, 0, 0)[2], up = x => T.lane(x, base(x)), CONC = [0.36, 0.355, 0.335], BLACK = [0.02, 0.02, 0.02], YEL = [0.72, 0.44, 0.02];
+    const j = T.ring.big, N = T.N, B = 6.1, at = (x, d, h) => { const f = j.lip + x / T.ds, i = floor(f), u = f - i, a = pos((i + N) % N, d, T.z[(i + N) % N]), b = pos((i + 1 + N) % N, d, T.z[(i + 1 + N) % N]); return [0, 1, 2].map(k => lerp(a[k], b[k], u) + (k === 2 ? h : 0)); }, base = x => at(x, 0, 0)[2], up = x => T.ring.lane(x, base(x)), CONC = [0.36, 0.355, 0.335], BLACK = [0.02, 0.02, 0.02], YEL = [0.72, 0.44, 0.02];
     const flat = deck.clone(); flat.polygonOffset = true; flat.polygonOffsetFactor = -2; flat.polygonOffsetUnits = -2; const posts = [];
     for (const [x0, x1] of [[-j.up, -0.001], [j.gap + 0.001, j.gap + j.down]]) {
       const rows = round2(x1 - x0), X = r => x0 + (x1 - x0) * r / rows, end = x0 < 0 ? x1 : x0;
@@ -182,7 +182,7 @@
     }
     inst(new THREE.BoxGeometry(0.09, 0.09, 0.84), tubeM, posts, false);
     /* the road round it */
-    { const fork = [...Array(N).keys()].map(i => T.aside(i)), wear = (r, d) => 0.085 * (0.9 + 0.16 * noise(r / 5, d)); const lane = deck.clone(); lane.roughness = 0.93; lane.metalness = 0; lane.polygonOffset = true; lane.polygonOffsetFactor = -1; lane.polygonOffsetUnits = -1;
+    { const fork = [...Array(N).keys()].map(i => T.ring.aside(i)), wear = (r, d) => 0.085 * (0.9 + 0.16 * noise(r / 5, d)); const lane = deck.clone(); lane.roughness = 0.93; lane.metalness = 0; lane.polygonOffset = true; lane.polygonOffsetFactor = -1; lane.polygonOffsetUnits = -1;
       strip(N, 7, (r, c) => { const i = r % N, d = -fork[i] + (c / 6 * 2 - 1) * 3.8, v = wear(r, d); return { p: pos(i, d, T.vis(i, 0, d) + 0.006), c: [v * 0.93, v, v * 1.05], skip: fork[i] < 2.3 }; }, lane);
       for (const s of [-1, 1]) strip(N, 2, (r, c) => { const i = r % N, d = -fork[i] + s * 3.55 + (c ? 0.07 : -0.07); return { p: pos(i, d, T.vis(i, 0, d) + 0.014), c: WHITE, skip: fork[i] < (s > 0 ? 10 : 2.6) }; }, flat); }
     /* a bus, long side along x, 3.05 m to the roof the wheels meet in js/track.js */
@@ -206,7 +206,7 @@
     const DARK = [0.050, 0.052, 0.058], WHITE = [0.80, 0.79, 0.76], RED = [0.62, 0.030, 0.012];
     const V = a => new THREE.Vector3(a[0], a[1], a[2]), Y = new THREE.Vector3(0, 1, 0), unit = new THREE.CylinderGeometry(1, 1, 1, low ? 7 : 10, 1, true);
     for (const q of T.loops) {
-      const rows = (q.b - q.a) * SUB, beams = [], at = (r, d, h) => { const i = min(q.a + floor(r / SUB), q.b - 1), u = r / SUB - (i - q.a); T.frame(i, u, F); return [0, 1, 2].map(k => F.p[k] + F.l[k] * d + F.n[k] * h); };
+      const rows = (q.b - q.a) * SUB, beams = [], at = (r, d, h) => { const i = min(q.a + floor(r / SUB), q.b - 1), u = r / SUB - (i - q.a); T.ring.frame(i, u, F); return [0, 1, 2].map(k => F.p[k] + F.l[k] * d + F.n[k] * h); };
       const cols = [-HW, -3.98, -3.98, -3.80, -3.80, -0.09, -0.09, 0.09, 0.09, 3.80, 3.80, 3.98, 3.98, HW], paint = [1, 1, 0, 0, 1, 1, 0, 0, 1, 1, 0, 0, 1, 1];
       strip(rows, cols.length, (r, c) => { const k = floor(c / 2), dash = k === 3 && floor(r / 6) % 2; return { p: at(r, cols[c], 0), c: k === 1 || k === 5 || dash ? WHITE : DARK }; }, deck).castShadow = true;
       const side = [[HW, 0], [HW, 0.42], [HW, 0.42], [HW + 0.16, 0.42], [HW + 0.16, 0.42], [HW + 0.16, -0.30], [HW + 0.16, -0.30], [0, -0.30]];
@@ -240,7 +240,7 @@
       const COL = [[0.45, 0.03, 0.02], [0.62, 0.61, 0.57], [0.03, 0.09, 0.17], [0.10, 0.11, 0.12], [0.05, 0.15, 0.09], [0.35, 0.37, 0.39], [0.50, 0.27, 0.05]], put = [];
       for (const j of T.jumps) { if (j.big) continue; const n = floor(j.gap / 1.95), rows = floor((2 * T.wl[j.lip]) / 4.75); for (let k = 0; k < n; k++) for (let r = 0; r < rows; r++) { const s = (k + 0.5) * j.gap / n / T.ds, i = (j.lip + floor(s)) % N, u = s - floor(s), d = (r - (rows - 1) / 2) * 4.7 + (noise(k * 7.3, r * 5.1 + j.k) - .5) * .25, a = pos(i, d, T.z[i]), b = pos(i + 1, d, T.z[(i + 1) % N]); put.push([[0, 1, 2].map(c => lerp(a[c], b[c], u)), atan2(T.ty[i], T.tx[i]) + PI / 2 + ((k + r) % 3 ? 0 : PI), COL[(k * 3 + r * 2 + j.k) % 7], (j.h - 0.3) / 1.24]); } }
       const m = new THREE.InstancedMesh(geo, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.28, metalness: 0.15, side: THREE.DoubleSide, envMapIntensity: 0.9 }), put.length), Q = new THREE.Quaternion(), K = new THREE.Color(); put.forEach(([p, y, c, h], i) => { m.setMatrixAt(i, M4.compose(new THREE.Vector3(...p), Q.setFromAxisAngle(new THREE.Vector3(0, 0, 1), y), new THREE.Vector3(1, 1, h))); m.setColorAt(i, K.setRGB(...c)); }); m.castShadow = m.receiveShadow = true; m.computeBoundingSphere(); W.add(m); }
-    if (T.big) leap({ T, W, strip, pos, deck, shellM, tubeM, inst, noise, low, DARK, WHITE, RED });
+    if (T.ring.big) leap({ T, W, strip, pos, deck, shellM, tubeM, inst, noise, low, DARK, WHITE, RED });
     /* catch fence */
     const fc = document.createElement('canvas'); fc.width = fc.height = 64; const f = fc.getContext('2d'); f.strokeStyle = '#d5d8da'; f.lineWidth = 3; f.beginPath(); f.moveTo(0, 0); f.lineTo(64, 64); f.moveTo(64, 0); f.lineTo(0, 64); f.stroke(); const ft = new THREE.CanvasTexture(fc); ft.wrapS = ft.wrapT = THREE.RepeatWrapping; ft.anisotropy = 4; const fence = new THREE.MeshLambertMaterial({ map: ft, transparent: true, depthWrite: false, side: THREE.DoubleSide, opacity: 0.55 }), poles = [];
     for (const s of [-1, 1]) { strip(N, 2, (r, c) => { const i = r % N, w = (s > 0 ? T.wl[i] : T.wr[i]) + 0.3, z = T.vis(i, 0, s * w); return { p: pos(i, s * w, z + (c ? 4.6 : 1.0)), u: [r * T.ds * 4, c * 14], skip: !T.jn[i] }; }, fence, false).renderOrder = 2; for (let i = 0; i < N; i += 3) if (T.jn[i]) { const w = (s > 0 ? T.wl[i] : T.wr[i]) + 0.34; poles.push({ p: pos(i, s * w, T.vis(i, 0, s * w) + 2.3) }); } }

@@ -29,7 +29,7 @@ The page loads its fonts from the internet.
 
 Every pull request is checked on GitHub: the cars against real figures, laps of every track, and the page in a browser (`.github/workflows/check.yml`). Run the driving part yourself with `node test/check.js`.
 
-`node tools/types.js` checks the types of the driving part (the car, its physics, the water, collisions, races and the driver's hands), the sound models, the wear of the road, the dials, and the drawing of the sea and the race course with [inty](https://github.com/sinelaw/inty), each file by itself and all of them together with the real car figures. What the game uses of three.js is described for it in `tools/types/three.d.js`, but the other files do not pass yet. It is a trial, and it does not run on GitHub.
+`node tools/types.js` checks the types of the driving part (the car, its physics, the water, collisions, races and the driver's hands), the circuits and the endless roads with the autopilot, the sound models, the wear of the road, the dials, and the drawing of the forest, the sky, the sea, the dive and the race course with [inty](https://github.com/sinelaw/inty), each file by itself and all of them together with the real car figures. What the game uses of three.js is described for it in `tools/types/three.d.js`, but the other files do not pass yet. It is a trial, and it does not run on GitHub.
 
 GitHub Pages publishes the `main` branch as it is, a minute or so after each change.
 

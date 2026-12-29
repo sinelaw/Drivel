@@ -29,8 +29,8 @@
     join() { this.going = true; this.cars.forEach((e, k) => this.ahead(e, 25 + 14 * k)); }
     ahead(e, far) {
       const T = this.T, p = this.player.car, L = {}; T.locate(p.p[0], p.p[1], 11, L, p.p[2]); if (!T.endless) { this.put(e, T.safe((L.s + far) % T.length)); return; }
-      const w = cos(p.yaw) * L.tx + sin(p.yaw) * L.ty < 0 ? -1 : 1, r = T.runOf(L.i), end = r && !r.kind ? (w > 0 ? r.i1 * 4 - L.s : L.s - r.i0 * 4) : 0; let s = L.s + w * far;
-      if (end < far + 30) this.as(e, () => { const x = p.p[0] + w * L.tx * far, y = p.p[1] + w * L.ty * far, q = {}; T.ensure(x, y, 300); T.locate(x, y, 11, q); s = q.s; }); this.put(e, s);
+      const w = cos(p.yaw) * L.tx + sin(p.yaw) * L.ty < 0 ? -1 : 1, r = T.net.runOf(L.i), end = r && !r.kind ? (w > 0 ? r.i1 * 4 - L.s : L.s - r.i0 * 4) : 0; let s = L.s + w * far;
+      if (end < far + 30) this.as(e, () => { const x = p.p[0] + w * L.tx * far, y = p.p[1] + w * L.ty * far, q = {}; T.net.ensure(x, y, 300); T.locate(x, y, 11, q); s = q.s; }); this.put(e, s);
     }
     /* Stand a car on the road, clear of all the others */
     put(e, s, d) {
@@ -39,7 +39,7 @@
       e.lost = e.idle = 0; e.post = [...c.p]; e.born = 0;
     }
     /* Turn a car to face along the course at a place on it, before it is put on the road there. Returns how far along the road that is. */
-    stand(c, h) { c.p = [h.x, h.y, h.z]; c.q = [cos(h.yaw / 2), 0, 0, sin(h.yaw / 2)]; c.rot(); this.T.ensure(h.x, h.y, 300); return this.T.locate(h.x, h.y, 11, {}).s; }
+    stand(c, h) { c.p = [h.x, h.y, h.z]; c.q = [cos(h.yaw / 2), 0, 0, sin(h.yaw / 2)]; c.rot(); this.T.net.ensure(h.x, h.y, 300); return this.T.locate(h.x, h.y, 11, {}).s; }
     clear(c) { return this.all.every(o => o.car === c || !o.car.p || hypot(c.p[0] - o.car.p[0], c.p[1] - o.car.p[1], c.p[2] - o.car.p[2]) > 6.5); }
     /* The weather, as the player's car has it. A new plan is made when the grip has changed enough to matter. */
     weather(c, plan, cap) {
@@ -64,7 +64,7 @@
       for (const e of this.cars) this.as(e, () => {
         const c = e.car, d = e.driver, L = e.at, wet = c.hull.sub > 0.25, gone = hypot(c.p[0] - p.p[0], c.p[1] - p.p[1]); e.born += dt; if (c.sea) c.sea.t = p.sea.t; if (![...c.p, ...c.v, ...c.o].every(Number.isFinite)) { c.reset(0, 0, 0); e.lost = 99; }
         /* On the endless roads they wait for a player who is behind, and hurry after one who is ahead. The speed they get from their engines. */
-        if (this.race && T.endless && gone > 200 && n25(this.tick)) T.ensure(c.p[0], c.p[1], 300);
+        if (this.race && T.endless && gone > 200 && n25(this.tick)) T.net.ensure(c.p[0], c.p[1], 300);
         const lead = (c.p[0] - p.p[0]) * cos(p.yaw) + (c.p[1] - p.p[1]) * sin(p.yaw), want = this.race ? this.race.pace(e) : !T.endless ? e.pace : clamp(0.75 - 0.2 * (e.seat - 1) / 4 - lead / 400, 0.25, 1), to = d.towards(want, dt); if (to !== null && (abs(to - d.pace) > 0.02 || to === want || T.endless)) { c.grip *= this.plan; d.setPace(to); c.grip /= this.plan; }
         c.rescue(dt); if (hypot(c.p[0] - e.post[0], c.p[1] - e.post[1]) > 25) { e.post = [...c.p]; e.idle = 0; } else e.idle += dt;
         e.lost = wet || c.righting && c.righting.t > 8 || !c.righting && c.speed < 1 || abs(L.d) > T.hw[L.i] + 3 || T.rib[L.i] && c.speed < 2 ? e.lost + dt : 0;
@@ -82,7 +82,7 @@
         const long = (c.spec.len + o.car.spec.len) / 2; if (bs < -long) continue; near.push({ gap: bs - long, e: side(o.car, bm), v: o.car.v[0] * tx + o.car.v[1] * ty, w: (c.spec.wid + o.car.spec.wid) / 2 + 0.45 });
       }
       /* how far the line lets it go to either side before the edge of the road */
-      const w = cos(c.yaw) * L.tx + sin(c.yaw) * L.ty < 0 ? -1 : 1, at = w * L.d - mine, junction = T.network && T.runOf(L.i)?.kind, room = max(0, T.hw[L.i] - c.spec.wid / 2 - 0.3), lo = junction || T.near?.[L.i] ? -0.5 : min(0, -room - at), hi = junction || T.near?.[L.i] ? 0.5 : max(0, room - at);
+      const w = cos(c.yaw) * L.tx + sin(c.yaw) * L.ty < 0 ? -1 : 1, at = w * L.d - mine, junction = T.net && T.net.runOf(L.i)?.kind, room = max(0, T.hw[L.i] - c.spec.wid / 2 - 0.3), lo = junction || T.near?.[L.i] ? -0.5 : min(0, -room - at), hi = junction || T.near?.[L.i] ? 0.5 : max(0, room - at);
       let hold = 99; const beside = near.filter(o => o.gap <= 0.5), soon = near.filter(o => o.gap <= 0.5 || o.gap < 6 + v * 0.25 || v > o.v && (o.gap - 2) / (v - o.v) < 3.5), free = x => x >= lo && x <= hi && soon.every(o => abs(x - o.e) > o.w - 0.01);
       /* the place across the road that is free of everyone, close to its line and to where it is */
       let want = null, cost = 1e9; for (const x of [0, ...soon.flatMap(o => [o.e + o.w, o.e - o.w])]) if (free(x) && beside.every(o => (x - o.e) * (mine - o.e) > 0)) { const q = abs(x - mine) + 0.5 * abs(x); if (q < cost) { cost = q; want = x; } }
