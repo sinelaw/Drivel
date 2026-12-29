@@ -26,10 +26,12 @@
   js/physics.js 33752 12533
   js/body.js 2633 1240
   js/hands.js 6299 2676
-  js/track.js 36797 13447
+  js/track.js 37453 13721
   js/drifter.js 7353 3126
   js/wear.js 17382 7082
-  js/roadgen.js 54860 20098
+  js/contact.js 8007 3241
+  js/rivals.js 10702 4348
+  js/roadgen.js 55858 20484
   js/nature.js 26469 10534
   js/grounddata.js 2811551 2117796
   js/ground.js 30504 11886
@@ -42,15 +44,15 @@
   js/people.js 24553 9487
   js/cardata.js 1993249 1021989
   js/interior.js 81036 27731
-  js/carmodel.js 28222 10562
+  js/carmodel.js 28328 10608
   js/engine.js 23682 9210
   js/offroad.js 5938 2541
   js/squeal.js 7086 3176
   js/cabin.js 3680 1795
   js/rain.js 9710 4166
-  js/audio.js 8705 3506
+  js/audio.js 10820 4167
   js/dial.js 7851 2864
-  js/main.js 59561 21470
+  js/main.js 62777 22462
 </script>
 <script>
 /* Fetches the game's files, shows how much has really arrived, and picks up where it stopped when the connection drops. */
@@ -129,6 +131,13 @@
   <fieldset id="tracks" data-in="track"><legend>Track</legend></fieldset>
   <p id="tnote" data-in="track"></p>
   <button id="anew" data-in="track" class="quiet" hidden>Start somewhere new</button>
+  <fieldset id="rivals" data-in="track"><legend>Other cars</legend>
+    <label class="plate"><input type="radio" name="rivals" id="rivals-0" value="0"><b>None</b></label>
+    <label class="plate"><input type="radio" name="rivals" id="rivals-1" value="1"><b>One</b></label>
+    <label class="plate"><input type="radio" name="rivals" id="rivals-3" value="3"><b>Three</b></label>
+    <label class="plate"><input type="radio" name="rivals" id="rivals-5" value="5"><b>Five</b></label>
+    <p>They are matched to your car, start when you do, and can be bumped and pushed.</p>
+  </fieldset>
   <fieldset id="weathers" data-in="weather"><legend>Weather</legend></fieldset>
   <fieldset id="cars" data-in="car"><legend>Car</legend></fieldset>
   <section id="spec" data-in="car" aria-live="polite"></section>

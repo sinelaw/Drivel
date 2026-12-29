@@ -14,9 +14,10 @@ body{font:400 16px/1.45 var(--font-text);color:var(--ivory);-webkit-user-select:
 body:not(.menu) #menu,#tabs{display:none}
 header p,#tnote,#spec p{margin:0;color:var(--sage)}header p{margin-top:var(--space-2)}
 fieldset{border:0;padding:0;margin:0}legend{font:400 20px/1 var(--font-title);padding:0 0 var(--space-3)}
-#tracks,#cars,#weathers{display:grid;gap:var(--space-2)}#tracks legend,#cars legend,#weathers legend{grid-column:1/-1}
+#tracks,#cars,#weathers,#rivals{display:grid;gap:var(--space-2)}#tracks legend,#cars legend,#weathers legend,#rivals legend{grid-column:1/-1}
 #tracks{grid-template-columns:repeat(2,1fr)}#tracks svg{width:58px;height:58px;margin:0 0 var(--space-2)}#tracks b{font-size:17px}
 #weathers{grid-template-columns:1fr 1fr}#weathers b{font-size:17px}#weathers span{display:block;font-size:14px;line-height:1.25}#weathers .plate:last-child{grid-column:1/-1}
+#rivals{grid-template-columns:repeat(4,1fr)}#rivals b{font-size:17px;text-align:center}#rivals p{grid-column:1/-1;margin:0;color:var(--sage);font-size:15px}
 #cars{grid-template-columns:1fr 1fr}#cars .plate{display:grid;grid-template-columns:26px 1fr;gap:0 var(--space-3);align-items:center;align-content:center}#cars .chip{grid-row:span 2}#cars b{font-size:17px}#cars span{font-size:14px;white-space:nowrap}
 #tnote{margin-top:calc(var(--space-3)*-1)}
 #spec p{margin-bottom:var(--space-4)}
