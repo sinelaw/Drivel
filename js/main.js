@@ -236,13 +236,13 @@
 
   /* draw the car where the physics put it */
   function pose() {
-    stand(car, model); model.tail.emissiveIntensity = car.in.brake > 0.05 ? 3.2 : soaked() ? 0.9 : 0.35; if (model.room) model.room.wheel.rotation.x = -car.steer * car.spec.steerRatio;
-    for (const o of views) { o.d = o.at ? camera.position.distanceTo(o.at) : 0; o.at = v3(...o.car.p); T.seat(o.seat); stand(o.car, o.model, o.d > 90); o.model.tail.emissiveIntensity = o.car.in.brake > 0.05 ? 3.2 : soaked() ? 0.9 : 0.35; } T.seat(0);
+    stand(car, model); model.tail.value = car.in.brake > 0.05 ? 3.2 : soaked() ? 0.9 : 0.35; if (model.room) model.room.wheel.rotation.x = -car.steer * car.spec.steerRatio;
+    for (const o of views) { o.d = o.at ? camera.position.distanceTo(o.at) : 0; o.at = v3(...o.car.p); T.seat(o.seat); stand(o.car, o.model, o.d > 90); o.model.tail.value = o.car.in.brake > 0.05 ? 3.2 : soaked() ? 0.9 : 0.35; } T.seat(0);
   }
   function stand(car, model, far) {
     const g = model.group, q = car.q; g.position.set(car.p[0], car.p[1], car.p[2]); g.quaternion.set(q[1], q[2], q[3], q[0]); model.under.visible = !far; if (!far) model.shade(car);
     car.w.forEach((w, i) => { const m = model.wheels[i]; m.hub.position.set(w.x, w.y, w.hub + w.c); m.hub.rotation.z = w.delta; m.spin.rotation.y = w.ang; m.dm.emissiveIntensity = Phys.smooth(430, 780, w.disc) * 2.4; });
-    model.rev.emissiveIntensity = car.gear < 0 ? 2 : 0;
+    model.rev.value = car.gear < 0 ? 2 : 0;
   }
   const sprayC = k => { const c = climate.p.cover, d = Nature.AIRU.dimA.value; return [0.80, 0.83, 0.85].map((v, i) => min(1, lerp(v, d.getComponent(i) * 1.7, c) * k)); }, lerp = (a, b, t) => a + (b - a) * t;
   function effects(dt) { spray(car, dt, true); for (const o of views) if (o.d < 80) spray(o.car, dt, false); marks.flush(); puffs.tick(dt); }
@@ -346,13 +346,13 @@
   }
 
   /* The mirrors show the road, the land, the car and its smoke. Grass, crowd, rain and trees in 3D are left out, and the smoke's dots are sized for the small picture. */
-  let mirrors = null; const unseen = (on, was) => { const N = world.nature, h = puffs.mat.uniforms.h; if (!on) { for (const o of was.off) o.visible = true; world.flat(false); h.value = was.h; return; } const off = world.unseen().concat(people ? people.group : [], dive ? dive.meshes : []).filter(o => o && o.visible); for (const o of off) o.visible = false; world.flat(true); const r = { off, h: h.value }; h.value = 200; return r; };
+  let mirrors = null; const unseen = () => { const h = puffs.mat.uniforms.h, was = h.value, off = world.unseen().concat(people ? people.group : [], dive ? dive.meshes : []).filter(o => o && o.visible); for (const o of off) o.visible = false; world.flat(true); h.value = 200; return () => { for (const o of off) o.visible = true; world.flat(false); h.value = was; }; };
   const ahead = new THREE.Vector3(); let prev = 0, slow = 0, frames = 0, took = 0, first = 0, tried = false, beat = false, gone = null;
   function render(dt) {
     if (T.endless && world.recentre(car.p)) camInit = camInit && opt.cam !== 3;
     if (mode === 'drive') { advance(dt); effects(dt); } pose(); cameraTick(dt); if (mode !== 'drive') climate.tick(dt, car.p); skyTick(dt); if (dive) sink(dt);
     if (mode === 'drive') { if (pilot && touch.ui) ghost(); if (world.line.visible) { driver.find(true); world.paintLine(driver.m, driver.v, car.speed); } if (!touch.ui) { gauges(); sight(dt); } else if (beat = !beat) gauges(); else sight(dt * 2); if (msgT > 0 && (msgT -= dt) <= 0) $('msg').classList.remove('on'); if (sound) sound.update(car, dt, opt.sound, opt.black ? body.loss : 0, opt.cam === 1, dive ? dive.under : 0); if (sound && views.length && opt.sound) { camera.getWorldDirection(ahead); sound.others(views.map(o => ({ car: o.car, d: o.d, x: clamp(((o.at.z - camera.position.z) * ahead.x - (o.at.x - camera.position.x) * ahead.z) / (o.d + 1) , -1, 1) })).sort((a, b) => a.d - b.d), low ? 1 : 2); } if (sound) { if (!roar) roar = new Sky.Voices(sound); roar.update(climate, world.sky, car.speed, opt.cam === 1); } }
-    world.tick(camera.position, dt, footprint()); if (people) people.tick(camera, v3(...car.p), dt); const room = model.group.visible && model.room && model.room.group.visible ? model.room : null; if (room) { model.group.updateMatrixWorld(true); room.light(model.group, world.sky.dir || Nature.SUN); Interior.live(room, car, opt.mph, dt); if (mirrors.room !== room) mirrors.fit(room); }
+    world.tick(camera.position, dt, footprint()); if (people) people.tick(camera, v3(...car.p), dt); const room = model.group.visible && model.room && model.room.group.visible ? model.room : null; if (room) { model.group.updateMatrixWorld(true); room.light(model.group, world.sky.dir || Nature.SUN); Interior.live(room, car, opt.mph, dt); if (mirrors.of !== room.group) mirrors.fit(room); }
     glare.draw(scene, camera, world.sky); if (room) mirrors.draw(scene, model.group, camera, unseen, level);
   }
   /* everything about the sea that depends on where the eye is. Below the surface no rain falls and the sun has no glare, and the headlamps show */

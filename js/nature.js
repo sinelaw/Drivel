@@ -192,6 +192,8 @@
       const U = this.mix.U; U.b.value = B.rays.texture; U.k.value = B.pick.texture; U.f.value = B.frame.texture; this.mix.run(B.glow.texture, null, 0, 0); r.autoClear = ac;
     }
   }
-  const Nature = { noise, SUN, SKY, AIR, AIRU, COVER, FOGGED, END, cells, LAKE, setLake, lakeD, mount, build, Glare };
+  /* a sheet to draw a picture on, c, and what draws on it, g */
+  const paper = (w, h) => { const c = document.createElement('canvas'), g = c.getContext('2d'); if (!g) throw new Error('no canvas to draw on'); c.width = w; c.height = h; return { c, g }; };
+  const Nature = { paper, noise, SUN, SKY, AIR, AIRU, COVER, FOGGED, END, cells, LAKE, setLake, lakeD, mount, build, Glare };
   window.Nature = Nature;
 })();

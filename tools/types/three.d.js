@@ -89,7 +89,7 @@
   clone: (this: Color) => Color, copy: (this: Color, c: Color) => Color, add: (this: Color, c: Color) => Color, sub: (this: Color, c: Color) => Color,
   multiply: (this: Color, c: Color) => Color, multiplyScalar: (this: Color, s: Number) => Color, lerp: (this: Color, c: Color, t: Number) => Color,
   lerpColors: (this: Color, a: Color, b: Color, t: Number) => Color, getHex: (this: Color, space?: String) => Number, getHexString: (this: Color, space?: String) => String,
-  equals: (this: Color, c: Color) => Boolean, fromArray: (this: Color, a: Number[] | Float32Array, offset?: Number) => Color, toArray: (this: Color) => Number[]
+  addScalar: (this: Color, Number) => Color, addScalar: (this: Color, Number) => Color, addScalar: (this: Color, Number) => Color, addScalar: (this: Color, Number) => Color, addScalar: (this: Color, Number) => Color, equals: (this: Color, c: Color) => Boolean, fromArray: (this: Color, a: Number[] | Float32Array, offset?: Number) => Color, toArray: (this: Color) => Number[]
 } */
 
 /** type Sphere = {
