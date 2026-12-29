@@ -17,13 +17,13 @@
         .replace('#include <normal_fragment_begin>', `float wxP=0.,sk=snowK; vec3 wxW=vRel+cameraPosition; vec2 wxQ=vec2(wxW.x,-wxW.z)+org;
           ${scuffed ? 'diffuseColor.rgb*=1.-.62*smoothstep(.50,.72,texture2D(poolT,wxQ/2.25).r*.62+texture2D(poolT,wxQ.yx/.5625).r*.38);' : ''}
           ${road ? `if(waterK+sk>0.){ float n=texture2D(poolT,wxQ/36.).r*.62+texture2D(poolT,wxQ.yx/9.+.31).r*.38; wxP=smoothstep(.52,.66,n)*poolK; diffuseColor.rgb*=1.-.45*wxP; roughnessFactor=mix(roughnessFactor,.05,wxP);
-            float w=sk*(.50+.42*smoothstep(.36,.60,n)); diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.72,.76,.82),w); roughnessFactor=max(mix(roughnessFactor,.62,w),flashK); }`
+            float w=sk*(.50+.42*smoothstep(.36,.60,n)); diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.72,.76,.82),w); roughnessFactor=mix(roughnessFactor,.62,w); }`
           : `if(sk>0.){ float up=dot(normalize(vNormal),(viewMatrix*vec4(0.,1.,0.,0.)).xyz); diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.78,.82,.88)*(.88+.14*fract(sin(dot(floor(wxQ*6.),vec2(12.9,78.2)))*437.5)),sk*.93*smoothstep(.42,.78,abs(up))); }`}
           #include <normal_fragment_begin>`)
         .replace('#include <emissivemap_fragment>', road ? `if(wxP>0.){ vec3 n=vec3(0.,1.,0.); float D=length(vRel); if(rainK>0.&&D<26.) for(int k=0;k<2;k++){ vec2 g=wxQ*(k==0?3.1:4.3)+float(k)*7.7,c=floor(g),f=fract(g)-.5; float h=wxH(c),t=fract(wxT*1.5+h); f-=(vec2(wxH(c+3.),wxH(c+9.))-.5)*.4; float r=length(f),q=r-t*.42; n.xz+=f/(r+.02)*sin(q*46.)*exp(-abs(q)*22.)*(1.-t)*.55*rainK*(1.-D/26.)*vec2(1.,-1.); }
           normal=normalize(mix(normal,(viewMatrix*vec4(normalize(n),0.)).xyz,wxP)); }\n#include <emissivemap_fragment>` : '#include <emissivemap_fragment>')
         /* A dry road is too rough to mirror anything, so the light from all round does for what it reflects. Looking that up in the sky as well is one of the dearest things a frame does, and the road fills half of it. */
-        .replace('#include <lights_fragment_maps>', road ? 'iblIrradiance+=getIBLIrradiance(geometryNormal); if(waterK>0.)radiance+=getIBLRadiance(geometryViewDir,geometryNormal,material.roughness); else radiance+=iblIrradiance*RECIPROCAL_PI;' : '#include <lights_fragment_maps>');
+        .replace('#include <lights_fragment_maps>', road ? 'iblIrradiance+=getIBLIrradiance(geometryNormal); if(waterK>0.)radiance+=getIBLRadiance(geometryViewDir,geometryNormal,material.roughness)*(1.+flashK*vec3(1.8,2.2,2.9)); else radiance+=iblIrradiance*RECIPROCAL_PI;' : '#include <lights_fragment_maps>');
     };
   };
 
@@ -127,10 +127,10 @@
       const p = c.p, O = o.origin(); clock.value = c.t; if (dt > 0) turn();
       if (cam && (p.bolts > .5 || c.type === 'mixed') && dt > 0) { wait -= dt; if (wait < 0 && !hit.on) strike(cam); }
       let glow = 0; if (hit.on) { hit.t += dt; const t = hit.t, s = q => q < 0 ? 0 : min(1, q / .018) * exp(-q * 9); glow = (s(t) + .75 * s(t - hit.again)) * hit.pow * calm; flash = glow * hit.g; bolt.show(min(1, (s(t) + s(t - hit.again)) * 1.6) * (calm < 1 ? .5 : 1), cam ? cam.aspect : 1); if (t > 1) { hit.on = false; flash = glow = 0; bolt.show(0, 1); } }
-      const n = places(O); air(c.base, p, flash, c.sunK, n); ground(p); D.flash.value = glow; G.flashK.value = flash > 0 ? .55 : 0;               // a mirror-like road would show the steps in the bolt's shadows
+      const n = places(O); air(c.base, p, flash, c.sunK, n); ground(p); D.flash.value = glow; G.flashK.value = flash;                              // standing water mirrors the sky as it lights up
       G.org.value.set(((O[0] % 36) + 36) % 36, ((O[1] % 36) + 36) % 36);
-      /* the one light that casts shadows is the sun, or for an instant the bolt */
-      const lit = flash > .16; sunL.intensity = lit ? 4.2 * flash : p.sun * (p.cover ? 1 : o.sun0 / 5.2) * c.sunK; const [sr, sg, sb] = lit ? [.66, .76, 1] : p.sunC; sunL.color.setRGB(sr, sg, sb); out.dir = lit && hit.on ? hit.dir : o.sunDir; hemi.intensity = o.hemi0 * p.hemi + flash * 1.1;
+      /* The sun shines on through a flash, with its shadows and its glint in the water: turning that one light to the bolt and back made both jump. The clouds spread a flash over the whole sky, so it comes from all round, and most from the side of the bolt */
+      const sky = o.hemi0 * p.hemi, bright = flash * 2.6; sunL.intensity = p.sun * (p.cover ? 1 : o.sun0 / 5.2) * c.sunK; const [sr, sg, sb] = p.sunC; sunL.color.setRGB(sr, sg, sb); hemi.intensity = sky + bright; hemi.position.set(0, 1, 0).lerp(hit.dir, .7 * bright / (sky + bright));
       out.rays = p.rays * lerp(1, c.sunK, .85) * (1 - c.shade); if (p.cover < .05) out.haze = null; else { const f = x => { const y = x * .55, v = (y * (2.51 * y + .03)) / (y * (2.43 * y + .59) + .14); return clamp(v, 0, 1) ** (1 / 2.2); }; out.haze = hz.setRGB(f(p.murk[0]), f(p.murk[1]), f(p.murk[2])); out.mixH = p.cover; }
       const lk = lamp ? p.lamps : 0; A.wx.value.w = lk; if (lamp && lk) { A.lampP.value.copy(lamp.p); A.lampD.value.copy(lamp.d); A.lampU.value.copy(lamp.u); }
       const dim = A.dimA.value; light = [dim.x, dim.y, dim.z].map(v => lerp(.75, v, p.cover)); if (cam) rainfall.fall(cam, c, dt, inside, light);

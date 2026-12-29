@@ -122,7 +122,9 @@ class Car:
         for v, P in runs:
             P = smooth(P, 8, False) if len(P) > 2 else np.array(P, float); k, dirn = go[v]; q = np.zeros((len(P), 3)); q[:, at[v]] = P; q[:, k] = s.beside if v == 's' else s.TOP + .05 if v == 't' else -.1 if v == 'f' else s.L + .1
             for _ in range(900):
-                f = s.field(*q.T); q[:, k] += dirn * np.where(f > .0006, np.clip(f * .6, .0005, .03), 0)
+                f = s.field(*q.T)
+                if not (f > .0006).any(): break
+                q[:, k] += dirn * np.where(f > .0006, np.clip(f * .6, .0005, .03), 0)
             A.append(q)
         A = np.concatenate(A); l = np.r_[0, np.cumsum(np.linalg.norm(np.diff(A, axis=0), axis=1))]; t = np.linspace(0, l[-1], int(l[-1] / .008) + 2); q = np.stack([np.interp(t, l, A[:, k]) for k in range(3)], 1)
         for _ in range(12):
@@ -134,6 +136,9 @@ class Car:
             for a, b in zip(e[::2], e[1::2]):
                 if b - a > 2: s.line(v, np.array(LineString(q[a:b][:, at[v]]).simplify(.0005).coords), w, GAP, curved=False)
     def lamp(s, v, P, deep=.045, kind=1): s.lens.append((v, P, deep, kind))
+    def vent(s, v, P, deep=.03):
+        """an open recess with straight walls, for louvres. What is drawn in it lies on its floor"""
+        s.lens.append((v, P, deep, 3))
     def arch(s, d, z, amp, lip=.10):
         o = 0
         for dw, R, H, a in ((s.dF, s.RF, s.HF, amp[0]), (s.dR, s.RR, s.HR, amp[1])): r = hyp(d - dw, (z - H)); o = o + a * exp(-(np.maximum(r - R, 0) / lip) ** 1.6) * ss(H - .30, H - .05, z)
@@ -167,7 +172,7 @@ class Car:
         if fl.mean() > .5: I = I[:, ::-1]
         W = s.field(*P.T, full=True)[1]; W = np.clip(W - W.max(1, keepdims=True), -.12, 0); return s.pack(*s.glaze(P, N, W, I))
     def panes(s):
-        """what is cut out of the body: [view, outline, depth, kind]. kinds: 0 window, 1 clear lamp cover, 2 red lamp cover. Whatever is drawn on a window later, such as a pillar, stays body"""
+        """what is cut out of the body: [view, outline, depth, kind]. kinds: 0 window, 1 clear lamp cover, 2 red lamp cover, 3 an open recess, which gets no pane. Whatever is drawn on a window later, such as a pillar, stays body"""
         out = []
         for k, (v, kind, P, w, col, *_) in enumerate(s.art):
             if kind != 0 or col != '#0a0f13' or s.painted(v, P): continue
@@ -227,7 +232,7 @@ class Car:
                 for k in range(3):
                     e = (q[k], q[(k + 1) % 3])
                     if e[0] != e[1]: E[e] = E.get(e, 0) + 1
-            push = (lambda p, z: np.r_[p[:3] + np.array([1. if v == 'f' else -1., 0, 0]) * z, p[3:]]) if kind else (lambda p, z: np.r_[p[:3] - p[3:6] * z, p[3:]])
+            push = (lambda p, z: np.r_[p[:3] + np.array([1. if v == 'f' else -1., 0, 0]) * z, p[3:]]) if kind in (1, 2) else (lambda p, z: np.r_[p[:3] - p[3:6] * z, p[3:]])
             for (i, j), k in E.items():                                   # the edge of the sheet, all round
                 if (j, i) in E: continue
                 A, B = rep[i], rep[j]
@@ -235,12 +240,13 @@ class Car:
                 C, D = push(A, deep), push(B, deep); q = np.array([A, B, D, C]); nn = np.cross(q[1, :3] - q[0, :3], q[3, :3] - q[0, :3]); l = np.linalg.norm(nn)
                 if l < 1e-12: continue
                 q[:, 3:6] = nn / l; q[:, 6:9] = [.1, 0, 0]; add += [q[[0, 1, 2]], q[[0, 2, 3]]]
-            if kind: add += [np.array([np.r_[push(x, deep)[:3], [-1. if v == 'f' else 1., 0, 0], x[6:]] for x in T]) for T in G]   # what is drawn in the lamp lies behind its cover
+            if kind: add += [np.array([np.r_[push(x, deep)[:3], x[3:6] if kind == 3 else [-1. if v == 'f' else 1., 0, 0], x[6:]] for x in T]) for T in G]   # what is drawn in the lamp lies behind its cover
             if not kind and s.cabin:                                      # a window follows the cabin's own surface, without the fold where the cabin meets the body
                 def f(q):
                     C = s.parts(*q.T)[1]; return smax(smax(smax(C[0], C[1], s.r_c), C[2], s.r_cw), C[3], s.r_cw)
                 def slope(q, e=.002): g = np.stack([(f(q + np.eye(3)[k] * e) - f(q - np.eye(3)[k] * e)) / (2 * e) for k in range(3)], 1); return g, np.maximum((g ** 2).sum(1), .2)
                 q = G.reshape(-1, 9); mid = q[:, 1] < 1e-4; g, l = slope(q[:, :3]); q[:, :3] -= g * np.clip(f(q[:, :3]) / l, -.012, .012)[:, None]; q[mid, 1] = 0; g, _ = slope(q[:, :3]); g[mid, 1] = 0; q[:, 3:6] = g / np.linalg.norm(g, axis=1, keepdims=True)
+            if kind == 3: continue
             sink = .0015 if kind else .007; glass.append((np.array([[push(x, sink) for x in T] for T in G]), kind))
         def weld(T):
             F = T.reshape(-1, 9); k = np.c_[np.round(F[:, :3] * 5000), np.round(F[:, 3:6] * 12), np.round(F[:, 6:9] * 100)].astype(int); _, f, inv = np.unique(k, axis=0, return_index=True, return_inverse=True); i = inv.reshape(-1, 3)

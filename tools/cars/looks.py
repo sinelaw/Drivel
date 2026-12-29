@@ -25,6 +25,25 @@ def pod(c, y, z, r, deep=.05, at='f', col=(250, 252, 255), kind=4, ring=(196, 20
     d, x = (surf(c, -.1, y, z, (1, 0, 0))[0] + deep, -1.) if at == 'f' else (surf(c, c.L + .1, y, z, (-1, 0, 0))[0] - deep, 1.); p = np.array([d, y, z])
     c.trim.lathe(p, (x, 0, 0), [[-.01, r * 1.16], [.016, r * 1.16], [.020, r * 1.08], [.012, r * .98]], ring, 0, 22); c.trim.ball(p + [x * .004, 0, 0], (r * .45, r * .97, r * .97), (120, 134, 144) if kind == 4 else col, 3 if kind == 4 else kind, axis=(x, 0, 0), cap=.5, nu=22, nv=5)
     if kind == 4: c.trim.ball(p + [x * (r * .45 + .004), 0, 0], (.003, r * .46, r * .46), col, 4, axis=(x, 0, 0), cap=.5, nu=14, nv=2)
+def louvres(c, a, b, n, deep=.034, open=.30):
+    """slats in body colour across an open recess in the top. a, b: front and rear edge of the recess, each as (d, y inner, y outer). Each slat has its front edge tucked under the one before and its rear lip up, so from behind there is a dark gap under every lip"""
+    a, b = np.array(a, float), np.array(b, float); c.vent('t', rnd([(a[0], a[1]), (a[0], a[2]), (b[0], b[2]), (b[0], b[1])], .008), deep); step = (b[0] - a[0]) / n; W = np.linspace(0, 1, 5)
+    c.fill('t', outset(rnd([(a[0], a[1]), (a[0], a[2]), (b[0], b[2]), (b[0], b[1])], .008), .004), *HOLE)
+    D, Y = np.meshgrid(np.linspace(a[0] - .02, b[0] + .02, 40), np.linspace(min(a[1], b[1]) - .01, max(a[2], b[2]) + .01, 12), indexing='ij'); Z = np.full(D.shape, c.TOP + .05)
+    for _ in range(80):
+        f = c.field(D, Y, Z)
+        if f.max() < .0004: break
+        Z = Z - np.maximum(f * .7, 0)
+    from scipy.interpolate import RegularGridInterpolator
+    z = RegularGridInterpolator((D[:, 0], Y[0]), Z); up = lambda d, y: z(np.c_[np.full(len(y), d), y])
+    for k in range(n):
+        d0 = a[0] + step * (k + .02); d1 = d0 + step * (1.0 - open * .35); g = lambda d, h: (lambda e: (lambda y: np.c_[np.full(5, d), y, up(d, y) + h])(e[1] + .001 + (e[2] - e[1] - .002) * W))(a + (b - a) * (d - a[0]) / (b[0] - a[0]))
+        rise = lambda t: -.013 + .017 * t; q = [(t, rise(t)) for t in (0, .5, .9)] + [(.98, rise(.95)), (1., rise(.98) - .004), (.97, rise(.9) - .006)]
+        c.trim.grid([g(d0 + (d1 - d0) * t, h) for t, h in q], (255, 255, 255), 6); c.trim.grid([g(d0 + (d1 - d0) * t, rise(t) - .007) for t in (0, .97)], (3, 3, 4), 5, flip=True)
+def strip(c, P, r, deep, glow=(205, 6, 22), core=(255, 58, 78)):
+    """a brake light strip standing in its housing, deep behind the cover: a red bar with a brighter thread along its front. P: [y, z] points"""
+    P = smooth(P, 4, False); f = lambda out: np.c_[c.R0(P[:, 0], P[:, 1]) - deep + out, P]
+    c.trim.tube(f(0.), r, glow, 7, 6); c.trim.tube(f(r * .80), r * .42, core, 7, 4)
 def bucket(c, v, P, edge='#0b0d0f', inside='#23282d'):
     """the dark housing behind a clear lamp cover"""
     c.fill(v, P, edge, .06, 0); c.fill(v, outset(P, -.008), inside, .35, .35)

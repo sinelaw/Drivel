@@ -34,6 +34,8 @@ Measure these on the photograph and on the model:
 
 - Windows are holes with a pane set in, pillars have thickness, and a cabin shows behind the glass. A fill in the `GLASS` colour becomes such a window by itself. Leave paint, not only black trim, between the windows and the roof.
 - Lamps are a dark housing (`bucket()`), lamps standing in it (`pod()`) and a cover (`Car.lamp()`).
+- Tail light strips are red bars standing in a housing 5 cm deep (`strip()`), with a dim ring round its edge. Red that is not a little blue turns orange when the brakes light it.
+- Louvres are slats in body colour over an open recess (`louvres()`, `Car.vent()`).
 - Grilles are pressed in, with real bars. Bumpers, mirrors, handles, wipers and exhausts are separate trim parts.
 - Each car needs a face and a tail of its own. Those are what people look at most, and from behind most of all.
 
