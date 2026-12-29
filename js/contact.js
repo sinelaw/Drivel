@@ -33,7 +33,7 @@
   const speedAt = (car, r) => { const R = car.R, o = car.o, a = R[0] * o[0] + R[1] * o[1] + R[2] * o[2], b = R[3] * o[0] + R[4] * o[1] + R[5] * o[2], c = R[6] * o[0] + R[7] * o[1] + R[8] * o[2]; return [car.v[0] + b * r[2] - c * r[1], car.v[1] + c * r[0] - a * r[2], car.v[2] + a * r[1] - b * r[0]]; };
 
   class Pair {
-    constructor(a, b) { this.a = a; this.b = b; this.ha = a.hull ||= hull(a); this.hb = b.hull ||= hull(b); this.face = -1; this.on = false; this.hit = 0; this.rub = 0; this.where = [0, 0, 0]; }
+    constructor(a, b) { this.a = a; this.b = b; this.ha = a.shell ||= hull(a); this.hb = b.shell ||= hull(b); this.face = -1; this.on = false; this.hit = 0; this.rub = 0; this.where = [0, 0, 0]; }
     /* Push the two apart for a time dt, if they touch. hit: how fast they met, in the moment they do. rub: power lost in rubbing. Returns whether they touch. */
     step(dt) {
       const { a, b, ha, hb } = this; this.hit = this.rub = 0;
