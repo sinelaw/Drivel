@@ -52,6 +52,7 @@ Measure these on the photograph and on the model:
 | The shape kit, and shared lamps and finishes | `tools/cars/kit.py`, `tools/cars/looks.py` |
 | Paint, glass, wheels, and the cabin seen from outside | `js/carmodel.js` |
 | The driver's cabin, cut from the same body | `js/interior.js` |
+| Leather, chrome and other finishes, shapes for cabin parts, and the light in the cabin | `js/trim.js` |
 
 In the car files, d is metres back from the nose, y out from the middle and z up from the ground. Side drawings use (d, z), top ones (d, y), front and rear ones (y, z).
 
