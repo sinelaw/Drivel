@@ -44,7 +44,7 @@
   /* trim finishes: rough, metal, lamp glow, which glow (0 always, 1 brake, 2 reverse). The sixth is the body's own paint, which is not drawn as trim */
   const FIN = [[.12, 1, 0, 0], [.55, 0, 0, 0], [.07, .1, 0, 0], [.06, .35, 0, 0], [.06, 0, 1, 0], [.9, 0, 0, 0], [0, 0, 0, 0], [.07, 0, 1, 1], [.08, 0, 1, 2]];
 
-  function build(spec, colour, lite) {                              // lite: another car's, with drawings half as sharp
+  function build(spec, colour, sheet) {                             // sheet: pixels of its drawings along each side
     const s = spec, D = CarData[s.id], K = LOOK[s.id]; if (!D || !K) throw new Error(`no body for the car ${s.id}`); const KS = min(428, floor(SHEET / (D.L + .02))), L = D.L, hw = s.wid / 2, cg = s.cg, a = s.wheelbase * (1 - s.front), b = s.wheelbase * s.front, nose = a + D.over, g = new THREE.Group();
     const X = d => nose - d, Z = z => z - cg, dF = D.over, dR = D.over + s.wheelbase, [RF, RR] = D.arch;
 
@@ -56,7 +56,7 @@
     const { trim, one } = D; put(S, D, new Int8Array(raw(D.w)), null, [1, -1]); for (const o of [S, T]) { put(o, trim, null, inks(trim), [1, -1]); if (one) put(o, one, null, inks(one), [1]); }
     const geo = (o /*: Heap */, extra /*: { name: String, v: Number[], k: Number }[] */) => { const q = new THREE.BufferGeometry(); q.setAttribute('position', new THREE.Float32BufferAttribute(o.P, 3)); q.setAttribute('normal', new THREE.Float32BufferAttribute(o.N, 3)); for (const { name, v, k } of extra) q.setAttribute(name, new THREE.Float32BufferAttribute(v, k)); q.setIndex(o.I); return q; };
 
-    const low = matchMedia('(pointer: coarse)').matches, [mapA, mapB] = drawArt(D.art, (low ? 1024 : 2048) / (lite ? 2 : 1), KS), uTail = { value: .35 }, uRev = { value: 0 }, uIn = { value: 0 }, num = v => v.toFixed(4);
+    const low = matchMedia('(pointer: coarse)').matches, [mapA, mapB] = drawArt(D.art, sheet, KS), uTail = { value: .35 }, uRev = { value: 0 }, uIn = { value: 0 }, num = v => v.toFixed(4);
     const paint = new THREE.MeshPhysicalMaterial({ color: colour, roughness: K.rough, metalness: K.metal, clearcoat: 1, clearcoatRoughness: .03, envMapIntensity: 1.05 });
     const inBox = (q /*: Number[] | Null */) => q ? `(d>${num(q[0])}&&d<${num(q[1])}&&y>${num(q[2])}&&y<${num(q[3])}&&z>${num(q[4])}&&z<${num(q[5])})` : 'false';
     paint.onBeforeCompile = sh => {
