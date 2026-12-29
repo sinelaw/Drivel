@@ -275,7 +275,7 @@ function play(renderer) {
   function cameraTick(dt) {
     const R = car.R, p = car.p, v = car.speed, pt = (a) => v3(p[0] + R[0] * a[0] + R[1] * a[1] + R[2] * a[2], p[1] + R[3] * a[0] + R[4] * a[1] + R[5] * a[2], p[2] + R[6] * a[0] + R[7] * a[1] + R[8] * a[2]); let fov = 50; const H = car.hull, cam = mode === 'drive' ? opt.cam === 3 && H.under > 0 ? 0 : opt.cam : -1;   /* nobody on the shore can see a sunken car */
     model.inside(cam === 1); document.body.classList.toggle('inside', cam === 1); if (!fall) camera.up.set(0, 1, 0); const portrait = camera.aspect < 1;
-    if (cam === -1) { orbit += dt * 0.10; const wide = innerWidth > 760, r = portrait ? 8.6 : 6.9; ct.copy(v3(p[0], p[1], p[2] + 0.1)); cp.copy(v3(p[0] + cos(orbit) * r, p[1] + sin(orbit) * r, p[2] + 1.05)); fov = portrait ? 48 : 40; clear(0.4); camera.position.copy(cp); if (wide) camera.setViewOffset(innerWidth, innerHeight, -215, 0, innerWidth, innerHeight); else if (portrait) camera.setViewOffset(innerWidth, innerHeight, 0, innerHeight * 0.33, innerWidth, innerHeight); camera.lookAt(ct); camInit = false; }
+    if (cam === -1) { orbit += dt * 0.10; const wide = innerWidth > 760, r = portrait ? 8.6 : 6.9; ct.copy(v3(p[0], p[1], p[2] + 0.1)); cp.copy(v3(p[0] + cos(orbit) * r, p[1] + sin(orbit) * r, p[2] + 1.05)); fov = portrait ? 48 : 40; clear(0.4); camera.position.copy(cp); if (wide) camera.setViewOffset(innerWidth, innerHeight, -$('menu').offsetWidth / 2, 0, innerWidth, innerHeight); else if (portrait) camera.setViewOffset(innerWidth, innerHeight, 0, innerHeight * 0.33, innerWidth, innerHeight); camera.lookAt(ct); camInit = false; }
     else {
       camera.clearViewOffset();
       if (cam === 0) {
