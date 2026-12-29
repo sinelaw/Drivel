@@ -4,7 +4,9 @@
   const Track = root.Track || require('./track.js'), { min, max, abs, hypot, atan2 } = Math, clamp = (v, a, b) => v < a ? a : v > b ? b : v;
   /** function none<a>() => a | Null */
   const none = () => null;
-  const LAPS = [0, 1, 3, 5], KM = [0, 2, 5, 10], ROW = 13, LEAD = 14, AFTER = 500, COUNT = 5;      // metres between cars on an open road, from the first one to the line, and of road after the finish
+  /* How hard the others race: the first of them to the limit of the tyres and a little over it, each of the rest a little less. RAIN: how much of that they leave for a wet road.
+     NERVE: how much of its car's grip a driver counts on, where 0.92 is a careful one */
+  const HARD = 1.06, STEP = 0.04, RAIN = 0.4, NERVE = 1.04, CALM = 0.92, LAPS = [0, 1, 3, 5], KM = [0, 2, 5, 10], ROW = 13, LEAD = 14, AFTER = 500, COUNT = 5;      // metres between cars on an open road, from the first one to the line, and of road after the finish
 
   /* A course through the open roads: for each of its M points where it is and how far along, and the bends on the way */
   /** import type { Line } from "./roadgen.js" */
@@ -13,7 +15,7 @@
     /* size: 1 short, 2 medium, 3 long */
     constructor(T, field, size) {
       this.T = T; this.field = field; this.phase = 'grid'; this.t = -COUNT; const n = field.cars.length, net = T.net; this.laps = T.endless ? 0 : LAPS[size]; this.start = this.end = 0; this.length = this.laps * T.length;
-      this.cars = field.all.map(e => ({ e, mine: e === field.player, s: none(), m: 0, gone: 0, time: none(), off: 0, near: false })); field.race = this; field.going = false;
+      this.cars = field.all.map(e => ({ e, mine: e === field.player, s: none(), m: 0, gone: 0, time: none(), off: 0, near: false })); field.race = this; field.going = false; this.nerve(NERVE);
       if (net) {
         this.start = ROW * n + LEAD; this.length = KM[size] * 1000; this.course = net.course(field.player.car, this.start + this.length + AFTER); this.end = this.start + this.length;
         for (const q of this.cars) { q.gone = -LEAD - ROW * (q.mine ? n : q.e.seat - 1); q.m = this.index(q.gone + this.start); }
@@ -25,10 +27,11 @@
     index(d) { const c = this.course, A = c ? c.at : []; let a = 0, b = A.length - 1; while (b - a > 1) { const c = a + b >> 1; A[c] <= d ? a = c : b = c; } return a; }
     /* the spot on the course where a car was last, for putting it back */
     home(e) { const c = this.course, q = this.cars.find(q => q.e === e), m = c && q ? min(q.m, c.M - 2) : 0; return c && q ? { x: c.x[m], y: c.y[m], z: c.z[m], yaw: atan2(c.y[m + 1] - c.y[m], c.x[m + 1] - c.x[m]) } : null; }
+    nerve(margin) { for (const e of this.field.cars) { const d = e.driver; if (d) d.margin = margin; } }
     get held() { return this.phase === 'grid' || this.phase === 'count'; }
     begin() { if (this.phase === 'grid') { this.phase = 'count'; this.t = -COUNT; } }
-    /* how hard the others drive: each a little less than the one before, and an easy lap once they are home */
-    pace(e) { const q = this.cars[e.seat]; return q.time !== null ? 0.4 : 0.95 - 0.06 * (e.seat - 1); }
+    /* and an easy lap once they are home */
+    pace(e) { const q = this.cars[e.seat]; return q.time !== null ? 0.4 : HARD - STEP * (e.seat - 1) - RAIN * clamp((this.T.def.grip || 1) - e.car.grip, 0, 0.4); }
     /* How far a car has come. Laps are counted along the road, backwards too. On a course only the stretch around where it was is looked at, so that leaving it and joining it farther on gains nothing. */
     where(q) {
       const T = this.T, p = q.e.car.p, c = this.course;
@@ -52,7 +55,7 @@
     get place() { return this.order().indexOf(this.me) + 1; }
     get lap() { return clamp(Math.floor(this.me.gone / this.T.length) + 1, 1, this.laps); }
     get left() { return clamp(this.length - this.me.gone, 0, this.length); }
-    leave() { const net = this.T.net; this.field.race = null; if (net) for (const e of this.field.all) this.field.as(e, () => { net.follow(null); const d = e.driver; if (d) d.find(false); }); }
+    leave() { const net = this.T.net; this.field.race = null; this.nerve(CALM); if (net) for (const e of this.field.all) this.field.as(e, () => { net.follow(null); const d = e.driver; if (d) d.find(false); }); }
   }
   const api = { Race, LAPS, KM };
   root.Racing = api; if (typeof module !== 'undefined') module.exports = api;

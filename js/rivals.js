@@ -113,9 +113,9 @@
       for (const e of this.cars) this.as(e, () => {
         const c = e.car, d = e.driver, L = e.at; if (!d) return; const wet = c.hull.sub > 0.25, gone = hypot(c.p[0] - p.p[0], c.p[1] - p.p[1]); e.born += dt; const mine = c.sea, sea = p.sea; if (mine && sea) mine.t = sea.t; if (![...c.p, ...c.v, ...c.o].every(Number.isFinite)) { c.reset(0, 0, 0); e.lost = 99; }
         if (net && gone > 200 && n25(this.tick)) net.ensure(c.p[0], c.p[1], 300); if (net && !race && (this.tick / 20 + e.seat * 4) % 20 < 1) this.seek(e, dt * 20);
-        const want = race ? race.pace(e) : this.suit(e, dt), calm = !race && (e.wait || !!e.turn || d.hold < 1 && this.usual < 3), to = d.towards(want, dt); if (to !== null && (abs(to - d.pace) > 0.02 || to === want || T.endless)) { c.grip *= this.plan; d.setPace(to); c.grip /= this.plan; }
+        const want = race ? race.pace(e) : this.suit(e, dt), calm = !race && (e.wait || !!e.turn || d.hold < 1 && this.usual < 3), to = d.towards(want, dt, T.endless ? 0.01 : 0.03); if (to !== null) { c.grip *= this.plan; d.setPace(to); c.grip /= this.plan; }
         c.rescue(dt); if (hypot(c.p[0] - e.post[0], c.p[1] - e.post[1]) > 25) { e.post = [...c.p]; e.idle = 0; } else e.idle = calm ? 0 : e.idle + dt;
-        const over = c.righting; e.lost = wet || (over ? over.t > 8 : c.speed < 1 && !calm) || abs(L.d) > T.hw[L.i] + 3 || T.rib[L.i] && c.speed < 2 ? e.lost + dt : 0;
+        const over = c.righting; e.lost = wet || (over ? over.t > 8 : c.speed < 1 && !calm) || abs(L.d) > T.hw[L.i] + 3 && !d.slow || T.rib[L.i] && c.speed < 2 ? e.lost + dt : 0;
         if (T.endless && (!race && gone > LOST || wet && (e.lost > 7 || c.p[2] < -4 && gone > 60))) { T.seat(0); this.ahead(e, 420); } else if (e.lost > 7 || e.idle > 12) { const s = T.safe(L.s); T.seat(0); this.park(e, s); }
       });
     }
