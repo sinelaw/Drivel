@@ -268,7 +268,9 @@
     };
     /* A car put back on the road near a loop or a jump needs a run-up */
     const safe = s => { for (const f of [...T.loops.map(q => [q.a * ds, q.b * ds, 0]), ...jumps.map(j => [j.s, j.s + j.gap + 6, j.run])]) { const x = s - f[0], r = f[2] || 170; if (x > 60 - r && s < f[1] + 4) return (f[0] - r + T.length) % T.length; } return s; };
-    return Object.assign(T, { jumps, line, seat, locate, inGap, height, vis, ground, walls, place, speeds, safe, endless: false, steer: none(), pace: none(), net: none(),
+    /* where each corner of every car was last found, to go back to with them. Beside a loop two stretches of road are close to each other, and the wrong one is easily found */
+    const hints = some({ keep: () => seats.map(h => h.slice()), back: s => s.forEach((h, k) => seats[k].set(h)) });
+    return Object.assign(T, { hints, jumps, line, seat, locate, inGap, height, vis, ground, walls, place, speeds, safe, endless: false, steer: none(), pace: none(), net: none(),
       ring: some({ big, past, aside: beside, lane, frame, ribAt: rib, kl, kr, gl, gr }) });
   }
 
