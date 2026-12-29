@@ -73,6 +73,8 @@
 
   /* Builds the thunder for one bolt while the sound is still on its way: q.l and q.r hold it once it is ready. On a thread of its own, so that no frame waits
      for it; where a page may not have one, call step() every frame and it is made there, a millisecond or two at a time */
+  /** function none<a>() => a | Null */
+  const none = () => null;
   let hand = null, alone = false, n = 0; const jobs = new Map(), RATE = 24000;    // alone: there is no other thread to be had
   const hire = () => {
     try {
@@ -81,7 +83,7 @@
     } catch (e) { alone = true; }
   };
   const Thunder = { RATE, make: thunder,
-    order(r, side) { const q = { l: null, r: null, g: null, start: () => thunder(r, side) }; if (!hand && !alone) hire(); const w = hand; if (w) { jobs.set(++n, q); w.postMessage({ id: n, r, side }); } return q; },
-    step(q, ms = 1.5) { if (q.l || hand) return; const g = q.g ||= q.start(); for (const end = performance.now() + ms; performance.now() < end;) { const s = g.next(); if (s.done) { q.l = s.value.l; q.r = s.value.r; return; } } } };
+    order(r, side) { const q = { l: none(), r: none(), g: none(), start: () => thunder(r, side) }; if (!hand && !alone) hire(); const w = hand; if (w) { jobs.set(++n, q); w.postMessage({ id: n, r, side }); } return q; },
+    step(q, ms = 1.5) { if (q.l || hand) return; const g = q.g ?? q.start(); q.g = g; for (const end = performance.now() + ms; performance.now() < end;) { const s = g.next(), v = s.value; if (v) { q.l = v.l; q.r = v.r; return; } } } };
   root.Thunder = Thunder; if (typeof module !== 'undefined') module.exports = { thunder, Thunder };
 })(typeof window !== 'undefined' ? window : globalThis);

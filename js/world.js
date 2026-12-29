@@ -25,7 +25,7 @@
     const skyMat = new THREE.ShaderMaterial({ side: THREE.BackSide, depthWrite: false, uniforms: { ...Nature.AIRU, wet: { value: 0 }, lo: { value: 0 }, band: { value: 3.4 }, shaft: { value: 0 }, zen: { value: new THREE.Vector3() }, cloudD: { value: new THREE.Vector3() }, cloudL: { value: new THREE.Vector3() } }, vertexShader: 'varying vec3 d;void main(){d=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}', fragmentShader: Nature.SKY });
     const box = new THREE.Mesh(new THREE.SphereGeometry(50, 32, 24), skyMat), sky = new THREE.Scene(); sky.add(box);
     const cube = new THREE.WebGLCubeRenderTarget(low ? 512 : 1024, { type: THREE.HalfFloatType }), cc = new THREE.CubeCamera(0.1, 100, cube), pm = new THREE.PMREMGenerator(renderer);
-    const noi = { value: null }, dome = Weather.dome(scene, noi);
+    const noi = { value: null }, dome = Sky.dome(scene, noi);
     const sunL = new THREE.DirectionalLight(0xffe2b8, 3.4), hemi = new THREE.HemisphereLight(0xc9d2e2, 0x7a6f4c, 0.55); scene.add(sunL, sunL.target, hemi);
     sunL.castShadow = true; sunL.shadow.mapSize.setScalar(low ? 1536 : 2048); const sc = sunL.shadow.camera; sc.left = sc.bottom = -42; sc.right = sc.top = 42; sc.near = 10; sc.far = 330; sunL.shadow.bias = -0.0004; sunL.shadow.normalBias = 0.05;
     scene.fog = new THREE.Fog(0xffffff, 1, 0);   // read by the haze in nature.js
@@ -156,8 +156,8 @@
 
     /* weather: what it does to the ground. Everything else about it is in weather.js */
     const tint = (m, a, b, k, f = 1) => m.color.set(a).lerp(TC.set(b), k).multiplyScalar(f), TC = new THREE.Color(), soak = !!T.def.soaked;
-    Weather.ground(out.road, 'road', true); Weather.ground(grassMat, 'grass'); Weather.ground(boulder, 'stone'); Weather.ground(paint, 'paint', true);
-    out.sky = Weather.rig({ renderer, scene, U: nat.U, low, skyMat, dome, pm, sunL, hemi, sunDir, haze: 1, thick: 1, hemi0: 0.75, sun0: 5.2, cams: [[cc, sky], [eCam, eScene]], env: () => eCam.renderTarget.texture, seen: () => { nat.water.uniforms.cube.value = eCam.renderTarget.texture; },
+    Sky.ground(out.road, 'road', true); Sky.ground(grassMat, 'grass'); Sky.ground(boulder, 'stone'); Sky.ground(paint, 'paint', true);
+    out.sky = Sky.rig({ renderer, scene, U: nat.U, low, skyMat, dome, pm, sunL, hemi, sunDir, haze: 1, thick: 1, hemi0: 0.75, sun0: 5.2, cams: [{ eye: cc, scene: sky }, { eye: eCam, scene: eScene }], env: () => eCam.renderTarget.texture, seen: () => { nat.water.uniforms.cube.value = eCam.renderTarget.texture; },
       wet: (p, w) => { lawn.snow(p.snow); const r = out.road, s = soak ? 1 - w : 0; r.roughness = lerp(lerp(0.93, 0.24, w), 0.20, s); tint(r, 0xdde6f4, 0x8f949a, w).lerp(TC.set(0x7d8288), s); r.envMapIntensity = lerp(lerp(0.4, 0.9, w), 0.75, s); for (const m of [grassMat, boulder, ...lawn.mats]) tint(m, 0xffffff, 0xd2d8cc, w, 1.35); } });
     out.dispose = () => { lawn.dispose(); scene.traverse(o => { if (o.geometry) o.geometry.dispose(); for (const m of [].concat(o.material || [])) { for (const k in m) if (m[k] && m[k].isTexture) m[k].dispose(); for (const k in m.uniforms) { const v = m.uniforms[k].value; if (v && v.isTexture) v.dispose(); } m.dispose(); } if (o.isInstancedMesh) o.dispose(); }); out.sky.dispose(); eCam.renderTarget.dispose(); pm.dispose(); if (sunL.shadow.map) sunL.shadow.map.dispose(); };
     /* what a mirror leaves out: see Interior.Mirrors */

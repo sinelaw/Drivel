@@ -66,7 +66,7 @@
       };
     };
     class Shell {
-      constructor(o, sr) { this.part = new Part(sr); const plate = s => ({ s, T: [], make: sheet(sr, s, o.soft, o.room) }); this.roof = o.roof ? plate(o.roof) : null; this.screen = plate(o.screen); this.rake = o.screen.rake; }
+      constructor(o, sr) { const { roof } = o; this.part = new Part(sr); const plate = s => ({ s, T: [], make: sheet(sr, s, o.soft, o.room) }); this.roof = roof ? plate(roof) : null; this.screen = plate(o.screen); this.rake = o.rake; }
       hit({ s, T, make }, rain, up, along, n) {
         if (T.length < 8) T.push(make());                                       // one a block, so that the audio thread never stalls
         const L = slope(rain); for (let k = this.part.due(SOME, n); k > 0; k--) { if (!draw(L)) continue; const w = weigh(L, SOME, 1 / (s.a * s.b), up, along); if (!w) continue; const t = T[random() * T.length | 0], p = w * kilos(D) * v; this.part.add(t[0], t[1], random() * n | 0, p, p); }
@@ -75,7 +75,7 @@
     }
     /* loud: game units for a pascal. shell: the sheets of a car (see cabin.js) to hear the rain from inside it, null for the ground around it */
     class Rain {
-      constructor(o, sr) { this.ground = o.shell ? null : new Ground(sr); this.shell = o.shell ? new Shell(o.shell, sr) : null; this.loud = o.loud; }
+      constructor(o, sr) { const { shell } = o; this.ground = shell ? null : new Ground(sr); this.shell = shell ? new Shell(shell, sr) : null; this.loud = o.loud; }
       block(l, r, q) { this.ground?.block(l, r, q); this.shell?.block(l, r, q); for (let i = 0; i < l.length; i++) { l[i] *= this.loud; if (r) r[i] *= this.loud; } }
     }
     if (typeof registerProcessor === 'function') registerProcessor('rain', class extends AudioWorkletProcessor {
