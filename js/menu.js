@@ -10,9 +10,9 @@
   const saveKept = (k, v) => { try { localStorage.setItem('drivel.' + k, JSON.stringify(v)); } catch (e) { } };
   const coarse = matchMedia('(pointer: coarse)').matches, low = coarse || (navigator.hardwareConcurrency || 8) <= 4;
   /* feel: the keyboard steering sliders. kept: the player's own choice of aids while a drift car has them off. skies: set once the changing weather has been offered. wet: how rain was kept before there was other weather */
-  const opt = Object.assign({ car: 'mx5', track: 'forest', auto: true, abs: true, tc: true, esc: true, line: false, weather: '', sound: true, mph: false, tele: true, cam: 0, fx: true, black: true, rivals: 0, race: 0, count: 3, size: 2, feel: { ...Hands.USUAL }, kept: none(), skies: 0, wet: false }, loadKept('opt', {}));
+  const opt = Object.assign({ car: 'mx5', track: 'forest', auto: true, abs: true, tc: true, esc: true, line: false, weather: '', sound: true, mph: false, tele: true, cam: 0, fx: true, black: true, rivals: 0, race: 0, mates: -1, count: 3, size: 2, feel: { ...Hands.USUAL }, kept: none(), skies: 0, wet: false }, loadKept('opt', {}));
   if (!Weather.TYPES[opt.weather]) opt.weather = opt.wet ? 'rain' : 'clear'; opt.wet = false; if (!opt.skies) { opt.skies = 1; if (opt.weather === 'clear') opt.weather = 'mixed'; saveKept('opt', opt); }
-  if (!Track.TRACKS.some(t => t.id === opt.track)) opt.track = 'forest'; if (!CARS.some(c => c.id === opt.car)) opt.car = 'mx5'; if (![0, 1, 3, 5].includes(opt.rivals)) opt.rivals = 0; if (![1, 2, 3].includes(opt.race) || !opt.rivals) opt.race = 0; if (![1, 3, 5].includes(opt.count)) opt.count = 3; if (![1, 2, 3].includes(opt.size)) opt.size = 2; opt.count = opt.rivals || opt.count; opt.size = opt.race || opt.size; if (opt.race) opt.race = opt.rivals = 0;          // a race is only ever by choice: each visit starts without one
+  if (!Track.TRACKS.some(t => t.id === opt.track)) opt.track = 'forest'; if (!CARS.some(c => c.id === opt.car)) opt.car = 'mx5'; if (![0, 1, 3, 5].includes(opt.rivals)) opt.rivals = 0; if (![1, 2, 3].includes(opt.race) || !opt.rivals) opt.race = 0; if (![1, 3, 5].includes(opt.count)) opt.count = 3; if (![1, 2, 3].includes(opt.size)) opt.size = 2; if (![0, 1, 3, 5].includes(opt.mates)) opt.mates = opt.race ? 0 : opt.rivals; opt.race = 0; opt.rivals = opt.mates;          // a race is only ever by choice: each visit starts roving
   const hands = new Hands(), hex = c => c.toString(16).padStart(6, '0'), label = n => { const e = $(`races-${n}`).nextElementSibling; if (!e) throw new Error('no label'); return e; }, weatherOf = () => Weather.TYPES[opt.weather] || { name: '', note: '' };
 
   /* each track shows its own outline, drawn from the points it is built from */
@@ -24,11 +24,11 @@
   const RESULT = { mx5: 6.6, ctr: 5.9, gt3: 3.5, gtr: 3.2, sup: 2.9, drf: 5.9, mus: 6.6, cin: 14.5 };                       // 0-100 km/h as measured in test/validate.js
   const carOf = () => CARS.find(c => c.id === opt.car) || CARS[0], trackOf = () => Track.TRACKS.find(t => t.id === opt.track) || Track.TRACKS[0];
   const showSpec = () => { const c = carOf(), swap = c.swap, kw = max(...c.engine.curve.map(([r, t]) => r <= c.engine.redline ? r * t / 9549 : 0)); $('spec').innerHTML = `<p>${c.blurb} ${swap ? 'Based on the ' + c.basis + ', with ' + swap + '.' : 'Built from ' + c.basis + ' figures.'}</p><dl><div><dt>Power</dt><dd>${Math.round(kw * 1.341)} hp</dd></div><div><dt>Weight</dt><dd>${c.mass - 80} kg</dd></div><div><dt>0–100 km/h</dt><dd>${RESULT[c.id]} s</dd></div><div><dt>Engine</dt><dd>${c.engineName}</dd></div></dl>`; };
-  /* Alone, with others or a race. How many cars and how far are kept for the next time, when they are not in use */
-  const drives = () => opt.race ? 'race' : opt.rivals ? 'others' : 'alone';
-  const showDrives = () => { const as = drives(), road = opt.track === 'endless'; $('drives-' + as).checked = $(`rivals-${opt.count}`).checked = $(`races-${opt.size}`).checked = true; $('rivals').hidden = as === 'alone'; $('races').hidden = as !== 'race';
+  /* Roving, with companions or alone, or racing. mates: how many companions. count, size: how many rivals, and how far. Each is kept while the other mode is on. rivals, race: what holds now */
+  const drives = () => opt.race ? 'race' : 'rove';
+  const showDrives = () => { const as = drives(), road = opt.track === 'endless'; $('drives-' + as).checked = $(`mates-${opt.mates}`).checked = $(`rivals-${opt.count}`).checked = $(`races-${opt.size}`).checked = true; $('mates').hidden = as === 'race'; $('rivals').hidden = $('races').hidden = as !== 'race';
     for (const n of [1, 2, 3]) { const l = Racing.LAPS[n], k = Racing.KM[n]; label(n).textContent = road ? opt.mph ? (k / 1.609344).toFixed(1) + ' mi' : `${k} km` : l === 1 ? '1 lap' : `${l} laps`; }
-    $('rnote').textContent = road ? 'It starts where you are. Flags and arrows show the way' : 'From the grid, when the lights go green'; $('prace').textContent = as === 'alone' ? 'Alone' : as === 'others' ? opt.count === 1 ? '1 other' : `${opt.count} others` : label(opt.size).textContent; };
+    $('prace').textContent = as === 'race' ? 'Racing' : 'Roving'; };
   /* the switches: the name of each, how it stands, and how to set it */
   const flags = [
     { id: 'oauto', on: () => opt.auto, set: v => { opt.auto = v; } }, { id: 'oabs', on: () => opt.abs, set: v => { opt.abs = v; } }, { id: 'otc', on: () => opt.tc, set: v => { opt.tc = v; } }, { id: 'oesc', on: () => opt.esc, set: v => { opt.esc = v; } },

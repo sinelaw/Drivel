@@ -65,7 +65,7 @@ function play(renderer) {
   const v3 = (x, y, z) => new THREE.Vector3(x - T.O[0], z, T.O[1] - y), v3of = p => v3(p[0], p[1], p[2]);
 
   /* menu */
-  $('drives').addEventListener('change', e => { const v = e.target.value, n = e.target.name; if (n === 'rivals') opt.count = Number(v); if (n === 'races') opt.size = Number(v); const as = n === 'drives' ? v : drives(); opt.rivals = as === 'alone' ? 0 : opt.count; opt.race = as === 'race' ? opt.size : 0; saveKept('opt', opt); syncMenu(); newField(); });
+  $('drives').addEventListener('change', e => { const v = e.target.value, n = e.target.name; if (n === 'mates') opt.mates = Number(v); if (n === 'rivals') opt.count = Number(v); if (n === 'races') opt.size = Number(v); const as = n === 'drives' ? v : drives(); opt.race = as === 'race' ? opt.size : 0; opt.rivals = opt.race ? opt.count : opt.mates; saveKept('opt', opt); syncMenu(); newField(); });
   /* Other cars or another race: on a circuit everyone goes to the grid, on the endless roads it starts from here */
   const newField = () => { if (mode === 'pause' && (T.endless || !opt.race)) { callUp(); const field = others; if (opt.race) setRace(); else if (field) field.join(); } else { spawn(); mode = 'menu'; invite(); } };
   /* A drift car comes with traction and stability control off. The driver's own choice returns with the next car. */

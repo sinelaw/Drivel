@@ -32,7 +32,7 @@
   js/drifter.js 7773 3290
   js/wear.js 17551 7136
   js/contact.js 8110 3275
-  js/rivals.js 12373 4985
+  js/rivals.js 14316 5657
   js/race.js 5641 2410
   js/course.js 6549 2773
   js/nature.js 30519 12205
@@ -59,8 +59,8 @@
   js/rain.js 9987 4243
   js/audio.js 13859 5080
   js/dial.js 7903 2870
-  js/menu.js 9009 3686
-  js/main.js 68577 24457
+  js/menu.js 8900 3639
+  js/main.js 68621 24464
 </script>
 <script>
 /* Fetches the game's files, shows how much has really arrived, and picks up where it stopped when the connection drops. */
@@ -138,16 +138,16 @@
 <main id="menu" data-tab="track">
   <header><h1 class="title">Drivel</h1><p>Real tyre, suspension and engine physics.</p>
     <!-- phones show one section at a time, and these open them. Elsewhere all the sections stand below each other -->
-    <nav id="tabs" class="tabs" aria-label="Menu sections"><button data-tab="track" aria-current="true">Track<span id="ptrack"></span></button><button data-tab="race">Race<span id="prace"></span></button><button data-tab="car">Car<span id="pcar"></span></button><button data-tab="weather">Weather<span id="pweather"></span></button><button data-tab="setup">Setup<span>Controls</span></button></nav>
+    <nav id="tabs" class="tabs" aria-label="Menu sections"><button data-tab="track" aria-current="true">Track<span id="ptrack"></span></button><button data-tab="race">Mode<span id="prace"></span></button><button data-tab="car">Car<span id="pcar"></span></button><button data-tab="weather">Weather<span id="pweather"></span></button><button data-tab="setup">Setup<span>Controls</span></button></nav>
   </header>
   <fieldset id="tracks" data-in="track"><legend>Track</legend></fieldset>
   <p id="tnote" data-in="track"></p>
   <button id="anew" data-in="track" class="quiet" hidden>Start somewhere new</button>
-  <fieldset id="drives" data-in="race"><legend>Race</legend>
-    <label class="plate"><input type="radio" name="drives" id="drives-alone" value="alone"><b>Alone</b><span>The whole road to yourself</span></label>
-    <label class="plate"><input type="radio" name="drives" id="drives-others" value="others"><b>With others</b><span>They start when you do, and you can bump and push them</span></label>
-    <label class="plate"><input type="radio" name="drives" id="drives-race" value="race"><b>Race</b><span id="rnote"></span></label>
-    <div id="rivals" class="row" role="radiogroup" aria-labelledby="lrivals"><span id="lrivals">Other cars</span><label class="plate"><input type="radio" name="rivals" id="rivals-1" value="1"><b>1</b></label><label class="plate"><input type="radio" name="rivals" id="rivals-3" value="3"><b>3</b></label><label class="plate"><input type="radio" name="rivals" id="rivals-5" value="5"><b>5</b></label></div>
+  <fieldset id="drives" data-in="race"><legend>Mode</legend>
+    <label class="plate"><input type="radio" name="drives" id="drives-rove" value="rove"><b>Roving</b></label>
+    <label class="plate"><input type="radio" name="drives" id="drives-race" value="race"><b>Racing</b></label>
+    <div id="mates" class="row" role="radiogroup" aria-labelledby="lmates"><span id="lmates">Companions</span><label class="plate"><input type="radio" name="mates" id="mates-0" value="0"><b>0</b></label><label class="plate"><input type="radio" name="mates" id="mates-1" value="1"><b>1</b></label><label class="plate"><input type="radio" name="mates" id="mates-3" value="3"><b>3</b></label><label class="plate"><input type="radio" name="mates" id="mates-5" value="5"><b>5</b></label></div>
+    <div id="rivals" class="row" role="radiogroup" aria-labelledby="lrivals"><span id="lrivals">Rivals</span><label class="plate"><input type="radio" name="rivals" id="rivals-1" value="1"><b>1</b></label><label class="plate"><input type="radio" name="rivals" id="rivals-3" value="3"><b>3</b></label><label class="plate"><input type="radio" name="rivals" id="rivals-5" value="5"><b>5</b></label></div>
     <div id="races" class="row" role="radiogroup" aria-labelledby="lraces"><span id="lraces">Distance</span><label class="plate"><input type="radio" name="races" id="races-1" value="1"><b></b></label><label class="plate"><input type="radio" name="races" id="races-2" value="2"><b></b></label><label class="plate"><input type="radio" name="races" id="races-3" value="3"><b></b></label></div>
   </fieldset>
   <fieldset id="weathers" data-in="weather"><legend>Weather</legend></fieldset>
