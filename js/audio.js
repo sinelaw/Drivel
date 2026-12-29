@@ -66,6 +66,7 @@
       }
       for (const [car, p] of pack) if (p.on && !on.has(car)) { p.gain.gain.setTargetAtTime(0, t, 0.05); if ((p.rest = (p.rest || 0) + 1) > 20) { p.M.set('run', 0); p.on = false; } } else p.rest = 0;
     }
+    beep(go) { const A = this.ctx, o = A.createOscillator(), g = A.createGain(), t = A.currentTime; o.frequency.value = go ? 880 : 440; g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(0.16, t + 0.01); g.gain.setValueAtTime(0.16, t + (go ? 0.5 : 0.16)); g.gain.linearRampToValueAtTime(0, t + (go ? 0.6 : 0.2)); o.connect(g); g.connect(this.out); o.start(t); o.stop(t + 0.7); }
     /* they have left */
     alone() { for (const p of (this.pack || new Map()).values()) { p.M.stop?.(); p.M.gone = true; p.gain.disconnect(); } this.pack = null; }
     thump(v) { const A = this.ctx, s = A.createBufferSource(), g = A.createGain(), f = A.createBiquadFilter(); s.buffer = this.noise; f.type = 'lowpass'; f.frequency.value = 300 + v * 60; g.gain.setValueAtTime(clamp(v / 9, 0.08, 1.4), A.currentTime); g.gain.exponentialRampToValueAtTime(0.001, A.currentTime + 0.4); s.connect(f); f.connect(g); g.connect(this.ways.road.in); s.start(0, Math.random(), 0.45); }

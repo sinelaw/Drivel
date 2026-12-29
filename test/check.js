@@ -1,4 +1,4 @@
-/* Runs the driving tests and judges their results, for pull requests. node test/check.js [part]   parts: cars, forest, stunt, drift, endless, pace, keys, flip, leap, sea, sound, rivals */
+/* Runs the driving tests and judges their results, for pull requests. node test/check.js [part]   parts: cars, forest, stunt, drift, endless, pace, keys, flip, leap, sea, sound, rivals, race */
 const { execFileSync } = require('child_process'), path = require('path'), CARS = require('../js/cars.js'), part = process.argv[2]; let bad = 0;
 const ok = (name, good, more = '') => { if (!good) bad++; console.log(good ? 'ok  ' : 'FAIL', name, more); };
 const run = (f, ...a) => { try { return execFileSync('node', [path.join(__dirname, f), ...a], { encoding: 'utf8', timeout: 400000 }); } catch (e) { ok(`${f} ${a.join(' ')} runs to the end`, false, String(e.stderr || e.message).slice(0, 600)); return ''; } };
@@ -24,4 +24,6 @@ if (!part || part === 'sea') for (const [f, n] of [['float.js', 'cars in the sea
 if (!part || part === 'sound') { const s = run('engine.js'); ok('engine sound model', s.includes('ok  ') && !s.includes('FAIL'), s.split('\n').filter(l => l.startsWith('FAIL')).join('; ')); const t = run('thunder.js'); ok('thunder model', t.includes('ok  ') && !t.includes('FAIL'), t.split('\n').filter(l => l.startsWith('FAIL')).join('; ')); const u = run('offroad.js'); ok('off-road sound model', u.includes('ok  ') && !u.includes('FAIL'), u.split('\n').filter(l => l.startsWith('FAIL')).join('; ')); const q = run('squeal.js'); ok('tyre squeal model', q.includes('ok  ') && !q.includes('FAIL'), q.split('\n').filter(l => l.startsWith('FAIL')).join('; ')); const r = run('rain.js'); ok('rain and cabin sound model', r.includes('ok  ') && !r.includes('FAIL'), r.split('\n').filter(l => l.startsWith('FAIL')).join('; ')); }
 /* Crashes between cars, and a field of six on every track */
 if (!part || part === 'rivals') { const s = run('rivals.js'); ok('other cars, and crashes between them', s.includes('all passed'), s.split('\n').filter(l => l.startsWith('FAIL')).join('; ')); }
+/* Races on every kind of track, from the start signal to the last car home */
+if (!part || part === 'race') { const s = run('race.js'); ok('races', s.includes('all passed'), s.split('\n').filter(l => l.startsWith('FAIL')).join('; ')); }
 console.log(bad ? bad + ' failed' : 'all passed'); process.exit(bad ? 1 : 0);

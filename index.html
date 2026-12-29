@@ -31,8 +31,10 @@
   js/drifter.js 7353 3126
   js/wear.js 17382 7082
   js/contact.js 8009 3243
-  js/rivals.js 10991 4466
-  js/roadgen.js 55858 20484
+  js/rivals.js 11592 4687
+  js/race.js 5215 2215
+  js/course.js 6424 2719
+  js/roadgen.js 58113 21163
   js/nature.js 29307 11639
   js/grounddata.js 2811551 2117796
   js/ground.js 30504 11886
@@ -53,9 +55,9 @@
   js/gurgle.js 5532 2519
   js/cabin.js 3680 1795
   js/rain.js 9710 4166
-  js/audio.js 11892 4521
+  js/audio.js 12280 4625
   js/dial.js 7851 2864
-  js/main.js 65491 23454
+  js/main.js 70607 25117
 </script>
 <script>
 /* Fetches the game's files, shows how much has really arrived, and picks up where it stopped when the connection drops. */
@@ -117,6 +119,8 @@
   <div id="dash"><canvas id="dial" width="480" height="480"></canvas><canvas id="tach" width="400" height="48"></canvas><div id="nums" class="figures"><b id="gear">1</b><b id="speed">0</b><span id="unit">km/h</span></div><div id="lamps" class="tell"><i id="labs">ABS</i><i id="ltc">TC</i><i id="lesc">ESC</i><i id="lauto">Autopilot</i></div></div>
   <div id="drift" class="figures score" hidden><b id="dnow">0</b><p><span>Best</span> <i id="dbest">0</i></p></div>
   <div id="pace" class="figures" hidden><label for="prange">Pace<b id="pword">Brisk</b></label><div class="fader"><input type="range" id="prange" min="0" max="150" step="1" value="50" aria-orientation="vertical"></div></div>
+  <div id="race" class="figures score" hidden><b id="rplace">1/4</b><p id="rleft"></p><p id="rgap"></p></div>
+  <div id="lights" class="lights" aria-hidden="true" hidden><i></i><i></i><i></i><i></i><i></i></div>
   <div id="msg" class="say" role="status"></div>
 </div>
 <div id="touch" hidden>
@@ -125,6 +129,8 @@
   <div id="thand" class="round">Hand<br>brake</div>
   <div id="tpedals" class="lever"><u></u><div id="tgas" class="gas"><b>Gas</b></div><div id="tbrake" class="brake"><b>Brake</b></div><i></i></div>
 </div>
+
+<section id="result" class="card" aria-labelledby="rtitle" hidden><h2 id="rtitle"></h2><ol id="rlist"></ol><div><button id="ragain" class="start">Race again</button><button id="rclose" class="quiet">Drive on</button></div></section>
 
 <main id="menu" data-tab="track">
   <header><h1 class="title">Drivel</h1><p>Real tyre, suspension and engine physics.</p>
@@ -140,6 +146,13 @@
     <label class="plate"><input type="radio" name="rivals" id="rivals-3" value="3"><b>Three</b></label>
     <label class="plate"><input type="radio" name="rivals" id="rivals-5" value="5"><b>Five</b></label>
     <p>They are matched to your car, start when you do, and can be bumped and pushed.</p>
+  </fieldset>
+  <fieldset id="races" data-in="track"><legend>Race</legend>
+    <label class="plate"><input type="radio" name="races" id="races-0" value="0"><b>Free</b></label>
+    <label class="plate"><input type="radio" name="races" id="races-1" value="1"><b>Short</b></label>
+    <label class="plate"><input type="radio" name="races" id="races-2" value="2"><b>Medium</b></label>
+    <label class="plate"><input type="radio" name="races" id="races-3" value="3"><b>Long</b></label>
+    <p id="rnote"></p>
   </fieldset>
   <fieldset id="weathers" data-in="weather"><legend>Weather</legend></fieldset>
   <fieldset id="cars" data-in="car"><legend>Car</legend></fieldset>
