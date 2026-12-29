@@ -24,6 +24,7 @@ The page loads its fonts from the internet.
 - `test/`: driving and browser checks, for example `node test/validate.js mx5`. The browser ones need `npm install`, and save pictures in `shots/`.
 - `tools/`: the scripts that made the models and textures. Some still use fixed `/tmp` paths, which you need to change before running them.
 - `js/menu.js`: the menu and the player's choices. `js/main.js` runs the game itself.
+- `js/figure.js` holds the spectators' proportions, joints and movements, `js/people.js` puts them round the track, and `js/workshop.js` is the spectator workshop in the menu, where the player can change them. `node test/people.js` checks them against measured people.
 - `js/hands.js`: how keys, thumbs and sticks turn the wheel. `node test/keys.js` checks the keys.
 
 ## Checks and publishing

@@ -25,6 +25,8 @@ jobs:
         run: node tools/sizes.js --check
       - name: Cars match the real ones and get round every track
         run: node test/check.js
+      - name: Spectators are built and move like people
+        run: node test/people.js
   page:
     name: Game in a browser
     runs-on: ubuntu-latest
