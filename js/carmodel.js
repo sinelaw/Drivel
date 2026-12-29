@@ -34,7 +34,7 @@
   /* trim finishes: rough, metal, lamp glow, which glow (0 always, 1 brake, 2 reverse) */
   const FIN = [[.12, 1, 0, 0], [.55, 0, 0, 0], [.07, .1, 0, 0], [.06, .35, 0, 0], [.06, 0, 1, 0], [.9, 0, 0, 0], null, [.07, 0, 1, 1], [.08, 0, 1, 2]];
 
-  function build(spec, colour) {
+  function build(spec, colour, lite) {                              // lite: another car's, with drawings half as sharp
     const s = spec, D = window.CARDATA[s.id], KS = min(428, floor(SHEET / (D.L + .02))), K = LOOK[s.id], L = D.L, hw = s.wid / 2, cg = s.cg, a = s.wheelbase * (1 - s.front), b = s.wheelbase * s.front, nose = a + D.over, g = new THREE.Group(), out = { group: g, wheels: [] };
     const X = d => nose - d, Z = z => z - cg, dF = D.over, dR = D.over + s.wheelbase, [RF, RR] = D.arch, col = new THREE.Color(colour);
 
@@ -45,7 +45,7 @@
     put(S, D, raw(D.w, Int8Array), [1, -1]); for (const o of [S, T]) { if (D.trim) put(o, D.trim, null, [1, -1]); if (D.one) put(o, D.one, null, [1]); }
     const geo = (o, ex) => { const q = new THREE.BufferGeometry(); q.setAttribute('position', new THREE.Float32BufferAttribute(o.P, 3)); q.setAttribute('normal', new THREE.Float32BufferAttribute(o.N, 3)); for (const [n, v, k] of ex) q.setAttribute(n, new THREE.Float32BufferAttribute(v, k)); q.setIndex(o.I); return q; };
 
-    const low = matchMedia('(pointer: coarse)').matches, [mapA, mapB] = drawArt(D.art, low ? 1024 : 2048, KS), uTail = { value: .35 }, uRev = { value: 0 }, uIn = { value: 0 }, num = v => (+v).toFixed(4);
+    const low = matchMedia('(pointer: coarse)').matches, [mapA, mapB] = drawArt(D.art, (low ? 1024 : 2048) / (lite ? 2 : 1), KS), uTail = { value: .35 }, uRev = { value: 0 }, uIn = { value: 0 }, num = v => (+v).toFixed(4);
     const paint = new THREE.MeshPhysicalMaterial({ color: colour, roughness: K.rough, metalness: K.metal, clearcoat: 1, clearcoatRoughness: .03, envMapIntensity: 1.05 }); out.paint = paint;
     const inBox = q => q ? `(d>${num(q[0])}&&d<${num(q[1])}&&y>${num(q[2])}&&y<${num(q[3])}&&z>${num(q[4])}&&z<${num(q[5])})` : 'false';
     paint.onBeforeCompile = sh => {

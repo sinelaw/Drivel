@@ -14,9 +14,10 @@ body{font:400 16px/1.45 var(--font-text);color:var(--ivory);-webkit-user-select:
 body:not(.menu) #menu,#tabs{display:none}
 header p,#tnote,#spec p{margin:0;color:var(--sage)}header p{margin-top:var(--space-2)}
 fieldset{border:0;padding:0;margin:0}legend{font:400 20px/1 var(--font-title);padding:0 0 var(--space-3)}
-#tracks,#cars,#weathers{display:grid;gap:var(--space-2)}#tracks legend,#cars legend,#weathers legend{grid-column:1/-1}
+#tracks,#cars,#weathers,#rivals,#races{display:grid;gap:var(--space-2)}#tracks legend,#cars legend,#weathers legend,#rivals legend,#races legend{grid-column:1/-1}
 #tracks{grid-template-columns:repeat(2,1fr)}#tracks svg{width:58px;height:58px;margin:0 0 var(--space-2)}#tracks b{font-size:17px}
 #weathers{grid-template-columns:1fr 1fr}#weathers b{font-size:17px}#weathers span{display:block;font-size:14px;line-height:1.25}#weathers .plate:last-child{grid-column:1/-1}
+#rivals,#races{grid-template-columns:repeat(4,1fr)}#rivals b,#races b{font-size:17px;text-align:center}#rivals p,#races p{grid-column:1/-1;margin:0;color:var(--sage);font-size:15px}
 #cars{grid-template-columns:1fr 1fr}#cars .plate{display:grid;grid-template-columns:26px 1fr;gap:0 var(--space-3);align-items:center;align-content:center}#cars .chip{grid-row:span 2}#cars b{font-size:17px}#cars span{font-size:14px;white-space:nowrap}
 #tnote{margin-top:calc(var(--space-3)*-1)}
 #spec p{margin-bottom:var(--space-4)}
@@ -27,7 +28,7 @@ fieldset{border:0;padding:0;margin:0}legend{font:400 20px/1 var(--font-title);pa
 summary{font:400 20px/44px var(--font-title);cursor:pointer}
 #feel p{margin:0 0 var(--space-3);color:var(--sage);font-size:15px}#keys dl{margin:0;display:grid;grid-template-columns:auto 1fr;gap:var(--space-1) var(--space-4);font-size:15px}#keys dt{color:var(--ivory)}#keys dd{margin:0;color:var(--sage)}
 
-#leaving{position:fixed;z-index:30;left:50%;bottom:calc(24px + var(--sb));transform:translateX(-50%);margin:0;padding:12px 20px;border-radius:var(--radius-plate);background:var(--leather-deep);box-shadow:inset 0 0 0 1px var(--nickel-shade),0 4px 18px #000a;font-size:17px;white-space:nowrap}
+#leaving{pointer-events:none;position:fixed;z-index:30;left:50%;bottom:calc(24px + var(--sb));transform:translateX(-50%);margin:0;padding:12px 20px;border-radius:var(--radius-plate);background:var(--leather-deep);box-shadow:inset 0 0 0 1px var(--nickel-shade),0 4px 18px #000a;font-size:17px;white-space:nowrap}
 
 /* the driver's sight: colour goes first, then the edges close in */
 #grey,#dark{position:fixed;inset:0;pointer-events:none}#grey{background:#808080;mix-blend-mode:saturation}
@@ -41,7 +42,9 @@ summary{font:400 20px/44px var(--font-title);cursor:pointer}
 #dial{display:block;width:240px;height:240px}#tach,#nums{display:none}
 #lamps{position:absolute;left:0;right:0;bottom:100%}#lamps{padding-bottom:var(--space-1)}#lamps i:not(.on){display:none}
 .inside #dial{display:none}
-#drift{position:absolute;left:50%;top:calc(16px + var(--st));transform:translateX(-50%)}#drift p{margin:0}
+#drift,#race{position:absolute;left:50%;top:calc(16px + var(--st));transform:translateX(-50%)}#drift p,#race p{margin:0;white-space:nowrap}
+#lights{position:absolute;left:50%;top:calc(21% + 46px);transform:translateX(-50%)}
+body.menu #result{display:none}#result{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);width:min(400px,calc(100vw - 32px));max-height:calc(100vh - 24px);overflow-y:auto;pointer-events:auto;z-index:2}
 /* how hard the autopilot drives: standing at the left edge. On phones held sideways the steering pad moves over for it until the player takes over */
 #pace{position:absolute;left:calc(14px + var(--sl));top:calc(122px + var(--st));width:88px;height:clamp(150px,100vh - 350px,300px);display:flex;flex-direction:column;padding:10px 0 12px;border-radius:12px;background:color-mix(in srgb,var(--leather-deep) 62%,transparent);pointer-events:auto}
 #pace label{text-align:center;font-size:14px;line-height:1.2}#pace b{display:block;font-size:19px;line-height:1.25}#pace:has(.hot) b{color:var(--garnet-lit)}#pace .fader{flex:1;margin-top:8px}
@@ -64,11 +67,11 @@ summary{font:400 20px/44px var(--font-title);cursor:pointer}
 
 @media(max-width:760px){#gmeter{right:calc(128px + var(--sr));width:118px;height:72px}#tele{bottom:calc(150px + var(--sb));width:176px;height:160px}#dash,#dial{width:190px;height:auto}#dial{height:190px}#map{width:104px;height:104px}#tools{top:calc(122px + var(--st))}#tools button{padding:0 11px}#laps b{font-size:30px}#laps #delta{display:block;margin:4px 0 0;font-size:19px;min-height:20px}#laps p{font-size:15px}.score b{font-size:34px}}
 @media(max-width:760px) and (orientation:portrait){#gmeter{right:auto;left:calc(16px + var(--sl));top:calc(142px + var(--st))}}
-@media(orientation:portrait){.touch #dash{left:calc(20px + var(--sl));right:auto;width:130px;bottom:calc(146px + var(--sb))}.touch #lamps{justify-content:flex-start}.touch #drift{top:calc(176px + var(--st))}}
+@media(orientation:portrait){.touch #dash{left:calc(20px + var(--sl));right:auto;width:130px;bottom:calc(146px + var(--sb))}.touch #lamps{justify-content:flex-start}.touch #drift,.touch #race{top:calc(176px + var(--st))}}
 @media(max-width:640px) and (orientation:portrait){#menu{inset:auto 0 0 0;width:100%;height:68%;border-radius:var(--radius-sheet) var(--radius-sheet) 0 0;gap:var(--space-4);padding:var(--space-4) var(--space-4) calc(var(--space-6) + var(--sb))}#menu .title{font-size:34px}#tnote{margin-top:calc(var(--space-2)*-1)}#opts{gap:0 var(--space-4)}.switch{font-size:15px;gap:var(--space-2)}}
 @media(max-width:360px){.tabs button{font-size:16px;padding-inline:5px}.tabs span{font-size:12px}}
 @media(max-width:400px){#cars .plate,#tracks .plate,#weathers .plate{padding:var(--space-2)}#cars .plate{gap:0 var(--space-2)}#cars b,#tracks b,#weathers b{font-size:16px}#cars span{font-size:13px}}
-@media(max-height:520px){#gmeter{right:calc(112px + var(--sr));top:calc(14px + var(--st));width:108px;height:66px}.touch #msg{top:calc(128px + var(--st));font-size:19px;line-height:1}#map{width:88px;height:88px}#tools{top:calc(104px + var(--st))}.touch #tools{right:auto;left:calc(14px + var(--sl));top:calc(92px + var(--st))}.touch #laps b{font-size:27px}.touch #laps #delta{display:inline;margin:0 0 0 8px;font-size:18px}.touch #laps p{font-size:14px;margin:1px 0 0}.touch #drift{top:calc(10px + var(--st))}}
+@media(max-height:520px){#gmeter{right:calc(112px + var(--sr));top:calc(14px + var(--st));width:108px;height:66px}.touch #msg{top:calc(128px + var(--st));font-size:19px;line-height:1}#map{width:88px;height:88px}#tools{top:calc(104px + var(--st))}.touch #tools{right:auto;left:calc(14px + var(--sl));top:calc(92px + var(--st))}.touch #laps b{font-size:27px}.touch #laps #delta{display:inline;margin:0 0 0 8px;font-size:18px}.touch #laps p{font-size:14px;margin:1px 0 0}.touch #drift,.touch #race{top:calc(10px + var(--st))}}
 /* the menu on phones: one section at a time, with the tabs always in sight above it and the way to the road below, or beside the title when there is little height */
 @media(max-width:640px) and (orientation:portrait),(max-height:520px){#menu{--edge:var(--space-4);gap:var(--space-4);padding-top:0;padding-bottom:0}#menu .title{font-size:32px}#menu header p,#menu legend{display:none}#tabs{display:flex;margin-top:var(--space-3)}
 #menu header{position:sticky;top:0;z-index:1;padding-top:var(--edge);background:var(--leather)}#go{order:1;bottom:0;margin-top:auto}#tnote{margin-top:0}
@@ -80,4 +83,8 @@ summary{font:400 20px/44px var(--font-title);cursor:pointer}
 @media(max-width:760px) and (orientation:portrait){#pace{top:calc(226px + var(--st));height:clamp(150px,100vh - 440px,300px)}.auto #msg{left:calc(50% + 50px);width:calc(100vw - 124px)}}
 @media(max-height:520px){#pace{top:auto;bottom:calc(10px + var(--sb));height:min(230px,100vh - 156px - var(--st) - var(--sb))}body:not(.touch) #pace{left:calc(250px + var(--sl))}}
 @media(orientation:landscape){.auto #tsteer{left:calc(114px + var(--sl));width:calc(min(42vw,300px) - 100px)}.auto #tsteer::before{left:0}}
+@media(orientation:portrait){.touch #result{top:43%}.touch #lights{top:calc(33% + 42px)}.touch:has(#race:not([hidden])) #msg{top:33%}}
+@media(max-height:520px){#lights{top:calc(74px + var(--st))}#race p{display:inline;margin-right:8px}}
+/* these two share the track's tab on phones, so there they keep their names */
+#menu #rivals legend,#menu #races legend{display:block}
 @media(prefers-reduced-motion:reduce){#msg{transition:none}}

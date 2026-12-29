@@ -81,3 +81,13 @@
 
 #trouble{position:fixed;z-index:50;left:16px;right:16px;top:32%;max-width:520px;margin:auto;padding:16px;border-radius:8px;background:#1b1210f2;color:#fff;font-size:16px;line-height:1.45;overflow-wrap:anywhere}
 #trouble button{display:block;min-height:44px;margin-top:12px;padding:0 16px;border:1px solid #fff9;border-radius:6px;background:none;color:inherit;font:inherit}
+
+/* lights: five lamps in a black bar, lit one by one before a start */
+.lights{display:flex;gap:12px;padding:10px 14px;border-radius:var(--radius-round);background:color-mix(in srgb,var(--leather-deep) 82%,transparent);box-shadow:inset 0 0 0 1px var(--nickel-shade)}
+.lights i{width:26px;height:26px;border-radius:50%;background:#2a1513;box-shadow:inset 0 2px 5px #000a}.lights .on{background:var(--garnet-lit);box-shadow:0 0 16px var(--garnet-lit)}.lights .go{background:#a9f0b2;box-shadow:0 0 16px #a9f0b2}
+
+/* card: a small sheet laid over the drive, for a result and what to do next */
+.card{padding:var(--space-6);border-radius:var(--radius-sheet);background:color-mix(in srgb,var(--leather) 94%,transparent);box-shadow:inset 0 0 0 1px var(--nickel-shade),0 8px 32px #000a}
+.card h2{margin:0 0 var(--space-3);font:400 28px/1.1 var(--font-title)}.card ol{list-style:none;margin:0 0 var(--space-4);padding:0;font-variant-numeric:tabular-nums}
+.card li{display:grid;grid-template-columns:auto 1fr auto;gap:var(--space-3);align-items:center;min-height:38px;color:var(--sage)}.card li+li{border-top:1px solid color-mix(in srgb,var(--nickel) 18%,transparent)}.card .me{color:var(--ivory);font-weight:500}.card .chip{width:20px;height:20px}
+.card div{display:flex;gap:var(--space-2)}.card div .start{flex:1}.card button{min-height:48px;font-size:19px}
