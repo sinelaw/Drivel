@@ -37,7 +37,7 @@
     ctr: { kind: 'drop', reach: 1.12, gap: .040, z: 1.045, foot: .975, turn: .20, w: .088, h: .056, len: .118, sail: true },
     gt3: { kind: 'race', reach: 1.10, gap: .055, z: .975, foot: .840, turn: .22, w: .076, h: .046, len: .125 },
     gtr: { kind: 'drop', reach: 1.04, gap: .042, z: 1.000, foot: .930, turn: .20, w: .094, h: .049, len: .135, sail: true },
-    sup: { kind: 'wedge', reach: 1.01, gap: .045, z: .925, foot: .870, turn: .20, w: .080, h: .039, len: .125 },
+    sup: { kind: 'wedge', reach: .96, gap: .045, z: .880, foot: .815, turn: .20, w: .080, h: .039, len: .125 },
     drf: { kind: 'classic', reach: 1.00, gap: .045, z: .985, foot: .915, turn: .22, w: .070, h: .046, chrome: false },
     mus: { kind: 'classic', reach: 1.10, gap: .045, z: 1.035, foot: .945, turn: .22, w: .066, h: .046, chrome: true },
     cin: { kind: 'round', reach: 1.30, gap: .050, z: 1.010, foot: .885, turn: .26, w: .052, h: .052 }
