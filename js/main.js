@@ -372,7 +372,7 @@
   /* Where the driver is, and how the car moves there. It is used when a new version of the page reloads it, when the phone took the graphics memory away, and to go on with
      a drive on the endless roads another day. There it is written down every 2 seconds, because a phone can close the page without a word. */
   const KEPT = ['we', 'gear', 'nextGear', 'shiftT', 'shiftHold', 'upHold', 'clutchT', 'cut', 'thr', 'tcCut', 'twist', 'boost', 'spin', 'air', 'idleI', 'steer', 'lock'], WHEEL = ['c', 'cv', 'om', 'ang', 'T', 'Tc', 'disc', 'kap', 'alp', 'Fz', 'Fs', 'absF', 'slip', 'delta'], pick = (o, K) => Object.fromEntries(K.map(k => [k, o[k]]));
-  const keep = () => ({ track: opt.track, seed: T.net.seed, car: car.spec.id, p: car.p, q: car.q, v: car.v, o: car.o, ...pick(car, KEPT), w: car.w.map(w => pick(w, WHEEL)), sea: car.hull.keep(), land: landAt(), sky: climate.keep(), far: trip.far, own: trip.own, turn: car.in.steer }), hot = window.claude?.hot; hot?.snapshot?.(() => car && mode !== 'menu' ? keep() : {});
+  const keep = () => ({ track: opt.track, seed: T.net ? T.net.seed : null, car: car.spec.id, p: car.p, q: car.q, v: car.v, o: car.o, ...pick(car, KEPT), w: car.w.map(w => pick(w, WHEEL)), sea: car.hull.keep(), land: landAt(), sky: climate.keep(), far: trip.far, own: trip.own, turn: car.in.steer }), hot = window.claude?.hot; hot?.snapshot?.(() => car && mode !== 'menu' ? keep() : {});
   const landAt = () => { const g = {}; T.ground(car.p[0], car.p[1], 11, g, car.p[2]); return g.z; };
   let unsaved = 0; const remember = () => { unsaved = 0; if (T && T.endless && mode !== 'menu' && !gone && [...car.p, ...car.v, ...car.q, ...car.o].every(Number.isFinite)) store.set('journey', keep()); };
   addEventListener('pagehide', remember);
