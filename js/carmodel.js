@@ -63,13 +63,18 @@
     if (pane) { const k = new Uint8Array(raw(pane.k)); put(pan, pane, new Int8Array(raw(pane.w)), null, [1, -1]); for (const m of [1, -1]) for (const i of order(new Uint16Array(raw(pane.i)))) kinds.push(k[i]); }
     const geo = (o /*: Heap */, extra /*: { name: String, v: Number[], k: Number }[] */) => { const q = new THREE.BufferGeometry(); q.setAttribute('position', new THREE.Float32BufferAttribute(o.P, 3)); q.setAttribute('normal', new THREE.Float32BufferAttribute(o.N, 3)); for (const { name, v, k } of extra) q.setAttribute(name, new THREE.Float32BufferAttribute(v, k)); q.setIndex(o.I); return q; };
 
-    /* The door mirrors come last in both piles. From the driver's seat they are left out, because the cabin has finer ones of its own */
-    /** const last: (Heap) => Number */
-    const last = o => {
+    /* The door mirrors. The shape data has plain ones: those are taken out, and the ones from interior.js go on the end of both piles, so that inside and outside match. From the driver's seat they are left out, because the cabin has them in more detail */
+    /** const strip: (Heap) => Undefined */
+    const strip = o => {
       const up = new Int32Array(o.P.length / 3).map((_, i) => i), root = a => { let i = a; while (up[i] !== i) { up[i] = up[up[i]]; i = up[i]; } return i; }, own = i => o !== S || o.W[i * 4 + 3] === 1; for (let t = 0; t < o.I.length; t += 3) if (own(o.I[t])) for (let k = 1; k < 3; k++) up[root(o.I[t + k])] = root(o.I[t]);
-      const m = Interior.mirrorAt(s.id), away = new Map(), far = i => { const d = [nose - o.P[i * 3] - m[0], abs(o.P[i * 3 + 1]) - m[1], o.P[i * 3 + 2] + cg - m[2]]; return max(abs(d[0]) / .19, abs(d[1]) / .19, abs(d[2]) / .24); }; for (let i = 0; i < up.length; i++) { const k = root(i); away.set(k, max(away.get(k) || 0, far(i))); }
-      const A = [], B = []; for (let t = 0; t < o.I.length; t += 3) { const i = o.I[t], to = own(i) && (away.get(root(i)) ?? 9) < 1 ? B : A; to.push(i, o.I[t + 1], o.I[t + 2]); } o.I = A.concat(B); return A.length;
-    }, keepS = last(S), keepT = last(T);
+      const m = Interior.mirrorAt(s.id), away = new Map(), far = i => { const d = [nose - o.P[i * 3] - m[0], abs(o.P[i * 3 + 1]) - m[1], o.P[i * 3 + 2] + cg - m[2]]; return max(abs(d[0]) / .19, abs(d[1]) / .215, abs(d[2]) / .24); }; for (let i = 0; i < up.length; i++) { const k = root(i); away.set(k, max(away.get(k) || 0, far(i))); }
+      const A = []; for (let t = 0; t < o.I.length; t += 3) { const i = o.I[t]; if (!own(i) || (away.get(root(i)) ?? 9) >= 1) A.push(i, o.I[t + 1], o.I[t + 2]); } o.I = A;
+    }; strip(S); strip(T); const keepS = S.I.length, keepT = T.I.length;
+    { const { coat, trim: arms, panes: glass } = Interior.doorMirrors(s.id, 0xffffff, nose, cg, false); for (const { q, line, dome } of glass) arms.add(Interior.pane(q, line, dome).g, null, [0xaab4ba, .03, 1, 0]);
+      /* The paint shows only its front, so both shells have to face outwards. Each is one sheet: if most of it looks towards its own middle, all of it is turned round */
+      const n = coat.P.length / 6, o1 = S.P.length / 3, turn = [0, 1].map(k => { const c = [0, 0, 0]; let t = 0; for (let i = k * n * 3; i < (k + 1) * n * 3; i++) c[i % 3] += coat.P[i] / n; for (let i = k * n * 3; i < (k + 1) * n * 3; i++) t += coat.N[i] * (coat.P[i] - c[i % 3]); return t < 0; }); for (const x of coat.P) S.P.push(x); coat.N.forEach((x, i) => S.N.push(turn[i < n * 3 ? 0 : 1] ? -x : x)); for (let i = 0; i < n * 2; i++) S.W.push(0, 0, 0, 1);
+      for (let t = 0; t < coat.I.length; t += 3) { const [i, j, k] = [coat.I[t], coat.I[t + 1], coat.I[t + 2]], back = turn[i < n ? 0 : 1]; S.I.push(o1 + i, o1 + (back ? k : j), o1 + (back ? j : k)); }
+      const o2 = T.P.length / 3; for (const x of arms.P) T.P.push(x); for (const x of arms.N) T.N.push(x); for (const x of arms.C) T.C.push(x); for (let i = 0; i < arms.F.length; i += 4) T.F.push(arms.F[i], arms.F[i + 1], 0, 0); for (const i of arms.I) T.I.push(o2 + i); }
 
     const low = matchMedia('(pointer: coarse)').matches, [mapA, mapB] = drawArt(D.art, sheet, KS), uTail = { value: .35 }, uRev = { value: 0 }, uIn = { value: 0 }, num = v => v.toFixed(4);
     /* where the red tail lamps are: out from the middle, up, and half their size, in the shader's own axes. Their light falls on the paint round them */

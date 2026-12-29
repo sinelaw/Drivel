@@ -29,18 +29,18 @@
     cin: { trim: 0xa69c86, second: 0xe9e1cc, roof: 0x9a9586, back: 2.16, shelf: .845, mirror: [1.10, 1.165], side: [.955, .69, .95, .041, .041, .0118], look: 'round', hub: .185, chrome: true }
   };
 
-  /* the door mirrors as the driver sees them, see furnish */
-  /** type Side = { kind: String, reach: Number, gap: Number, z: Number, foot: Number, turn: Number, w: Number, h: Number, len?: Number, chrome?: Boolean, sail?: Boolean } */
+  /* The door mirrors, the same inside and outside. at: the middle of the glass [d, y, z], foot: where the arm meets the door [y, z], turn: towards the driver, w, h: half the glass, len: how far the shell reaches forwards, sail: a black corner in the window behind it */
+  /** type Side = { kind: String, at: Number[], foot: Number[], turn: Number, w: Number, h: Number, len?: Number, chrome?: Boolean, sail?: Boolean } */
   /** const SIDES: Dict<Side> */
   const SIDES = {
-    mx5: { kind: 'round', reach: 1.14, gap: .050, z: .985, foot: .855, turn: .26, w: .050, h: .050 },
-    ctr: { kind: 'drop', reach: 1.12, gap: .040, z: 1.045, foot: .975, turn: .20, w: .088, h: .056, len: .118, sail: true },
-    gt3: { kind: 'race', reach: 1.10, gap: .055, z: .975, foot: .840, turn: .22, w: .076, h: .046, len: .125 },
-    gtr: { kind: 'drop', reach: 1.04, gap: .042, z: 1.000, foot: .930, turn: .20, w: .094, h: .049, len: .135, sail: true },
-    sup: { kind: 'wedge', reach: .96, gap: .045, z: .880, foot: .815, turn: .20, w: .080, h: .039, len: .125 },
-    drf: { kind: 'classic', reach: 1.00, gap: .045, z: .985, foot: .915, turn: .22, w: .070, h: .046, chrome: false },
-    mus: { kind: 'classic', reach: 1.10, gap: .045, z: 1.035, foot: .945, turn: .22, w: .066, h: .046, chrome: true },
-    cin: { kind: 'round', reach: 1.30, gap: .050, z: 1.010, foot: .885, turn: .26, w: .052, h: .052 }
+    mx5: { kind: 'round', at: [1.760, 0.755, .985], foot: [0.655, .855], turn: .26, w: .050, h: .050 },
+    ctr: { kind: 'drop', at: [1.607, 0.979, 1.045], foot: [0.850, .975], turn: .20, w: .088, h: .056, len: .118, sail: true },
+    gt3: { kind: 'race', at: [1.731, 0.823, .975], foot: [0.816, .840], turn: .22, w: .076, h: .046, len: .125 },
+    gtr: { kind: 'drop', at: [2.248, 0.929, 1.000], foot: [0.780, .930], turn: .20, w: .094, h: .049, len: .135, sail: true },
+    sup: { kind: 'wedge', at: [1.957, 0.905, .880], foot: [0.778, .815], turn: .20, w: .080, h: .039, len: .125 },
+    drf: { kind: 'classic', at: [2.088, 0.912, .985], foot: [0.801, .915], turn: .22, w: .070, h: .046, chrome: false },
+    mus: { kind: 'classic', at: [1.941, 0.941, 1.035], foot: [0.824, .945], turn: .22, w: .066, h: .046, chrome: true },
+    cin: { kind: 'round', at: [1.228, 0.687, 1.010], foot: [0.574, .885], turn: .26, w: .052, h: .052 }
   };
 
   /* ---- dial faces, drawn on one sheet ---- */
@@ -65,6 +65,33 @@
 
   /* a corner of a triangle of the lining: its figures, whether glass is there, and its number once it has one */
   /** type Corner = { q: Number[], gone: Boolean, i: Number } */
+
+  /* a pane of slightly domed glass on a place q; line is its outline */
+  const pane = (q, line, dome) => { const w = max(...line.map(p => abs(p[0]))), h = max(...line.map(p => abs(p[1]))), n = line.length, P = [0, 0, dome], T = [.5, .5], N = [0, 0, 1], I = [], m = 4; for (let i = 1; i <= m; i++) for (const [x, y] of line) { const f = i / m; P.push(x * f, y * f, dome * (1 - f * f)); N.push(0, 0, 1); T.push(.5 - x * f / w / 2, .5 + y * f / h / 2); } for (let i = 0; i < m; i++) for (let k = 0; k < n; k++) { const a = i ? 1 + (i - 1) * n + k : 0, b = i ? 1 + (i - 1) * n + (k + 1) % n : 0, c = 1 + i * n + k, d = 1 + i * n + (k + 1) % n; I.push(a, c, d); if (i) I.push(a, d, b); } const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(N, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(T, 2)); g.setIndex(I); g.applyMatrix4(q); return { g, w, h }; };
+  /* The lip round the glass: it stands out by t, and the glass lies deep behind its edge. The housing starts at height -.012 */
+  const lip = (K, q, line, t, deep, m) => K.sweep(q, line, [[t, -.014], [t * 1.02, -.006], [t * .92, -.0015], [t * .62, 0], [t * .34, -.001], [t * .12, -.0035], [0, -deep], [-.002, -deep - .001]], m);
+  /* fine: for the driver's view. The body has the same ones in fewer pieces, see carmodel.js. coat: the painted shells, trim: the rest, panes: the glass */
+  function doorMirrors(id, colour, nose, cg, fine) {
+    const M = pick(SIDES, id), { w, h } = M, [d, y, z] = M.at, v = ([a, b, c]) => new THREE.Vector3(nose - a, b, c - cg), K = new Parts(v), coat = new Parts(v), panes = [], paint1 = [colour, .26, 0, 7, 0], nP = fine ? 4 : 2, nL = fine ? 7 : 3, nS = fine ? 20 : 9, M4 = THREE.Matrix4, SATIN = plain(0x26272a, .36), mv = (q, x, yy, zz) => q.clone().multiply(new M4().makeTranslation(x, yy, zz)), place = (p, tilt, turn) => { const up1 = new THREE.Vector3(0, 0, 1), up = new THREE.Vector3(sin(tilt), 0, cos(tilt)).applyAxisAngle(up1, turn), rt = new THREE.Vector3(0, -1, 0).applyAxisAngle(up1, turn); return new M4().makeBasis(rt, up, rt.clone().cross(up)).setPosition(v(p)); };
+    for (const e of [1, -1]) {
+      const q = place([d, e * y, z], .03, -e * M.turn), X = (x, yy) => e > 0 ? [-x, yy] : [x, yy], out = (L, n = 7) => { const c = corners(L.map(([x, yy, r2]) => [...X(x, yy), r2]), fine ? n : 5); return e > 0 ? c.reverse() : c; };      // in L, x runs from the car outwards
+      /* where it is fixed: on the skin of the door, a little ahead of the glass */
+      const foot = (dd, zz, o = 0) => { const dx = d + dd, skin = M.foot[0]; return [dx, e * (skin + o), zz]; }, at0 = (x, yy, zz) => { const p = new THREE.Vector3(...X(x, yy), zz).applyMatrix4(q); return [nose - p.x, p.y, p.z + cg]; }, shift1 = S2 => S2.map(([a, b, c, dx, dy]) => [a, b, c, X(dx, 0)[0], dy]);
+      if (M.kind === 'round') {      /* a chromed cup on a curved stalk */
+        const line = round(w, fine ? 44 : 20); panes.push({ q: mv(q, 0, 0, -.004), line, dome: .0030, name: e > 0 ? 'left' : 'right' }); lip(K, q, line, .0060, .004, CHROME); K.pod(q, line, shift1([[-.010, 1.10, 1.10, 0, 0], [-.018, 1.09, 1.09, 0, 0], [-.032, .98, .98, 0, 0], [-.050, .74, .74, 0, -.001], [-.064, .42, .42, 0, -.002], [-.070, .20, .20, 0, -.002], [-.071, .01, .01, 0, -.002]]), CHROME, nP);
+        const a = at0(-.1 * w, -.55 * w, -.040), f = foot(.012, M.foot[1]); K.limb([[a[0], a[1], a[2] + .010, .0085, .0085], [a[0] - .006, lerp(a[1], f[1], .22), lerp(a[2], f[2], .40), .0062, .0062], [lerp(a[0], f[0], .5) - .006, lerp(a[1], f[1], .62), lerp(a[2], f[2], .78), .0068, .0068], [...f, .0125, .0110]], CHROME, nL, nS); K.limb([[f[0], f[1] + e * .010, f[2] + .002, .0145, .0125], [f[0], f[1] + e * .003, f[2], .026, .0185], [f[0], f[1] - e * .010, f[2] - .001, .029, .021]], CHROME, nL, nS);
+      } else if (M.kind === 'classic') {      /* a tapered shell, wider outside, on a thin slanted arm */
+        const m = M.chrome ? CHROME : [0x1b1c1e, .34, 0, 7, 0], line = out([[-w * .92, -h * .80, h * .7], [w * .92, -h * .96, h * .8], [w, h * .96, h * .8], [-w, h * .84, h * .7]]); panes.push({ q: mv(q, 0, 0, -.005), line, dome: .0022, name: e > 0 ? 'left' : 'right' }); lip(K, q, line, .0060, .005, M.chrome ? CHROME : SATIN); K.pod(q, line, shift1([[-.010, 1.085, 1.13, 0, 0], [-.020, 1.08, 1.12, 0, 0], [-.042, .94, .98, .002, 0], [-.066, .66, .70, .004, -.001], [-.082, .32, .34, .004, -.002], [-.086, .02, .02, .004, -.002]]), m, nP);
+        const a = at0(-w * .35, -h * .62, -.036), f = foot(.014, M.foot[1]), a2 = M.chrome ? CHROME : m; K.limb([[a[0], a[1], a[2] + .010, .015, .010], [lerp(a[0], f[0], .35) - .004, lerp(a[1], f[1], .32), lerp(a[2], f[2], .48), .0115, .0070], [lerp(a[0], f[0], .75), lerp(a[1], f[1], .74), lerp(a[2], f[2], .86), .0125, .0080], [...f, .020, .0130]], a2, nL, nS); K.limb([[f[0], f[1] + e * .008, f[2], .022, .014], [f[0], f[1] - e * .008, f[2] - .001, .036, .021]], a2, nL, nS);
+      } else {      /* a shell of today, drawn out forwards to a drop or a wedge, in the colour of the car, with a dark frame deep round the glass */
+        const sharp = M.kind === 'wedge', r1 = sharp ? h * .22 : h * .78, line = sharp ? out([[-w, -h * .62, r1], [w * .52, -h, r1], [w, -h * .30, r1], [w * .90, h, r1], [-w * .72, h * .80, r1]], 4) : out([[-w * .96, -h * .84, r1], [w * .88, -h, r1], [w, h * .92, r1], [-w * .90, h, r1]]); panes.push({ q: mv(q, 0, 0, -.009), line, dome: .0022, name: e > 0 ? 'left' : 'right' }); lip(K, q, line, .0085, .009, SATIN);
+        const len = M.len, g1 = 1 + .0125 / w, g2 = 1 + .0125 / h; coat.pod(q, line, shift1([[-.0045, 1 + .0092 / w, 1 + .0092 / h, 0, 0], [-.0075, g1, g2, 0, 0], [-.022, g1 * 1.03, g2 * 1.04, 0, 0], [-len * .42, .98, 1.02, -.004, .001], [-len * .70, .76, .80, -.012, 0], [-len * .90, .46, .48, -.021, -.002], [-len * .975, .24, .25, -.0245, -.003], [-len, .01, .01, -.026, -.003]]), paint1, nP);
+        /* the lower part of the shell is black, as is the arm; a seam lies between them */
+        const a = at0(-w * .62, -h * .72, -.045), f = foot(-.030, M.foot[1], -.004), arm2 = M.kind === 'race' ? CARBON : SATIN, j = [lerp(a[0], f[0], .5), lerp(a[1], f[1], .52), lerp(a[2], f[2], .66)]; K.limb([[a[0] - .004, a[1] + e * .022, a[2] + .012, .030, .012], [a[0], a[1], a[2], .034, .0125], [...j, .030, .0105], [f[0], f[1] + e * .012, f[2], .036, .0140], [f[0] - .004, f[1] - e * .012, f[2] - .002, .050, .022]], arm2, nL, nS); K.limb([[f[0] - .001, f[1] + e * .0065, f[2] - .001, .0415, .0172], [f[0] - .001, f[1] + e * .0045, f[2] - .001, .0425, .0180]], DARK, nL, nS);
+      }
+    }
+    return { coat, trim: K, panes };
+  }
 
   /* spec: the car. D: its shape data. shell: { P, N, W, I } of the painted body. sheet(size, draw): draws D.art. */
   /** type View = { top: Number, base: Number, roof: Number, deck: Number, wr: Number, back?: Number, eye?: Number, dash?: Number } */
@@ -428,36 +455,17 @@
     } else K.pad([ed + .30, 0, .83], [.02, 1.0, .01], T, .5);
 
     /* ---- mirrors ---- */
-    /* a pane of slightly domed glass on a place q; line is its outline */
-    const glassAt = (q, line, dome, name) => { const w = max(...line.map(p => abs(p[0]))), h = max(...line.map(p => abs(p[1]))), n = line.length, P = [0, 0, dome], T = [.5, .5], N = [0, 0, 1], I = [], m = 4; for (let i = 1; i <= m; i++) for (const [x, y] of line) { const f = i / m; P.push(x * f, y * f, dome * (1 - f * f)); N.push(0, 0, 1); T.push(.5 - x * f / w / 2, .5 + y * f / h / 2); } for (let i = 0; i < m; i++) for (let k = 0; k < n; k++) { const a = i ? 1 + (i - 1) * n + k : 0, b = i ? 1 + (i - 1) * n + (k + 1) % n : 0, c = 1 + i * n + k, d = 1 + i * n + (k + 1) % n; I.push(a, c, d); if (i) I.push(a, d, b); } const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(N, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(T, 2)); g.setIndex(I); g.applyMatrix4(q); mirrors.push({ g, w, h, p: new THREE.Vector3().setFromMatrixPosition(q), name }); };
-    /* The lip round the glass: it stands out by t, and the glass lies deep behind its edge. The housing starts at height -.012 */
-    const lip = (q, line, t, deep, m) => K.sweep(q, line, [[t, -.014], [t * 1.02, -.006], [t * .92, -.0015], [t * .62, 0], [t * .34, -.001], [t * .12, -.0035], [0, -deep], [-.002, -deep - .001]], m);
+    const glassAt = (q, line, dome, name) => { const { g, w, h } = pane(q, line, dome); mirrors.push({ g, w, h, p: new THREE.Vector3().setFromMatrixPosition(q), name }); };
     /* the one in the middle: a thin wedge on a bracket with two joints, or on a slim stalk */
     { const [md, mz] = O.mirror || [V.top - (id === 'mus' || id === 'ctr' ? .13 : .11), 0], z = mz || min(V.roof - .115, top(md, 0) - .085), w = some({ cin: .068, mx5: .088, mus: .105, gt3: .100 }, id, .108), h = some({ cin: .026, mx5: .024, mus: .027, gt3: .026 }, id, .031), m = O.chrome ? CHROME : BLACK, q = place([md, 0, z], -.10, -.20), r = min(w, h) * (O.chrome ? .75 : .62), line = corners([[-w, -h * .94, r], [w, -h * .94, r], [w * .985, h, r], [-w * .985, h, r]], 7);
-      glassAt(mv(q, 0, 0, -.0045), line, .0018, 'mid'); lip(q, line, .0062, .0045, m); K.pod(q, line, [[-.010, 1.055, 1.18, 0, 0], [-.016, 1.045, 1.15, 0, 0], [-.024, .95, .98, 0, .001], [-.031, .72, .66, 0, .003], [-.034, .36, .30, 0, .004], [-.0345, .02, .02, 0, .004]], O.chrome ? CHROME : PLASTIC);
+      glassAt(mv(q, 0, 0, -.0045), line, .0018, 'mid'); lip(K, q, line, .0062, .0045, m); K.pod(q, line, [[-.010, 1.055, 1.18, 0, 0], [-.016, 1.045, 1.15, 0, 0], [-.024, .95, .98, 0, .001], [-.031, .72, .66, 0, .003], [-.034, .36, .30, 0, .004], [-.0345, .02, .02, 0, .004]], O.chrome ? CHROME : PLASTIC);
       const back1 = new THREE.Vector3(0, h * .12, -.034).applyMatrix4(q), B = [nose0 - back1.x, back1.y, back1.z + s.cg]; K.ball(B, O.chrome ? .0075 : .0095, m);
       if (k.open) { const d = dL(0) - .050, z0 = zL(0) + .008; K.turned(new M4().setPosition(v([d, 0, z0])), [[.020, -.012], [.020, .002], [.017, .005], [.009, .008], [.0062, .016], [.0046, .034]], CHROME, 28); K.limb([[d, 0, z0 + .02, .0046, .0046], [d + .012, 0, lerp(z0, B[2], .45), .0038, .0038], [lerp(d, B[0], .55), 0, lerp(z0, B[2], .82), .0036, .0036], [B[0], B[1], B[2], .0042, .0042]], CHROME, 8); }
       else { const old = O.chrome, e = [old ? V.top + .012 : md - .062, 0, 0]; e[2] = min(top(e[0], 0) - (old ? .030 : .018), z + .14); const mid2 = [lerp(B[0], e[0], .45), 0, lerp(B[2], e[2], .62)]; K.limb([[...B, .006, .007], [...mid2, old ? .0042 : .0075, old ? .0042 : .0085]], m); K.ball(mid2, old ? .0058 : .0105, m); K.limb([[...mid2, old ? .0042 : .0075, old ? .0042 : .0085], [...e, old ? .006 : .010, old ? .006 : .013]], m); const f = place(e, old ? PI / 2 - .15 : 1.0); K.slab(mv(f, 0, 0, -.004), old ? round(.017, 26) : plate4(.050, .064, .014), 0, .009, m, .004); if (!old) K.slab(mv(f, 0, -.004, .004), plate4(.030, .040, .009), 0, .010, SATIN, .004); }
     }
-    /* The door mirrors. reach: how far ahead of the eye for every metre aside, gap: from the skin to the housing, z: height, turn: towards the driver, w, h: half the glass, lip: the frame round it */
-    { const M = pick(SIDES, id), { w, h, z } = M, coat = [colour, .26, 0, 7, 0]; for (const e of [1, -1]) {
-      let d = ed - .70, y = .9; for (let i = 0; i < 8; i++) { y = (k.open ? .655 : side(d, sill(max(d, base(.5))) - .03)) + M.gap + w; d = ed - (y - ey) * M.reach; } const q = place([d, e * y, z], .03, -e * M.turn), X = (x, yy) => e > 0 ? [-x, yy] : [x, yy], out = (L, n = 7) => { const c = corners(L.map(([x, yy, r2]) => [...X(x, yy), r2]), n); return e > 0 ? c.reverse() : c; };      // in L, x runs from the car outwards
-      /* where it is fixed: on the skin of the door, a little ahead of the glass */
-      const foot = (dd, zz, o = 0) => { const dx = d + dd, skin = k.open ? .655 : side(dx, zz); return [dx, e * (skin + o), zz]; }, at0 = (x, yy, zz) => { const p = new THREE.Vector3(...X(x, yy), zz).applyMatrix4(q); return [nose0 - p.x, p.y, p.z + s.cg]; }, shift1 = S2 => S2.map(([a, b, c, dx, dy]) => [a, b, c, X(dx, 0)[0], dy]);
-      if (M.kind === 'round') {      /* a chromed cup on a curved stalk */
-        const line = round(w, 44); glassAt(mv(q, 0, 0, -.004), line, .0030, e > 0 ? 'left' : 'right'); lip(q, line, .0060, .004, CHROME); K.pod(q, line, shift1([[-.010, 1.10, 1.10, 0, 0], [-.018, 1.09, 1.09, 0, 0], [-.032, .98, .98, 0, 0], [-.050, .74, .74, 0, -.001], [-.064, .42, .42, 0, -.002], [-.070, .20, .20, 0, -.002], [-.071, .01, .01, 0, -.002]]), CHROME);
-        const a = at0(-.1 * w, -.55 * w, -.040), f = foot(.012, M.foot); K.limb([[a[0], a[1], a[2] + .010, .0085, .0085], [a[0] - .006, lerp(a[1], f[1], .22), lerp(a[2], f[2], .40), .0062, .0062], [lerp(a[0], f[0], .5) - .006, lerp(a[1], f[1], .62), lerp(a[2], f[2], .78), .0068, .0068], [...f, .0125, .0110]], CHROME, 8); K.limb([[f[0], f[1] + e * .010, f[2] + .002, .0145, .0125], [f[0], f[1] + e * .003, f[2], .026, .0185], [f[0], f[1] - e * .010, f[2] - .001, .029, .021]], CHROME, 6);
-      } else if (M.kind === 'classic') {      /* a tapered shell, wider outside, on a thin slanted arm */
-        const m = M.chrome ? CHROME : [0x1b1c1e, .34, 0, 7, 0], line = out([[-w * .92, -h * .80, h * .7], [w * .92, -h * .96, h * .8], [w, h * .96, h * .8], [-w, h * .84, h * .7]]); glassAt(mv(q, 0, 0, -.005), line, .0022, e > 0 ? 'left' : 'right'); lip(q, line, .0060, .005, M.chrome ? CHROME : SATIN); K.pod(q, line, shift1([[-.010, 1.085, 1.13, 0, 0], [-.020, 1.08, 1.12, 0, 0], [-.042, .94, .98, .002, 0], [-.066, .66, .70, .004, -.001], [-.082, .32, .34, .004, -.002], [-.086, .02, .02, .004, -.002]]), m);
-        const a = at0(-w * .35, -h * .62, -.036), f = foot(.014, M.foot), a2 = M.chrome ? CHROME : m; K.limb([[a[0], a[1], a[2] + .010, .015, .010], [lerp(a[0], f[0], .35) - .004, lerp(a[1], f[1], .32), lerp(a[2], f[2], .48), .0115, .0070], [lerp(a[0], f[0], .75), lerp(a[1], f[1], .74), lerp(a[2], f[2], .86), .0125, .0080], [...f, .020, .0130]], a2, 7); K.limb([[f[0], f[1] + e * .008, f[2], .022, .014], [f[0], f[1] - e * .008, f[2] - .001, .036, .021]], a2);
-      } else {      /* a shell of today, drawn out forwards to a drop or a wedge, in the colour of the car, with a dark frame deep round the glass */
-        const sharp = M.kind === 'wedge', r1 = sharp ? h * .22 : h * .78, line = sharp ? out([[-w, -h * .62, r1], [w * .52, -h, r1], [w, -h * .30, r1], [w * .90, h, r1], [-w * .72, h * .80, r1]], 4) : out([[-w * .96, -h * .84, r1], [w * .88, -h, r1], [w, h * .92, r1], [-w * .90, h, r1]]); glassAt(mv(q, 0, 0, -.009), line, .0022, e > 0 ? 'left' : 'right'); lip(q, line, .0085, .009, SATIN);
-        const len = M.len, g1 = 1 + .0125 / w, g2 = 1 + .0125 / h; K.pod(q, line, shift1([[-.0045, 1 + .0092 / w, 1 + .0092 / h, 0, 0], [-.0075, g1, g2, 0, 0], [-.022, g1 * 1.03, g2 * 1.04, 0, 0], [-len * .42, .98, 1.02, -.004, .001], [-len * .70, .76, .80, -.012, 0], [-len * .90, .46, .48, -.021, -.002], [-len, .16, .16, -.027, -.003], [-len * 1.003, .01, .01, -.027, -.003]]), coat);
-        /* the lower part of the shell is black, as is the arm; a seam lies between them */
-        const a = at0(-w * .62, -h * .72, -.045), f = foot(-.030, M.foot, -.004), arm2 = M.kind === 'race' ? CARBON : SATIN, j = [lerp(a[0], f[0], .5), lerp(a[1], f[1], .52), lerp(a[2], f[2], .66)]; K.limb([[a[0] - .004, a[1] + e * .022, a[2] + .012, .030, .012], [a[0], a[1], a[2], .034, .0125], [...j, .030, .0105], [f[0], f[1] + e * .012, f[2], .036, .0140], [f[0] - .004, f[1] - e * .012, f[2] - .002, .050, .022]], arm2, 6); K.limb([[f[0] - .001, f[1] + e * .0065, f[2] - .001, .0415, .0172], [f[0] - .001, f[1] + e * .0045, f[2] - .001, .0425, .0180]], DARK, 2);
-        /* the piece of trim in the corner of the window that carries it */
-        if (M.sail) { const S3 = [[-.085, .000], [.075, .000], [.050, .085], [.036, .092]].map(([dd, zz]) => { const x = d + .03 + dd, zs = sill(max(x, base(.5))) - .004 + zz; return [x, zs]; }); K.sheet([[.0, S3[0], S3[1]], [1, S3[3], S3[2]]].map(([, p, p2]) => rowN(t => { const x = lerp(p[0], p2[0], (t + 1) / 2), zz = lerp(p[1], p2[1], (t + 1) / 2); return [x, e * (wideAt(max(x, base(.5)), zz) - .012), zz]; }, 7)), SATIN); }
-      } } }
+    { const { coat, trim, panes } = doorMirrors(id, colour, nose0, s.cg, true), I0 = new M4(); K.join(coat, I0); K.join(trim, I0); for (const { q, line, dome, name } of panes) glassAt(q, line, dome, name);
+      /* the piece of trim in the corner of the window that carries it */
+      const M = pick(SIDES, id), [d] = M.at; if (M.sail) for (const e of [1, -1]) { const S3 = [[-.085, .000], [.075, .000], [.050, .085], [.036, .092]].map(([dd, zz]) => { const x = d + .03 + dd, zs = sill(max(x, base(.5))) - .004 + zz; return [x, zs]; }); K.sheet([[S3[0], S3[1]], [S3[3], S3[2]]].map(([p, p2]) => rowN(t => { const x = lerp(p[0], p2[0], (t + 1) / 2), zz = lerp(p[1], p2[1], (t + 1) / 2); return [x, e * (wideAt(max(x, base(.5)), zz) - .012), zz]; }, 7)), SATIN); } }
 
     /* ---- the sheet of dial faces ---- */
     const N0 = sheetC.width / 4, g2 = sheet.g, tex = new THREE.CanvasTexture(sheetC); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 4; const ink = mph => { g2.fillStyle = S.face; g2.fillRect(0, 0, sheetC.width, sheetC.height); for (const { o, slot } of cells) { let f /*: Dial */ = o; if (o.live === 'speed') { const mx = mph ? Math.ceil(top0 / 1.609 / 20) * 20 : top0; f = { max: mx, step: 20, sub: 2, unit: mph ? 'mph' : 'km/h', skip: mx / 20 > 10 ? 2 : 1 }; for (const n of needles) if (n.live === 'speed') n.max = mx; } const x = (slot[0] + slot[2] / 2) * N0, y = (slot[1] + slot[2] / 2) * N0, R = slot[2] * N0 / 2; if (o.clock) { drawClock(g2, x, y, R, S); continue; } drawFace(g2, x, y, R, f, S); } tex.needsUpdate = true; shown.mph = mph; };
@@ -504,6 +512,6 @@
       try { r.setRenderTarget(q.t); r.render(scene, c); q.on.value = 1; } finally { r.setRenderTarget(was); scene.onBeforeRender = hook; r.shadowMap.autoUpdate = auto; for (const p of this.list) p.o.visible = true; back(); } return 1;
     }
   }
-  const Interior = { build, eye, live, Mirrors, mirrorAt: id => pick(ROOM, id).side };      // mirrorAt: where the body has its own door mirror
+  const Interior = { build, eye, live, Mirrors, doorMirrors, pane, mirrorAt: id => pick(ROOM, id).side };      // mirrorAt: where the body has its own door mirror
   window.Interior = Interior;
 })();
