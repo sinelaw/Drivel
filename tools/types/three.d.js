@@ -197,6 +197,7 @@
   roughness: Number, roughnessMap: Texture | Null, metalness: Number, metalnessMap: Texture | Null, envMapIntensity: Number, clearcoat: Number, clearcoatRoughness: Number,
   defines: Dict<String | Number>,
   onBeforeCompile: (ShaderText) => Undefined, customProgramCacheKey: () => String,
+  addEventListener: (this: Material, String, () => Undefined) => Undefined,
   clone: (this: Material) => Material, copy: (this: Material, m: Material) => Material, dispose: (this: Material) => Undefined
 } */
 /** type MaterialOptions = {

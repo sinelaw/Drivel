@@ -5,7 +5,7 @@
    taken off and the hand-over turned into an export. Every line keeps its number. Nothing in js/ is changed. The copies stay in the system's folder for
    temporary files, where the next run writes over them. */
 const fs = require('fs'), os = require('os'), path = require('path'), { spawnSync } = require('child_process');
-const PASS = ['audio', 'drifter', 'rivals', 'roadgen', 'track', 'body', 'contact', 'cars', 'float', 'physics', 'hands', 'race', 'wear', 'sea', 'course', 'dial', 'cabin', 'engine', 'offroad', 'squeal', 'gurgle', 'rain', 'thunder', 'weather', 'sky', 'people', 'peopledata', 'grounddata', 'cardata', 'forest', 'nature', 'dive', 'together'], names = process.argv.slice(2).map(f => path.basename(f, '.js')), list = names.length ? names : PASS;
+const PASS = ['audio', 'drifter', 'rivals', 'roadgen', 'track', 'body', 'contact', 'cars', 'float', 'physics', 'hands', 'race', 'wear', 'sea', 'course', 'dial', 'cabin', 'engine', 'offroad', 'squeal', 'gurgle', 'rain', 'thunder', 'weather', 'sky', 'ground', 'people', 'peopledata', 'grounddata', 'cardata', 'forest', 'nature', 'dive', 'together'], names = process.argv.slice(2).map(f => path.basename(f, '.js')), list = names.length ? names : PASS;
 const dir = path.join(os.tmpdir(), 'drivel-types'), done = new Set(), source = name => fs.readFileSync(path.join(__dirname, name === 'together' ? '.' : '../js', name + '.js'), 'utf8'); let bad = 0;
 fs.mkdirSync(dir, { recursive: true });
 /* The line that hands over:  root.X = X; if (typeof module !== 'undefined') module.exports = X;  or  window.X = X;  in a file that only a page uses */

@@ -250,7 +250,7 @@
       whole3.forEach((m, k) => { const g = m.geometry; g.instanceCount = fill[k]; m.visible = fill[k] > 0; if (fill[k]) for (const a of [g.attributes.ia, g.attributes.ib]) { a.clearUpdateRanges(); a.addUpdateRange(0, fill[k] * 4); a.needsUpdate = true; } });
     };
 
-    const rockMat = Ground.stone(U, low);
+    const rock = Ground.stone(U, low), rockMat = rock.mat;
     const SINGLE = low ? 170 : 230, kit = Forest.kit(renderer, { low, U, single: SINGLE }); scene.add(kit.near); const lawn = out.lawn = Ground.field({ renderer, scene, low, U, W, moved: () => built }); scene.onBeforeRender = (r, q, c) => { kit.tick(c); nearPlants(c); lawn.aim(c); };
     const CS = 128, plots = new Map(), PF = low ? 760 : 1150, M4 = new THREE.Matrix4(), QQ = new THREE.Quaternion(), EU = new THREE.Euler(), V1 = new THREE.Vector3(), V2 = new THREE.Vector3(), COL = new THREE.Color();
     /* What grows and lies on one plot. Near roads it is shown as far as the eye goes. Deep in the woods, far from any road, stands of trees do for the distance,
@@ -281,7 +281,7 @@
       const { L, R, F, more } = yield* flora(t, false); t.more = more; t.plants = L;
       const G = new THREE.Group(); if (F.length) { t.wood = kit.patch(F); t.wood.group.position.set(t.x, t.y, 0); G.add(t.wood.group); t.casts = []; t.wood.group.traverse(o => { if (o.castShadow) t.casts.push(o); }); }
       if (L.length) { t.trees = cards(L, [-HALF / TALL, HALF / TALL, 0, 1], leaf, leafShadow, 1.05); G.add(t.trees); }
-      if (R.length) { const m = Ground.lay(R, rockMat, low); m.position.set(t.x, t.y, 0); t.rocks = [m]; G.add(m); }
+      if (R.length) { const m = Ground.lay(R, rock, low); m.position.set(t.x, t.y, 0); t.rocks = [m]; G.add(m); }
       place(G); t.g = G; t.count = L.length / 8 + F.length; t.ready = true;
     }
     const LEAD = SINGLE + 190;                                                                            // from the middle of a plot, so that it is ready some 100 m before anything on it shows

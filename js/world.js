@@ -116,12 +116,12 @@
     const eSky = new THREE.Mesh(box.geometry, skyMat), eScene = new THREE.Scene(), eCam = new THREE.CubeCamera(1, 9000, new THREE.WebGLCubeRenderTarget(low ? 256 : 512, { type: THREE.HalfFloatType, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter })); eSky.scale.setScalar(150); eSky.renderOrder = -1; eCam.position.set(Nature.LAKE.x - 85, Nature.LAKE.z + 8.4, 5 - Nature.LAKE.y); eSky.position.copy(eCam.position); eScene.add(eSky, nat.envGroup, eCam); eScene.updateMatrixWorld(true);
 
     /* boulders in the woods and at their edge */
-    const boulder = Ground.stone(nat.U, low); {
+    const rock = Ground.stone(nat.U, low), boulder = rock.mat; {
       const cells = {}; let r9 = 77, n = 0; const rn = () => (r9 = (r9 * 16807) % 2147483647) / 2147483647, free = (x, y) => wood(x, y) >= 0.33 && !(y > 4 && y < 58 && x > -330 && x < 330 || y < 4 && y > -46 && x > -110 && x < 90 || T.onPad && T.onPad(x, y, 5));
       const put = (x, y, size, like) => { if (!free(x, y)) return; const h = land(x, y); if (h.e < 5 || h.lake < 1.1 || nat.forest.near(x, y, size * 1.3 + 0.5)) return; n++; const g = like || Ground.geology(noise(x / 210 + 31, y / 210), rn(), rn()); (cells[floor(x / 90) + ',' + floor(y / 90)] ||= []).push({ x, y, z: h.z, size, moss: rn(), id: rn(), ...g }); return g; };
       for (let k = 0; k < 6000 && n < (low ? 330 : 780); k++) { const i = floor(rn() * N), s = rn() < 0.5 ? 1 : -1, d = (s > 0 ? T.wl[i] : T.wr[i]) + 5 + rn() ** 1.6 * 90, x = T.x[i] - T.ty[i] * d * s, y = T.y[i] + T.tx[i] * d * s, size = 0.22 + rn() ** 5 * 2.1, g = put(x, y, size); if (!g || size < 0.6) continue;
         for (let q = 1 + floor(rn() * 4); q--;) { const a = rn() * 7, l = size * (1.1 + rn() * 1.3); put(x + cos(a) * l, y + sin(a) * l, size * (0.15 + rn() * 0.32), g); } }   // what has broken off a big one lies round it
-      for (const k in cells) { const m = Ground.lay(cells[k], boulder, low); W.add(m); rocks.push(m); } }
+      for (const k in cells) { const m = Ground.lay(cells[k], rock, low); W.add(m); rocks.push(m); } }
 
     /* start straight: grandstand, pit building, gantry */
     const solid = (w, d, h, x, y, z, col, rough = 0.8, em) => { const m = new THREE.Mesh(new THREE.BoxGeometry(w, d, h), new THREE.MeshStandardMaterial({ color: col, roughness: rough, emissive: em || 0 })); m.position.set(x, y, z); m.castShadow = m.receiveShadow = true; W.add(m); return m; };
