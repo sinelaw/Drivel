@@ -57,7 +57,7 @@
   js/rain.js 9710 4166
   js/audio.js 12280 4625
   js/dial.js 7851 2864
-  js/main.js 70607 25117
+  js/main.js 71467 25428
 </script>
 <script>
 /* Fetches the game's files, shows how much has really arrived, and picks up where it stopped when the connection drops. */
@@ -140,18 +140,12 @@
   <fieldset id="tracks" data-in="track"><legend>Track</legend></fieldset>
   <p id="tnote" data-in="track"></p>
   <button id="anew" data-in="track" class="quiet" hidden>Start somewhere new</button>
-  <fieldset id="rivals" data-in="track"><legend>Other cars</legend>
-    <label class="plate"><input type="radio" name="rivals" id="rivals-0" value="0"><b>None</b></label>
-    <label class="plate"><input type="radio" name="rivals" id="rivals-1" value="1"><b>One</b></label>
-    <label class="plate"><input type="radio" name="rivals" id="rivals-3" value="3"><b>Three</b></label>
-    <label class="plate"><input type="radio" name="rivals" id="rivals-5" value="5"><b>Five</b></label>
-    <p>They are matched to your car, start when you do, and can be bumped and pushed.</p>
-  </fieldset>
-  <fieldset id="races" data-in="track"><legend>Race</legend>
-    <label class="plate"><input type="radio" name="races" id="races-0" value="0"><b>Free</b></label>
-    <label class="plate"><input type="radio" name="races" id="races-1" value="1"><b>Short</b></label>
-    <label class="plate"><input type="radio" name="races" id="races-2" value="2"><b>Medium</b></label>
-    <label class="plate"><input type="radio" name="races" id="races-3" value="3"><b>Long</b></label>
+  <fieldset id="drives" data-in="track"><legend>Drive</legend>
+    <label class="plate"><input type="radio" name="drives" id="drives-alone" value="alone"><b>Alone</b></label>
+    <label class="plate"><input type="radio" name="drives" id="drives-others" value="others"><b>With others</b></label>
+    <label class="plate"><input type="radio" name="drives" id="drives-race" value="race"><b>Race</b></label>
+    <div id="rivals" class="row" role="radiogroup" aria-labelledby="lrivals"><span id="lrivals">Other cars</span><label class="plate"><input type="radio" name="rivals" id="rivals-1" value="1"><b>1</b></label><label class="plate"><input type="radio" name="rivals" id="rivals-3" value="3"><b>3</b></label><label class="plate"><input type="radio" name="rivals" id="rivals-5" value="5"><b>5</b></label></div>
+    <div id="races" class="row" role="radiogroup" aria-labelledby="lraces"><span id="lraces">Distance</span><label class="plate"><input type="radio" name="races" id="races-1" value="1"><b></b></label><label class="plate"><input type="radio" name="races" id="races-2" value="2"><b></b></label><label class="plate"><input type="radio" name="races" id="races-3" value="3"><b></b></label></div>
     <p id="rnote"></p>
   </fieldset>
   <fieldset id="weathers" data-in="weather"><legend>Weather</legend></fieldset>
