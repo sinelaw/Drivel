@@ -299,7 +299,7 @@
         const h = s => H(t.a * 7 + s * 91 + p * 3, t.b * 13 + q * 29 + 5), x = t.x + (p + 0.5 + (h(1) - 0.5) * 0.98) * st, y = t.y + (q + 0.5 + (h(2) - 0.5) * 0.98) * st; if (q === 0) yield; T.nat(x, y, 1); const th = Q.wood; if (Q.shore < 90 || Q.des > 0.35 || th < 0.09 || T.fbm(x / 130 + 3, y / 130) < 0.63 - th * 0.45) continue;
         const z = T.land(x, y, 8), line = 300 + (N2(x / 160, y / 160) - 0.5) * 150; if (z > line || Q.e < 60 || z < 8 || T.roadDist(x, y) < 150 || hypot(T.land(x + 24, y, 8) - z, T.land(x, y + 24, 8) - z) / 24 > 1.05) continue; const sun = T.sun(x, y); F.push({ x: x - t.x, y: y - t.y, z: z - 2, size: (20 + h(3) * 9) * (1 - 0.35 * smooth(line - 110, line, z)), kind: N2(x / 75 + 50, y / 75) > 0.62 && z < 220 ? 'goldstand' : 'stand', tint: (0.78 + h(4) * 0.4) * (0.55 + 0.45 * sun), shade: clamp(0.6 + (1 - sun) * 0.4, 0, 1) });
       }
-      if (F.length) { t.wood = kit.patch(F, { shadow: false }); t.wood.group.position.set(t.x, t.y, 0); place(t.wood.group); } t.count = F.length; t.ready = true;
+      if (F.length) { t.wood = kit.patch(F, false); t.wood.group.position.set(t.x, t.y, 0); place(t.wood.group); } t.count = F.length; t.ready = true;
     }
 
     /* ---- deciding what to show and building what is missing ---- */

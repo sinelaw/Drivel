@@ -3,7 +3,7 @@
    Written after three's own published types. inty has no subclasses, so whatever hangs in a scene has one shape, Object3D: a group, a mesh, a light, a camera and the
    scene itself, with the fields of all of them. A field the object at hand has not got reads as undefined when the game runs. The same holds for textures,
    geometries, attributes and materials. A ShaderMaterial keeps the type of its own uniforms.
-   userData lists what the game itself hangs on the things in a scene. Not here: a texture's image and ShaderLib, which hold something else each time.
+   userData lists what the game itself hangs on the things in a scene. Not here: a texture's image, which holds something else each time.
    A new name goes in with its three.js type; what is not here is reported as unknown. */
 
 /** type Vector2 = {
@@ -180,7 +180,7 @@
   depthBuffer?: Boolean, stencilBuffer?: Boolean, generateMipmaps?: Boolean, colorSpace?: String, samples?: Number
 } */
 /** type RenderTarget = {
-  width: Number, height: Number, depth: Number, scissor: Vector4, scissorTest: Boolean, viewport: Vector4, texture: Texture, depthBuffer: Boolean, samples: Number,
+  width: Number, height: Number, depth: Number, scissor: Vector4, scissorTest: Boolean, viewport: Vector4, texture: Texture, depthBuffer: Boolean, samples: Number, isXRRenderTarget: Boolean | Undefined,
   readonly isWebGLRenderTarget: Boolean, setSize: (this: RenderTarget, w: Number, h: Number, depth?: Number) => Undefined, clone: (this: RenderTarget) => RenderTarget, dispose: (this: RenderTarget) => Undefined
 } */
 
@@ -189,7 +189,7 @@
 
 /** type Material = {
   readonly id: Number, uuid: String, name: String, type: String, readonly isMaterial: Boolean, needsUpdate: Boolean, version: Number,
-  side: Number, shadowSide: Number | Null, visible: Boolean, transparent: Boolean, opacity: Number, alphaTest: Number, blending: Number, blendSrc: Number, blendDst: Number, blendEquation: Number,
+  side: Number, shadowSide: Number | Null, visible: Boolean, transparent: Boolean, opacity: Number, alphaTest: Number, blending: Number, blendSrc: Number, blendDst: Number, blendEquation: Number, blendSrcAlpha: Number | Null, blendDstAlpha: Number | Null, alphaToCoverage: Boolean,
   depthTest: Boolean, depthWrite: Boolean, colorWrite: Boolean, polygonOffset: Boolean, polygonOffsetFactor: Number, polygonOffsetUnits: Number,
   dithering: Boolean, toneMapped: Boolean, vertexColors: Boolean, forceSinglePass: Boolean, fog: Boolean, wireframe: Boolean, flatShading: Boolean,
   color: Color, map: Texture | Null, alphaMap: Texture | Null, envMap: Texture | Null, emissive: Color, emissiveMap: Texture | Null, emissiveIntensity: Number,
@@ -200,7 +200,7 @@
   clone: (this: Material) => Material, copy: (this: Material, m: Material) => Material, dispose: (this: Material) => Undefined
 } */
 /** type MaterialOptions = {
-  name?: String, side?: Number, shadowSide?: Number, visible?: Boolean, transparent?: Boolean, opacity?: Number, alphaTest?: Number, blending?: Number, blendSrc?: Number, blendDst?: Number, blendEquation?: Number,
+  name?: String, side?: Number, shadowSide?: Number, visible?: Boolean, transparent?: Boolean, opacity?: Number, alphaTest?: Number, blending?: Number, blendSrc?: Number, blendDst?: Number, blendEquation?: Number, blendSrcAlpha?: Number, blendDstAlpha?: Number, alphaToCoverage?: Boolean,
   depthTest?: Boolean, depthWrite?: Boolean, colorWrite?: Boolean, polygonOffset?: Boolean, polygonOffsetFactor?: Number, polygonOffsetUnits?: Number,
   dithering?: Boolean, toneMapped?: Boolean, vertexColors?: Boolean, forceSinglePass?: Boolean, fog?: Boolean, wireframe?: Boolean, flatShading?: Boolean,
   color?: Number | String | Color, map?: Texture | Null, alphaMap?: Texture | Null, envMap?: Texture | Null, emissive?: Number | String | Color, emissiveMap?: Texture | Null, emissiveIntensity?: Number,
@@ -210,7 +210,7 @@
 } */
 /** type ShaderMaterial<U> = {
   readonly id: Number, uuid: String, name: String, type: String, readonly isMaterial: Boolean, needsUpdate: Boolean, version: Number,
-  side: Number, visible: Boolean, transparent: Boolean, opacity: Number, alphaTest: Number, blending: Number, blendSrc: Number, blendDst: Number, blendEquation: Number,
+  side: Number, visible: Boolean, transparent: Boolean, opacity: Number, alphaTest: Number, blending: Number, blendSrc: Number, blendDst: Number, blendEquation: Number, blendSrcAlpha: Number | Null, blendDstAlpha: Number | Null, alphaToCoverage: Boolean,
   depthTest: Boolean, depthWrite: Boolean, colorWrite: Boolean, polygonOffset: Boolean, polygonOffsetFactor: Number, polygonOffsetUnits: Number,
   toneMapped: Boolean, vertexColors: Boolean, forceSinglePass: Boolean, fog: Boolean, wireframe: Boolean,
   uniforms: U, vertexShader: String, fragmentShader: String, defines: Dict<String | Number>,
@@ -328,7 +328,7 @@
   MeshDepthMaterial: new (options?: MaterialOptions) => Material, LineBasicMaterial: new (options?: MaterialOptions) => Material,
   ShaderMaterial: new (options: {
     uniforms: U, vertexShader: String, fragmentShader: String, defines?: Dict<String | Number>, name?: String,
-    side?: Number, visible?: Boolean, transparent?: Boolean, opacity?: Number, alphaTest?: Number, blending?: Number, blendSrc?: Number, blendDst?: Number, blendEquation?: Number,
+    side?: Number, visible?: Boolean, transparent?: Boolean, opacity?: Number, alphaTest?: Number, blending?: Number, blendSrc?: Number, blendDst?: Number, blendEquation?: Number, blendSrcAlpha?: Number, blendDstAlpha?: Number, alphaToCoverage?: Boolean,
     depthTest?: Boolean, depthWrite?: Boolean, colorWrite?: Boolean, polygonOffset?: Boolean, polygonOffsetFactor?: Number, polygonOffsetUnits?: Number,
     toneMapped?: Boolean, vertexColors?: Boolean, forceSinglePass?: Boolean, fog?: Boolean, wireframe?: Boolean
   }) => ShaderMaterial<U>,
@@ -342,6 +342,6 @@
   Fog: new (color: Number | String | Color, near?: Number, far?: Number) => Fog,
   WebGLRenderer: new (options?: {canvas?: V, antialias?: Boolean, alpha?: Boolean, depth?: Boolean, stencil?: Boolean, powerPreference?: String, preserveDrawingBuffer?: Boolean, precision?: String}) => Renderer,
   PMREMGenerator: new (Renderer) => PMREMGenerator,
-  ShaderChunk: Dict<String>
+  ShaderChunk: Dict<String>, ShaderLib: Dict<{uniforms: {}}>
 } */
 const THREE;
