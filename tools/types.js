@@ -1,5 +1,6 @@
 /* Checks types with inty (https://github.com/sinelaw/inty). node tools/types.js [file...]   Without files it checks the ones that are known to pass.
    Needs the inty program: built with  cargo build --release -p inty-cli  and on the path, or named in the variable INTY.
+   What the files use of three.js is described in tools/types/three.d.js.
    inty reads modules, and the game's files are plain scripts that hang what they offer on the window. So it gets a copy of each file with the wrapping function
    taken off and the hand-over turned into an export. Every line keeps its number. Nothing in js/ is changed. The copies stay in the system's folder for
    temporary files, where the next run writes over them. */
@@ -20,7 +21,7 @@ function copy(name) {
 }
 for (const name of list) {
   copy(name); const f = path.join(dir, name + '.js');
-  const r = spawnSync(process.env.INTY || 'inty', ['--no-color', f], { encoding: 'utf8', maxBuffer: 1e8 }); if (r.error) { console.error('inty did not start: ' + r.error.message); process.exit(2); }
+  const r = spawnSync(process.env.INTY || 'inty', ['--no-color', '--lib', path.join(__dirname, 'types/three.d.js'), f], { encoding: 'utf8', maxBuffer: 1e8 }); if (r.error) { console.error('inty did not start: ' + r.error.message); process.exit(2); }
   if (r.status) { bad++; console.log('FAIL', name + '\n' + (r.stderr + r.stdout).replaceAll(dir, 'js')); } else console.log('ok  ', name);
 }
 console.log(bad ? bad + ' failed' : 'all passed'); process.exit(bad ? 1 : 0);
