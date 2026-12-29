@@ -350,8 +350,10 @@
       const f1 = min(1, dt * 25);
       this.gs[0] += (ax / G - this.gs[0]) * f1; this.gs[1] += (ay / G - this.gs[1]) * f1; this.gs[2] += (az / G - this.gs[2]) * f1;
       v[0] += dt * (R[0] * ax + R[1] * ay + R[2] * az); v[1] += dt * (R[3] * ax + R[4] * ay + R[5] * az); v[2] += dt * (R[6] * ax + R[7] * ay + R[8] * az - G);
-      const o0 = o[0], o1 = o[1], o2 = o[2];
-      o[0] += dt * (Mx - (I[2] - I[1]) * o1 * o2) / (I[0] + J0); o[1] += dt * (My - (I[0] - I[2]) * o2 * o0) / (I[1] + J1); o[2] += dt * (Mz - (I[1] - I[0]) * o0 * o1) / (I[2] + J2);
+      /* A spinning body also turns its own axes about. Worked out from the start of the step alone, that part would feed a fast spin with energy from nowhere, so it is taken at the middle of the step. */
+      const j0 = I[0] + J0, j1 = I[1] + J1, j2 = I[2] + J2, A0 = (I[2] - I[1]) / j0, A1 = (I[0] - I[2]) / j1, A2 = (I[1] - I[0]) / j2; let o0 = o[0], o1 = o[1], o2 = o[2];
+      for (let k = 0; k < 3; k++) { const h = dt / 2, m0 = o[0] + h * (Mx / j0 - A0 * o1 * o2), m1 = o[1] + h * (My / j1 - A1 * o2 * o0), m2 = o[2] + h * (Mz / j2 - A2 * o0 * o1); o0 = m0; o1 = m1; o2 = m2; }
+      o[0] = 2 * o0 - o[0]; o[1] = 2 * o1 - o[1]; o[2] = 2 * o2 - o[2];
       p[0] += v[0] * dt; p[1] += v[1] * dt; p[2] += v[2] * dt;
       const Q = this.q, hd = dt / 2, a0 = Q[0], a1 = Q[1], a2 = Q[2], a3 = Q[3];
       Q[0] -= hd * (a1 * o[0] + a2 * o[1] + a3 * o[2]); Q[1] += hd * (a0 * o[0] + a2 * o[2] - a3 * o[1]);
