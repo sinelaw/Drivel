@@ -150,12 +150,13 @@
     /** function locate(x: Number, y: Number, slot: Number, out: Spot, z?: Number | Undefined) => Spot */
     const locate = (x, y, slot, out, z) => T.loops.length ? looped(x, y, slot, out, z) : plain(x, y, slot, out);
     /* Where a point sits against the loop's surface between nodes i and i + 1: how far along (u), across (d) and above it (h), with the local axes */
-    const RQ = { u: 0, d: 0, h: 0, p: [0, 0, 0], t: [0, 0, 0], n: [0, 0, 0], l: [0, 0, 0] };
+    const RQ = { u: 0, d: 0, h: 0, tw: 0, p: [0, 0, 0], t: [0, 0, 0], n: [0, 0, 0], l: [0, 0, 0] };
     const frame = (i, u, o) => {
       const A = T.RB[i], B = T.RB[i + 1], u2 = u * u, u3 = u2 * u, a = 2 * u3 - 3 * u2 + 1, b = (u3 - 2 * u2 + u) * ds, c = 3 * u2 - 2 * u3, e = (u3 - u2) * ds, a1 = 6 * u2 - 6 * u, b1 = 3 * u2 - 4 * u + 1, e1 = 3 * u2 - 2 * u, { p, t, n, l } = o;
       for (let k = 0; k < 3; k++) { p[k] = a * A.p[k] + b * A.t[k] + c * B.p[k] + e * B.t[k]; t[k] = a1 * (A.p[k] - B.p[k]) / ds + b1 * A.t[k] + e1 * B.t[k]; n[k] = A.n[k] + (B.n[k] - A.n[k]) * u; }
       const q = 1 / hypot(t[0], t[1], t[2]); t[0] *= q; t[1] *= q; t[2] *= q; const w = n[0] * t[0] + n[1] * t[1] + n[2] * t[2]; for (let k = 0; k < 3; k++) n[k] -= w * t[k]; const m = 1 / hypot(n[0], n[1], n[2]); n[0] *= m; n[1] *= m; n[2] *= m;
-      l[0] = n[1] * t[2] - n[2] * t[1]; l[1] = n[2] * t[0] - n[0] * t[2]; l[2] = n[0] * t[1] - n[1] * t[0]; return o;
+      l[0] = n[1] * t[2] - n[2] * t[1]; l[1] = n[2] * t[0] - n[0] * t[2]; l[2] = n[0] * t[1] - n[1] * t[0];
+      o.tw = ((A.n[0] - B.n[0]) * l[0] + (A.n[1] - B.n[1]) * l[1] + (A.n[2] - B.n[2]) * l[2]) * m * q / ds; return o;      // how fast the road twists about its middle, in radians a metre
     };
     const rib = (i, x, y, z, o) => {
       let u = clamp(((x - T.RB[i].p[0]) * T.RB[i].t[0] + (y - T.RB[i].p[1]) * T.RB[i].t[1] + (z - T.RB[i].p[2]) * T.RB[i].t[2]) / ds, 0, 1); for (let q = 0; q < 2; q++) { frame(i, u, o); u = clamp(u + ((x - o.p[0]) * o.t[0] + (y - o.p[1]) * o.t[1] + (z - o.p[2]) * o.t[2]) / ds, 0, 1); }
@@ -179,7 +180,9 @@
     const ground = (x, y, slot, o, Z) => {
       const l = locate(x, y, slot, loc, Z); o.rib = false;
       if (T.rib[l.i]) {
-        if (l.rib && Z !== undefined) { o.rib = true; o.h = l.h; o.z = Z; [o.nx, o.ny, o.nz] = RQ.n; o.mu = LOOPMU; o.crr = 0.012; o.surf = 0; return o; }
+        if (l.rib && Z !== undefined) { o.rib = true; o.h = l.h; o.z = Z; o.mu = LOOPMU;
+          /* A twisting road climbs or falls along its edges though its middle doesn't. Without that slope a fast car near the edge sinks through the steel: the push square to the middle's surface doesn't see it coming. */
+          const { n, t, d, tw } = RQ, a = d * tw, q = 1 / sqrt(1 + a * a); o.nx = (n[0] - t[0] * a) * q; o.ny = (n[1] - t[1] * a) * q; o.nz = (n[2] - t[2] * a) * q; o.crr = 0.012; o.surf = 0; return o; }
         o.z = T.z[l.i] - 0.05; o.nx = o.ny = 0; o.nz = 1; o.mu = 0.75; o.crr = 0.02; o.surf = 0; return o;      // the concrete pad under the loop
       }
       const i = l.i, j = (i + 1) % N, u = l.u, d = l.d;
