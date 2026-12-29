@@ -197,6 +197,10 @@
   const paper = (w, h) => { const c = document.createElement('canvas'), g = c.getContext('2d'); if (!g) throw new Error('no canvas to draw on'); c.width = w; c.height = h; return { c, g }; };
   /* frees all that hangs in a scene: shapes, materials and the pictures on them */
   const clear = scene => scene.traverse(o => { const g = o.geometry, m = o.material; if (g) g.dispose(); if (m) { const { map, normalMap } = m; if (map) map.dispose(); if (normalMap) normalMap.dispose(); m.dispose(); } if (o.isInstancedMesh) o.dispose(); });
-  const Nature = { paper, clear, noise, SUN, SKY, AIR, AIRU, COVER, FOGGED, END, cells, LAKE, setLake, lakeD, mount, build, Glare };
+  /* A picture that the graphics card draws, with smaller copies of itself for seeing it from far away. three.js would make those copies as soon as it sets the picture up, out of nothing yet, which Firefox warns about. So it is set up without them, and gets them with its first drawing. */
+  const picture = (renderer /*: Renderer */, w, h, options) => {
+    const t = new THREE.WebGLRenderTarget(w, h, { minFilter: THREE.LinearMipmapLinearFilter, ...options }), was = renderer.getRenderTarget(); renderer.setRenderTarget(t); renderer.setRenderTarget(was); t.texture.generateMipmaps = true; return t;
+  };
+  const Nature = { paper, picture, clear, noise, SUN, SKY, AIR, AIRU, COVER, FOGGED, END, cells, LAKE, setLake, lakeD, mount, build, Glare };
   window.Nature = Nature;
 })();
