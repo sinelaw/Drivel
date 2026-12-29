@@ -18,8 +18,8 @@ fieldset{border:0;padding:0;margin:0}legend{font:400 20px/1 var(--font-title);pa
 #tracks{grid-template-columns:repeat(2,1fr)}#tracks svg{width:58px;height:58px;margin:0 0 var(--space-2)}#tracks b{font-size:17px}
 #weathers{grid-template-columns:1fr 1fr}#weathers b{font-size:17px}#weathers span{display:block;font-size:14px;line-height:1.25}#weathers .plate:last-child{grid-column:1/-1}
 /* how you drive: the choice on top, and under it only the rows that go with it */
-#drives b{font-size:17px;white-space:nowrap}
-#drives .row .plate{padding-inline:var(--space-1);text-align:center}#drives .row{grid-column:1/-1;display:grid;grid-template-columns:minmax(84px,1fr) repeat(3,minmax(0,1fr));gap:var(--space-2);align-items:center}#drives .row>span{color:var(--ivory)}
+#drives{grid-template-columns:1fr 1fr}#drives b{font-size:17px;white-space:nowrap}#drives>.plate{text-align:center}
+#drives .row .plate{padding-inline:var(--space-1);text-align:center}#drives .row{grid-column:1/-1;display:grid;grid-template-columns:minmax(84px,1fr) repeat(3,minmax(0,1fr));gap:var(--space-2);align-items:center}#drives #mates{grid-template-columns:minmax(84px,1fr) repeat(4,minmax(0,.8fr))}#drives .row>span{color:var(--ivory)}
 #cars{grid-template-columns:1fr 1fr}#cars .plate{padding:var(--space-1) var(--space-1) var(--space-2)}#cars .picture{margin-bottom:var(--space-2)}#cars canvas{display:block;width:100%;height:100%}#cars b{font-size:17px}#cars b,#cars span{padding-inline:var(--space-2)}#cars span{display:block;font-size:14px;white-space:nowrap}
 #tnote{margin-top:calc(var(--space-3)*-1)}
 #spec p{margin-bottom:var(--space-4)}
@@ -89,6 +89,4 @@ body.menu #result{display:none}#result{position:fixed;left:50%;top:50%;transform
 /* five tabs in a phone's width */
 @media(max-width:640px) and (orientation:portrait){.tabs button{font-size:16px;padding-inline:5px}.tabs [data-tab=weather]{flex-grow:1.25}}
 @media(max-width:360px){#spec dd{font-size:19px}.tabs button{font-size:14px;padding-inline:4px}}
-/* with little height the three choices stand beside each other, by name only */
-@media(max-height:520px){#drives{grid-template-columns:repeat(3,1fr)}#drives>.plate{text-align:center}#drives>.plate span{display:none}}
 @media(prefers-reduced-motion:reduce){#msg{transition:none}}

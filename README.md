@@ -4,7 +4,7 @@ A 3D driving simulator that runs in the browser, on a phone or a computer. All c
 
 **Play it: https://sinelaw.github.io/Drivel/**
 
-Eight cars, from a tiny two-cylinder classic to a V8 muscle car and a V12 supercar, four tracks (a forest circuit, a stunt park with loops, a corkscrew and a jump over nineteen buses, a wet drift course and an endless road), changing weather, and keyboard, gamepad or touch controls. Up to five other cars can join you on any track, and they push and get pushed. You can race them, over laps on a circuit or along a flagged course on the open road. The autopilot can do the driving, with a slider for its pace. The controls are listed in the game's menu.
+Eight cars, from a tiny two-cylinder classic to a V8 muscle car and a V12 supercar, four tracks (a forest circuit, a stunt park with loops, a corkscrew and a jump over nineteen buses, a wet drift course and an endless road), changing weather, and keyboard, gamepad or touch controls. Roam alone or with up to five companions, who suit their pace to yours and wait when you fall behind. They push and get pushed. Or race against others, over laps on a circuit or along a flagged course on the open road. The autopilot can do the driving, with a slider for its pace. The controls are listed in the game's menu.
 
 ## Run it locally
 
