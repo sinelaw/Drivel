@@ -42,7 +42,7 @@
     const cube = new THREE.WebGLCubeRenderTarget(low ? 512 : 1024, { type: THREE.HalfFloatType }), cc = new THREE.CubeCamera(0.1, 100, cube), pm = new THREE.PMREMGenerator(renderer);
     const noiseT = Nature.noise(), dome = Sky.dome(scene, noiseT);
     const sunL = new THREE.DirectionalLight(0xffe2b8, 3.4), hemi = new THREE.HemisphereLight(0xc9d2e2, 0x7a6f4c, 0.55); scene.add(sunL, sunL.target, hemi);
-    sunL.castShadow = true; sunL.shadow.mapSize.setScalar(low ? 1536 : 2048); const sc = sunL.shadow.camera; sc.left = sc.bottom = -42; sc.right = sc.top = 42; sc.near = 10; sc.far = 330; sunL.shadow.bias = -0.0004; sunL.shadow.normalBias = 0.05;
+    sunL.castShadow = true; sunL.shadow.mapSize.set(low ? 1536 : 2048, low ? 1152 : 2048); Sky.shade(sunL);
     const fog = new THREE.Fog(0xffffff, 1, 0); scene.fog = fog;   // read by the haze in nature.js
 
     /* terrain height away from the track */
@@ -62,7 +62,7 @@
     const tone = (x, y, e = 0) => { const n = fbm(x / 34, y / 34), m = noise(x / 6, y / 6), f = max(smooth(0.355, 0.43, wood(x, y)) * smooth(3, 9, e), smooth(500, 800, e)) * 0.86; return [lerp(0.054 + n * 0.085 + m * 0.02, 0.066 + m * 0.03, f), lerp(0.108 + n * 0.085 + m * 0.03, 0.062 + m * 0.03, f), lerp(0.042 + n * 0.030, 0.03, f), 0.5 - 0.5 * f / 0.86]; };
 
     const roadTex = grain(512, 200, 70, 5000);
-    const road = new THREE.MeshStandardMaterial({ map: roadTex, vertexColors: true, roughness: 0.93, metalness: 0, envMapIntensity: 0.4 }); Wear.mottle(road, 0.12);          // circuits are well kept: even, and without holes
+    const road = new THREE.MeshStandardMaterial({ map: roadTex, vertexColors: true, roughness: 0.93, metalness: 0, envMapIntensity: 0.4 }); Wear.mottle(road, 0.12, noiseT, low);          // circuits are well kept: even, and without holes
     const paint = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.7, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
     const strip = (rows, cols, fn /*: (Number, Number) => Point */, mat, shadow = true) => {
       const P = new Float32Array((rows + 1) * cols * 3), C = new Float32Array((rows + 1) * cols * 3), U = new Float32Array((rows + 1) * cols * 2), I = []; let M /*: Uint8Array | Null */ = null;
@@ -75,10 +75,11 @@
 
     /* road, darker where cars run */
     const RC = 13;
-    strip(N, RC, (r, c) => {
+    const tar = strip(N, RC, (r, c) => {
       const i = r % N, d = (c / (RC - 1) * 2 - 1) * (T.hw[i] + 0.05), q = d - lineOff(i), rub = Math.exp(-q * q / 3.2) * (0.35 + 0.65 * smooth(0.002, 0.012, abs(T.sm[i]))), p = 0.9 + 0.16 * fbm(r / 9, d / 5), v = (0.215 - 0.085 * rub) * p;
       return { p: pos(i, d, T.vis(i, 0, d)), c: [v * 0.93, v, v * 1.05], u: [d / 3.4, r * T.ds / 3.4], skip: T.rib[i] > 0 };
     }, road);
+    Wear.edge(tar.geometry, (N + 1) * RC, k => { const h = T.hw[floor(k / RC) % N]; return [h + 0.05 - abs((k % RC) / (RC - 1) * 2 - 1) * (h + 0.05), 0]; });
     for (const s of [-1, 1]) strip(N, 2, (r, c) => { const i = r % N, d = s * (T.hw[i] - 0.32) + (c ? 0.075 : -0.075); return { p: pos(i, d, T.vis(i, 0, d) + 0.008), c: [0.78, 0.77, 0.73], skip: T.rib[i] > 0 || !!T.inGap(i) }; }, paint);
 
     /* kerbs */
@@ -95,8 +96,8 @@
     for (const s of [-1, 1]) strip(N, f.length + 2, (r, c) => {
       const i = r % N, cc = s > 0 ? c : f.length + 1 - c, wall = s > 0 ? T.wl[i] : T.wr[i], hw = T.hw[i]; let d = 0, z = 0;
       if (cc < f.length) { d = hw + (wall + 0.4 - hw) * f[cc]; z = T.vis(i, 0, s * d) - 0.002; } else { d = wall + (cc === f.length ? 4 : 11); const p = pos(i, s * d, 0); z = cc === f.length ? T.vis(i, 0, s * (wall + 0.4)) : land(p[0], p[1]).z - 0.15; }
-      const p = pos(i, s * d, z), g = (s > 0 ? ring.gl[i] : ring.gr[i]) * smooth(4, 5, d - hw) * (d < wall + 1 ? 1 : 0), t = tone(p[0], p[1]), m = d < wall ? 1.12 : 1, n = 0.92 + 0.16 * noise(p[0], p[1]);
-      return { p, c: [lerp(t[0] * m, 0.42 * n, g), lerp(t[1] * m, 0.365 * n, g), lerp(t[2] * m, 0.29 * n, g)], m: [0, d < wall - 0.2 ? 1 : 0, 0, lerp(t[3], 0.97, g)], u: [d / 4, r * T.ds / 4], skip: T.rib[i] > 0 };
+      const p = pos(i, s * d, z), g = (s > 0 ? ring.gl[i] : ring.gr[i]) * smooth(4, 5, d - hw) * (d < wall + 1 ? 1 : 0), t = tone(p[0], p[1]), m = d < wall ? 1.12 : 1, b = (1 - smooth(0.15, 1.1, d - hw + (noise(p[0] / 2, p[1] / 2) - 0.5) * 0.7)) * (1 - g), n = 0.92 + 0.16 * noise(p[0], p[1]);
+      return { p, c: [lerp(lerp(t[0] * m, 0.42 * n, g), 0.25 * n, b), lerp(lerp(t[1] * m, 0.365 * n, g), 0.22 * n, b), lerp(lerp(t[2] * m, 0.29 * n, g), 0.17 * n, b)], m: [0, d < wall - 0.2 ? 1 : 0, 0, lerp(t[3], 0.97, max(g, b))], u: [d / 4, r * T.ds / 4], skip: T.rib[i] > 0 };
     }, grassMat);
 
     /* open country */
@@ -170,13 +171,13 @@
 
     /* weather: what it does to the ground. Everything else about it is in weather.js */
     const tint = (m, a, b, k, f = 1) => m.color.set(a).lerp(TC.set(b), k).multiplyScalar(f), TC = new THREE.Color(), soak = !!T.def.soaked;
-    Sky.ground(road, 'road', true); Sky.ground(grassMat, 'grass'); Sky.ground(boulder, 'stone'); Sky.ground(paint, 'paint', true);
+    Sky.ground(road, 'road', true); Sky.ground(grassMat, 'grass'); Sky.ground(boulder, 'stone'); Sky.ground(paint, 'paint', true, true);
     const air = Sky.rig({ renderer, scene, U: nat.U, low, skyMat, dome, pm, sunL, hemi, sunDir, haze: 1, thick: 1, fog, origin: () => [0, 0], hemi0: 0.75, sun0: 5.2, cams: [{ eye: cc, scene: sky }, { eye: eCam, scene: eScene }], env: _ => eCam.renderTarget.texture, seen: _ => { nat.water.uniforms.cube.value = eCam.renderTarget.texture; },
       wet: (p, w, _) => { lawn.snow(p.snow); const r = road, s = soak ? 1 - w : 0; r.roughness = lerp(lerp(0.93, 0.24, w), 0.20, s); tint(r, 0xdde6f4, 0x8f949a, w).lerp(TC.set(0x7d8288), s); r.envMapIntensity = lerp(lerp(0.4, 0.9, w), 0.75, s); for (const m of [grassMat, boulder, ...lawn.mats]) tint(m, 0xffffff, 0xd2d8cc, w, 1.35); } });
     const dispose = () => { lawn.dispose(); Nature.clear(scene); noiseT.value.dispose(); air.dispose(); eCam.renderTarget.dispose(); pm.dispose(); const map = sunL.shadow.map; if (map) map.dispose(); };
     /* what a mirror leaves out: see Interior.Mirrors */
     const unseen = () => [...lawn.rings, air.rain], flat = on => nat.forest.flat(on);
-    const follow = p => { sunL.target.position.copy(p); sunL.position.copy(p).addScaledVector(air.dir, 160); };
+    const follow = p => Sky.follow(sunL, p, air.dir);
     return { W, U: nat.U, land: some(land), sky: air, water: none(), line, boards, paintLine, tick, settle: (c, ms) => { }, recentre: _ => false, setExtras, unseen, flat, follow, dispose };
   }
 
