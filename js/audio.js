@@ -9,8 +9,8 @@
   const context = () => { const had = ctx; if (had) return had; const A = new AudioContext(); ctx = A; return A; };
   const load = A => {
     const had = loaded; if (had) return had; if (!A.audioWorklet) return Promise.reject(new Error('no worklets'));
-    const text = [makeEngine.toString(), makeOffRoad.toString(), makeRain.toString(), makeSqueal.toString(), makeGurgle.toString()].map(f => `(${f})();`).join('\n'), blob = () => { const u = URL.createObjectURL(new Blob([text], { type: 'text/javascript' })); return A.audioWorklet.addModule(u).finally(() => URL.revokeObjectURL(u)); };
-    const p = blob().catch(() => Promise.all(['js/engine.js', 'js/offroad.js', 'js/rain.js', 'js/squeal.js', 'js/gurgle.js'].map(f => A.audioWorklet.addModule(f))).then(() => { })).catch(() => A.audioWorklet.addModule('data:text/javascript,' + encodeURIComponent(text))); loaded = p; return p;
+    const text = [makeEngine.toString(), makeOffRoad.toString(), makeRain.toString(), makeSqueal.toString(), makeGurgle.toString(), makeReel.toString()].map(f => `(${f})();`).join('\n'), blob = () => { const u = URL.createObjectURL(new Blob([text], { type: 'text/javascript' })); return A.audioWorklet.addModule(u).finally(() => URL.revokeObjectURL(u)); };
+    const p = blob().catch(() => Promise.all(['js/engine.js', 'js/offroad.js', 'js/rain.js', 'js/squeal.js', 'js/gurgle.js', 'js/rewind.js'].map(f => A.audioWorklet.addModule(f))).then(() => { })).catch(() => A.audioWorklet.addModule('data:text/javascript,' + encodeURIComponent(text))); loaded = p; return p;
   };
 
   /* One of the sound models. It runs on the audio thread, or on the page where a browser has no audio worklets. names: its inputs in order, time: seconds each takes to follow */
@@ -40,12 +40,13 @@
   const engine = (A, E, to) => { const o = voice(E); return run(A, 'engine', () => { const m = new Voice(o, A.sampleRate); return (l, r, q) => m.block(l, r, q); }, o, ENGINE, { rpm: 0.012 }, to); };
 
   class Sound {
+    gone = false;
     inside /*: Boolean | Null */ = null;                                           // whether the ear is in the car
     sea /*: Model | Null */ = null;
     constructor(spec) {
       const A = this.ctx = context(); this.spec = spec; this.pack = new Map(); const nodes = this.nodes = [];
       const out = this.out = A.createGain(); out.gain.value = 0; const comp = A.createDynamicsCompressor(); this.out.connect(comp); this.ears = A.createBiquadFilter(); this.ears.type = 'lowpass'; this.ears.frequency.value = 20000; comp.connect(this.ears);
-      const lid = A.createWaveShaper(), C = new Float32Array(2049); for (let i = 0; i < 2049; i++) { const v = (i / 1024 - 1) * 2, m = Math.abs(v); C[i] = m < .7 ? v : Math.sign(v) * (.7 + .28 * Math.tanh((m - .7) / .28)); } lid.curve = C; const half = this.half = A.createGain(); half.gain.value = .5; this.ears.connect(half); half.connect(lid); lid.connect(A.destination);   // a close thunderclap bends instead of clipping
+      const lid = A.createWaveShaper(), C = new Float32Array(2049); for (let i = 0; i < 2049; i++) { const v = (i / 1024 - 1) * 2, m = Math.abs(v); C[i] = m < .7 ? v : Math.sign(v) * (.7 + .28 * Math.tanh((m - .7) / .28)); } lid.curve = C; const half = this.half = A.createGain(); half.gain.value = .5; this.ears.connect(half); half.connect(lid); const live = this.live = A.createGain(); lid.connect(live); live.connect(A.destination); this.lid = lid;   // a close thunderclap bends instead of clipping
       for (const n of [out, comp, this.ears]) { n.channelCount = 2; n.channelCountMode = 'explicit'; }   // always stereo: what sounds comes and goes between one channel and two, and a filter that changes over in the middle of a sound can click
       this.comp = comp;
       const gain = (to, v = 0) => { const g = A.createGain(); g.gain.value = v; g.connect(to); return g; }, filt = (type, f, q, to) => { const b = A.createBiquadFilter(); b.type = type; b.frequency.value = f; b.Q.value = q; b.connect(to); return b; };
@@ -96,11 +97,16 @@
       }
       for (const [car, p] of pack) if (p.on && !on.has(car)) { p.gain.gain.setTargetAtTime(0, t, 0.05); p.rest++; if (p.rest > 20) { p.M.set('run', 0); p.on = false; } } else p.rest = 0;
     }
+    reel /*: AudioWorkletNode | Null */ = null; rolling = false;
+    /* From now on what is heard is kept on tape too, so that it can be run backwards */
+    record() { if (this.rolling) return; this.rolling = true; load(this.ctx).then(() => { if (this.gone) return; const w = new AudioWorkletNode(this.ctx, 'reel', { outputChannelCount: [2], channelCount: 2, channelCountMode: 'explicit' }); this.lid.connect(w); w.connect(this.ctx.destination); this.reel = w; }).catch(() => { }); }
+    /* Runs the tape backwards at this many times its speed instead of the sound of now. 0: back to normal */
+    wind(speed) { const w = this.reel, t = this.ctx.currentTime, p = w ? w.parameters.get('speed') : null; if (p) p.setValueAtTime(speed, t); this.live.gain.setTargetAtTime(speed > 0 ? w ? 0 : 0.3 : 1, t, 0.02); }
     beep(go) { const A = this.ctx, o = A.createOscillator(), g = A.createGain(), t = A.currentTime; o.frequency.value = go ? 880 : 440; g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(0.16, t + 0.01); g.gain.setValueAtTime(0.16, t + (go ? 0.5 : 0.16)); g.gain.linearRampToValueAtTime(0, t + (go ? 0.6 : 0.2)); o.connect(g); g.connect(this.out); o.start(t); o.stop(t + 0.7); }
     /* they have left */
     alone() { for (const p of this.pack.values()) { p.M.stop(); p.gain.disconnect(); } this.pack.clear(); }
     thump(v) { const A = this.ctx, s = A.createBufferSource(), g = A.createGain(), f = A.createBiquadFilter(); s.buffer = this.noise; f.type = 'lowpass'; f.frequency.value = 300 + v * 60; g.gain.setValueAtTime(clamp(v / 9, 0.08, 1.4), A.currentTime); g.gain.exponentialRampToValueAtTime(0.001, A.currentTime + 0.4); s.connect(f); f.connect(g); g.connect(this.ways.road.in); s.start(0, Math.random(), 0.45); }
-    dispose() { this.alone(); this.out.gain.value = 0; this.models.forEach(m => m.stop()); this.nodes.forEach(n => { try { n.stop(); } catch (e) { } }); this.comp.disconnect(); }
+    dispose() { this.gone = true; const w = this.reel; if (w) { w.port.postMessage(0); w.disconnect(); } this.alone(); this.out.gain.value = 0; this.models.forEach(m => m.stop()); this.nodes.forEach(n => { try { n.stop(); } catch (e) { } }); this.comp.disconnect(); }
   }
   window.Sound = Sound;
 })();

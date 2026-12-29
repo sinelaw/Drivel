@@ -27,10 +27,13 @@ function play(renderer) {
   let others = none(), views = [];
   /* The race, when one is chosen: its rules are in race.js, and what marks it on the open road in course.js */
   let race = none(), course = none(), sorted = 0, shownRace = '';
-  const callOff = () => { const r = race, c = course; if (r) r.leave(); race = null; if (c) Course.free(c); course = null; sheetAt = null; $('race').hidden = $('result').hidden = $('lights').hidden = true; };
+  /* the last minute of it, to turn back to. winding: it is running back, from one time to another and now at t. still: seconds that time stands still after that, to take in where you are. backing: the key is held */
+  /** type Winding = { from: Number, to: Number, t: Number, speed: Number } */
+  let tape = none(), winding /*: Winding | Null */ = null, still = 0, backing = false; const STEP = 2, HOLD = 0.4;
+  const callOff = () => { const r = race, c = course; if (r) r.leave(); race = null; tape = null; still = 0; backing = false; if (winding) { winding = null; document.body.classList.remove('winding'); const S = sound; if (S) S.wind(0); } $('bback').hidden = true; if (c) Course.free(c); course = null; sheetAt = null; $('race').hidden = $('result').hidden = $('lights').hidden = true; };
   const setRace = () => {
     const field = others; callOff(); if (!opt.race || !field) return; if (T.endless) { T.locate(car.p[0], car.p[1], 11, L, car.p[2]); T.place(car, T.safe(L.s), 0); for (let i = 0; i < 300; i++) car.step(0.001); }
-    if (pilot) field.player.driver = some(driver); const r = new Racing.Race(T, field, opt.race); race = r; driver.v.length = T.endless ? 0 : driver.v.length; driver.find(false); const way = r.course, net = T.net; if (way && net) { const c = Course.build(T, net, r, way); course = c; world.W.add(c); } shownRace = ''; lap.valid = false; camInit = false; marks.last.fill(null);
+    if (pilot) field.player.driver = some(driver); const r = new Racing.Race(T, field, opt.race); race = r; tape = new Rewind.Tape(T, field, r); driver.v.length = T.endless ? 0 : driver.v.length; driver.find(false); const way = r.course, net = T.net; if (way && net) { const c = Course.build(T, net, r, way); course = c; world.W.add(c); } shownRace = ''; lap.valid = false; camInit = false; marks.last.fill(null);
   };
   const nth = n => `${n}${['', 'st', 'nd', 'rd'][n] || 'th'}`;
   /* the start signal, the player's place and the way still to go, and the table at the end */
@@ -41,14 +44,30 @@ function play(renderer) {
     if (r.me.off > 3 && r.phase === 'run' && msgT <= 0) say('Off the course. Go back to the flags, or press Reset', 2.5);
     if ((sorted -= dt) > 0 && !n) return; sorted = 0.25; const o = r.order(), k = o.indexOf(r.me), near = o[k ? k - 1 : 1], gap = abs(near.gone - r.me.gone) / max(5, (k ? r.me : near).e.car.speed);
     const text = r.phase === 'done' ? '' : `${r.course ? (r.left < 1000 && !opt.mph ? `${Math.ceil(r.left / 10) * 10} m` : km(r.left)) + ' to go' : `Lap ${r.lap} of ${r.laps}`}|${r.held ? '' : near.time !== null ? '' : k ? `${gap.toFixed(1)} s behind` : `${gap.toFixed(1)} s ahead`}`, all = `${k + 1}|${text}`;
-    $('race').hidden = r.phase === 'done'; if (all !== shownRace) { shownRace = all; $('rplace').textContent = `${k + 1}/${o.length}`; const [a, b] = text.split('|'); $('rleft').textContent = a; $('rgap').textContent = b || ''; }
+    $('race').hidden = r.phase === 'done'; $('bback').hidden = r.phase !== 'run'; if (all !== shownRace) { shownRace = all; $('rplace').textContent = `${k + 1}/${o.length}`; const [a, b] = text.split('|'); $('rleft').textContent = a; $('rgap').textContent = b || ''; }
     if (r.phase === 'done') { const t0 = o[0].time || 0; $('rtitle').textContent = k ? `You finish ${nth(k + 1)}` : 'You win'; $('rlist').replaceChildren(...o.map((q, i) => { const li = document.createElement('li'), a = document.createElement('i'), b = document.createElement('span'), c = document.createElement('span'); a.className = 'chip'; a.style.backgroundColor = '#' + hex(q.mine ? car.spec.look.colour : q.e.colour); b.textContent = q.mine ? 'You' : q.e.spec.name; const t = q.time ?? -1; c.textContent = t < 0 ? 'On the way' : i ? '+' + (t - t0).toFixed(1) + ' s' : fmt(t); li.className = q.mine ? 'me' : ''; li.append(a, b, c); return li; })); }
+  }
+  /* Turning back time, in steps of 2 seconds, or for as long as the key is held. First the tape is seen and heard running backwards, faster than it was. Then everything is put back as it was then: every car, and the clock.
+     The lap no longer counts for the best time. */
+  function rewind() {
+    const r = race, w = tape; if (!r || !w || r.phase !== 'run' || mode !== 'drive') return; const on = winding, from = on ? on.to : r.t, to = w.aim(from - STEP); if (from - to < 0.05) { if (!on) say('Back at the start', 1); return; }
+    if (on) { on.to = to; return; } winding = { from: r.t, to, t: r.t, speed: 0.5 }; still = 0; document.body.classList.add('winding'); marks.last.fill(null);
+  }
+  function wind(dt) {
+    const q = winding, w = tape, S = sound; if (!q || !w) return; if (backing && q.t - q.to < 0.6) rewind(); const left = q.t - q.to; q.speed = min(q.speed + dt * 14, 3.2, 0.5 + left * 5); q.t = max(q.to, q.t - q.speed * dt);
+    lap.t = w.show(q.t); if (S && opt.sound) S.wind(q.speed); $('rwound').textContent = (q.from - q.t).toFixed(1) + ' s'; if (q.t <= q.to) unwind();
+  }
+  /* the tape has stopped: from here it is driving again */
+  function unwind() {
+    const q = winding, w = tape, S = sound; if (!q || !w) return; winding = null; document.body.classList.remove('winding'); if (S) S.wind(0); const m = w.back(q.to); if (!m) return; still = HOLD;
+    lap.t = m.t; lap.on = m.on; lap.prev = m.prev; lap.trace.length = min(lap.trace.length, floor(lap.prev / T.length * 200) + 1); lap.valid = false; lap.back = true; $('delta').textContent = '';
+    body.wake(); fainted = false; acc = 0; fall = down = stuck = astray = idle = 0; drift.run = 0; sorted = 0; marks.last.fill(null);
   }
   const shed = g => g.traverse(o => { const s = o.geometry; if (s) s.dispose(); });
   const sendAway = () => { callOff(); for (const { model } of views) { model.free(); world.W.remove(model.group); shed(model.group); } views = []; others = null; const S = sound; if (S) S.alone(); driver.aside = 0; driver.hold = 99; };
   const callUp = () => { sendAway(); if (!opt.rivals) return; const field = new Rivals.Field(T, car, opt.rivals); others = field; views = field.cars.map(e => { const model = CarModel.build(e.spec, e.colour, SHARP / 2); model.inside(false); model.group.userData.moves = true; world.W.add(model.group); return { car: e.car, model, seat: e.seat, d: 0, at: v3of(e.car.p) }; }); forecast(); };
   /* a time of NaN: there is none yet */
-  const lap = { t: 0, on: false, valid: true, auto: false, prev: 0, last: NaN, trace: [0], best: NaN, ref: [0] }, L = Track.spot(), keys = new Set(), fresh = new Set(), lifted = new Set(), touch = { steer: 0, gas: 0, brake: 0, hand: 0, ui: coarse };
+  const lap = { t: 0, on: false, valid: true, back: false, auto: false, prev: 0, last: NaN, trace: [0], best: NaN, ref: [0] }, L = Track.spot(), keys = new Set(), fresh = new Set(), lifted = new Set(), touch = { steer: 0, gas: 0, brake: 0, hand: 0, ui: coarse };
   /* soaked: the road is wet, from rain or because the course is watered */
   const soaked = () => climate.p.water > 0.5 || !!T.def.soaked && !white(), white = () => climate.p.snow > 0.5, grip = () => min(T.def.grip || 1, climate.p.grip), kind = () => opt.weather === 'clear' || opt.weather === 'rain' && T.def.soaked ? '' : '.' + (opt.weather === 'rain' ? 'wet' : opt.weather), bestKey = () => 'best.' + opt.car + (opt.track === 'forest' ? '' : opt.track === 'stunt' ? '.stunt2' : '.' + opt.track) + kind(), driftKey = () => 'drift.' + opt.track + '.' + opt.car + kind();
   /* The autopilot plans for the grip there is, and slows for deep water, gusts and what it can see */
@@ -86,13 +105,15 @@ function play(renderer) {
   };
   $('cars').addEventListener('change', e => { opt.car = e.target.value; carAids(); saveKept('opt', opt); syncMenu(); showSpec(); const d = T.endless && mode === 'pause' ? some(keep()) : none(); spawn(); mode = 'menu'; if (d) { restore(d); remember(); } invite(); });
   for (const { id, set } of flags) $(id).addEventListener('change', e => { set(e.target.checked); saveKept('opt', opt); $('unit').textContent = opt.mph ? 'mph' : 'km/h'; showDrives(); applyAids(); if (id === 'ofx') { level = 0; saveKept('level', 0); applyFx(); } });
-  $('ragain').onclick = () => { if (T.endless) setRace(); else { spawn(); mode = 'menu'; start(pilot); } $('view').focus(); }; $('rclose').onclick = () => { callOff(); $('view').focus(); };
+  /* The same race from its start or, when it is over, another one: on the endless roads that begins from here */
+  const rerun = () => { const r = race, field = others, c = r && r.phase !== 'done' ? r.course : null; if (T.endless && field) { if (c) field.stand(car, { x: c.x[0], y: c.y[0], z: c.z[0], yaw: atan2(c.y[1] - c.y[0], c.x[1] - c.x[0]) }); setRace(); } else { spawn(); mode = 'menu'; } if (mode !== 'drive') start(pilot); $('view').focus(); };
+  $('ragain').onclick = $('rnew').onclick = rerun; $('rleave').onclick = () => { callOff(); lap.valid = false; invite(); $('drive').focus(); }; $('rclose').onclick = () => { callOff(); $('view').focus(); };
   $('drive').onclick = () => start(false); $('anew').onclick = () => loadTrack(true); $('watch').onclick = () => start(true);
 
   /* set-up */
   const loadBest = () => { if (T.endless) { trip.best = trip.saved = loadKept('farthest', 0); lap.best = NaN; lap.ref = []; showDrift(); return; } const b = loadKept(bestKey(), { t: NaN, trace: [0] }); lap.best = b.t; lap.ref = b.trace; $('best').textContent = fmt(lap.best); drift.best = loadKept(driftKey(), 0); drift.total = 0; showDrift(); };
   const fmt = t => Number.isNaN(t) ? '–' : `${floor(t / 60)}:${(t % 60).toFixed(3).padStart(6, '0')}`;
-  const newLap = clear => { lap.t = 0; lap.valid = true; lap.auto = false; lap.trace = []; if (clear) { lap.on = false; } $('delta').textContent = ''; };
+  const newLap = clear => { lap.t = 0; lap.valid = true; lap.back = false; lap.auto = false; lap.trace = []; if (clear) { lap.on = false; } $('delta').textContent = ''; };
   /* another car, or the same one again, at the start */
   function spawn() { model.free(); world.W.remove(model.group); shed(model.group); sendAway(); arrive(false); }
   const arrive = going => { const n = fetchCar(); car = n.car; model = n.model; begin(going); };
@@ -118,13 +139,13 @@ function play(renderer) {
   function loadTrack(anew) { const n = ++building; mode = 'menu'; $('anew').hidden = true; $('drive').disabled = $('watch').disabled = true; $('drive').textContent = 'Preparing the track'; setTimeout(() => { if (n !== building) return; if (anew) build(); else goBack(); $('drive').disabled = $('watch').disabled = false; invite(); }, 80); }
   /* what the menu offers: to go on with a drive, or to begin one */
   const over = () => { const r = race; return !!r && r.phase === 'done'; }, onGrid = () => { const r = race; return !!r && r.phase === 'grid'; };
-  const invite = () => { $('drive').textContent = mode === 'pause' && !onGrid() ? 'Resume' : race ? 'Race' : 'Drive'; $('anew').hidden = !(T.endless && mode === 'pause'); };
+  const invite = () => { $('drive').textContent = mode === 'pause' && !onGrid() ? 'Resume' : race ? 'Race' : 'Drive'; $('anew').hidden = !(T.endless && mode === 'pause'); const on = !!race && !over() && !onGrid(), paused = mode === 'pause'; $('rleave').hidden = !(paused && on); $('rnew').hidden = !(paused && opt.race && !onGrid()); $('rnew').textContent = on ? 'Restart' : 'New race'; $('watch').hidden = !$('rnew').hidden; };
   let ratio = 0; const resize = () => { const w = innerWidth, h = innerHeight; renderer.setPixelRatio(ratio); renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix(); puffs.mat.uniforms.h.value = h * ratio; };
   function start(auto) {
     const fresh = mode === 'menu'; keys.clear(); mode = 'drive'; pilot = auto; if (low) pictures.drop(); document.body.classList.remove('menu'); $('hud').hidden = false; $('touch').hidden = !touch.ui; $('tup').hidden = $('tdown').hidden = opt.auto; $('tele').hidden = !opt.tele; car.in.throttle = car.in.brake = 0; if (auto) { driver.find(false); }
     awake(true); frames = slow = 0; applyAids(); if (opt.sound && !sound) try { sound = new Sound(car.spec); } catch (e) { sound = null; } const S = sound; if (S) S.ctx.resume(); $('view').focus(); if (onGrid()) say(auto ? 'Autopilot is racing. Take over when you like.' : 'Wait for the lights', 3); else if (fresh) say(auto ? touch.ui ? 'Autopilot is driving. Steer or use the pedals to take over.' : 'Autopilot is driving. Press O to take over.' : touch.ui ? 'Slide your left thumb to steer' : T.endless ? 'W or ↑ to go. The roads never end.' : 'W or ↑ to go. Your lap starts at the line.', 3.5);
   }
-  function pause() { if (mode !== 'drive') return; mode = 'pause'; awake(false); $('grey').hidden = $('dark').hidden = true; shownLoss = -1; letGo(); document.body.classList.add('menu'); $('hud').hidden = $('touch').hidden = true; invite(); remember(); const S = sound; if (S) S.update(car, 0, false, 0, false, 0); world.line.visible = false; syncMenu(); $('drive').focus(); }
+  function pause() { if (mode !== 'drive') return; backing = false; unwind(); mode = 'pause'; awake(false); $('grey').hidden = $('dark').hidden = true; shownLoss = -1; letGo(); document.body.classList.add('menu'); $('hud').hidden = $('touch').hidden = true; invite(); remember(); const S = sound; if (S) S.update(car, 0, false, 0, false, 0); world.line.visible = false; syncMenu(); $('drive').focus(); }
   /* The back button pauses the drive instead of leaving. From the menu, a first press only warns and the next one leaves.
      It works by keeping two extra steps in the page's history. Browsers only respect steps added after a touch or a key, so they are topped up then. */
   { const depth = () => history.state?.guard | 0; let t = 0;
@@ -136,7 +157,7 @@ function play(renderer) {
   let msgT = 0; const say = (t, s = 2) => { $('msg').textContent = t; $('msg').classList.add('on'); msgT = s; };
   /* auto: the autopilot asks for it */
   const reset = auto => {
-    const r = race, field = others; if (r && r.held) return; if (auto) body.still(); else body.wake(); T.locate(car.p[0], car.p[1], 11, L, car.p[2]); const home = r && field && r.course && r.phase === 'run' ? r.home(field.player) : null; let at = T.safe(field && home ? field.stand(car, home) : L.s);
+    const r = race, field = others; if (r && r.held || winding) return; if (auto) body.still(); else body.wake(); T.locate(car.p[0], car.p[1], 11, L, car.p[2]); const home = r && field && r.course && r.phase === 'run' ? r.home(field.player) : null; let at = T.safe(field && home ? field.stand(car, home) : L.s);
     const q = auto && pilot ? T.loops.findIndex(q => abs(q.a * T.ds - 170 - at) < 1) : -1; if (q >= 0 && q === fell) { at = T.loops[q].b * T.ds + 6; fell = -1; } else fell = q; T.place(car, at, 0);
     for (let n = 0; field && n < 12 && !field.clear(car); n++) { at = T.safe(T.endless ? at + 9 : (at - 9 + T.length) % T.length); T.place(car, at, 0); } down = 0; fall = 0; drift.run = 0; lap.valid = false; acc = 0; camInit = false; marks.last.fill(null); if (pilot) driver.find(false);
   };
@@ -147,12 +168,12 @@ function play(renderer) {
   const once = { KeyC: nextCamera, KeyT: () => { opt.tele = !opt.tele; $('tele').hidden = !opt.tele; saveKept('opt', opt); }, KeyL: () => { opt.line = !opt.line; applyAids(); saveKept('opt', opt); }, KeyO: () => { pilot = !pilot; drift.run = drift.total = 0; applyAids(); if (pilot) driver.find(false); car.in.throttle = car.in.brake = 0; say(pilot ? 'Autopilot on' : 'You have control', 1.2); }, Comma: () => nudge(-0.1), Period: () => nudge(0.1), KeyR: () => reset(false), KeyP: pause, Escape: pause, KeyQ: () => man(-1), KeyE: () => man(1) };
   const nudge = d => { if (pilot) setPace(pace() + d); };
   const man = d => { if (!car.aids.auto) car.shift(car.gear + d); };
-  addEventListener('keydown', e => { if (e.ctrlKey || e.metaKey || e.altKey) return; if (mode !== 'drive') { if (mode === 'pause' && (e.code === 'KeyP' || e.code === 'Escape')) start(pilot); return; } if (/^(Arrow|Space)/.test(e.code)) e.preventDefault(); const act = once[e.code]; if (!e.repeat && act) act(); if (!e.repeat) fresh.add(e.code); lifted.delete(e.code); keys.add(e.code); });
+  addEventListener('keydown', e => { if (e.ctrlKey || e.metaKey || e.altKey) return; if (mode !== 'drive') { if (mode === 'pause' && (e.code === 'KeyP' || e.code === 'Escape')) start(pilot); return; } if (/^(Arrow|Space|Backspace)/.test(e.code)) e.preventDefault(); if (e.code === 'Backspace') { if (!e.repeat) { backing = true; rewind(); } return; } const act = once[e.code]; if (!e.repeat && act) act(); if (!e.repeat) fresh.add(e.code); lifted.delete(e.code); keys.add(e.code); });
   /* A tap that is over before the next picture still counts, for one picture. */
-  addEventListener('keyup', e => { if (fresh.has(e.code)) lifted.add(e.code); else keys.delete(e.code); }); addEventListener('blur', () => { keys.clear(); fresh.clear(); lifted.clear(); letGo(); }); document.addEventListener('visibilitychange', () => { if (document.hidden) pause(); });
+  addEventListener('keyup', e => { if (e.code === 'Backspace') backing = false; if (fresh.has(e.code)) lifted.add(e.code); else keys.delete(e.code); }); addEventListener('blur', () => { backing = false; keys.clear(); fresh.clear(); lifted.clear(); letGo(); }); document.addEventListener('visibilitychange', () => { if (document.hidden) pause(); });
   /* Buttons act when the finger lands: browsers drop the click event while another finger is held down. */
   const tap = (id, f) => { $(id).addEventListener('pointerdown', e => { if (e.button) return; e.preventDefault(); f(); $('view').focus({ preventScroll: true }); }); $(id).addEventListener('click', e => { if (e.detail === 0) f(); }); };
-  tap('bcam', nextCamera); tap('breset', () => reset(false)); $('bpause').onclick = pause; $('bpause').addEventListener('pointerup', e => { if (e.pointerType === 'touch') { e.preventDefault(); pause(); } }); tap('tup', () => man(1)); tap('tdown', () => man(-1));
+  tap('bcam', nextCamera); tap('breset', () => reset(false)); tap('bback', () => { backing = true; rewind(); }); for (const n of ['pointerup', 'pointercancel']) addEventListener(n, () => { backing = false; }); $('bback').addEventListener('click', () => { backing = false; }); $('bpause').onclick = pause; $('bpause').addEventListener('pointerup', e => { if (e.pointerType === 'touch') { e.preventDefault(); pause(); } }); tap('tup', () => man(1)); tap('tdown', () => man(-1));
   /* The pace slider keeps its arrow keys to itself: elsewhere they drive the car and take over from the autopilot. */
   $('prange').addEventListener('input', e => setPace(Number(e.target.value) / 100)); $('prange').addEventListener('keydown', e => { if (/^(Arrow|Page|Home|End)/.test(e.code)) e.stopPropagation(); }); $('prange').addEventListener('pointerup', () => $('view').focus({ preventScroll: true }));
 
@@ -183,7 +204,7 @@ function play(renderer) {
     const k = (...c) => c.some(x => keys.has(x)), i = car.in; let st = (k('KeyA', 'ArrowLeft') ? 1 : 0) - (k('KeyD', 'ArrowRight') ? 1 : 0), gas = k('KeyW', 'ArrowUp') ? 1 : 0, br = k('KeyS', 'ArrowDown') ? 1 : 0, hb = max(k('Space') ? 1 : 0, touch.hand), analog = false; fresh.clear(); for (const c of lifted) keys.delete(c); lifted.clear();
     if (touch.steer) { st = touch.steer; analog = true; } gas = max(gas, touch.gas); br = max(br, touch.brake);
     const gp = gamepad();
-    if (gp) { const x = gp.axes[0] || 0, b = n => gp.buttons[n]?.value || 0; if (abs(x) > 0.06) { st = -sign(x) * ((abs(x) - 0.06) / 0.94) ** 1.6; analog = true; } gas = max(gas, b(7)); br = max(br, b(6)); hb = max(hb, b(0)); const press = (n, f) => { if (b(n) <= 0.5) held.delete(n); else if (!held.has(n)) { held.add(n); f(); } }; press(4, () => man(-1)); press(5, () => man(1)); press(3, nextCamera); press(1, () => reset(false)); }
+    if (gp) { const x = gp.axes[0] || 0, b = n => gp.buttons[n]?.value || 0; if (abs(x) > 0.06) { st = -sign(x) * ((abs(x) - 0.06) / 0.94) ** 1.6; analog = true; } gas = max(gas, b(7)); br = max(br, b(6)); hb = max(hb, b(0)); const press = (n, f) => { if (b(n) <= 0.5) held.delete(n); else if (!held.has(n)) { held.add(n); f(); } }; press(4, () => man(-1)); press(5, () => man(1)); press(3, nextCamera); press(2, rewind); press(1, () => reset(false)); }
     if (opt.black && body.out > 0) { if (!pilot) i.throttle = i.brake = i.steer = i.handbrake = 0; return; }      // nobody is holding the controls
     if (pilot) { if (gas || br || st) { pilot = false; drift.run = drift.total = 0; applyAids(); say('You have control', 1.2); } else return; }
     hands.steer(car, st, dt, analog);
@@ -193,11 +214,11 @@ function play(renderer) {
 
   /* one slice of simulated time */
   function advance(dt) {
-    controls(dt); const news = climate.tick(dt, car.p); if (news) say(news, 2.5); forecast(); if (pilot) { const p = driver.towards(pace(), dt); if (p !== null) planning(() => driver.setPace(p)); } const water = car.sea; if (water) water.t = world.U.time.value; acc = min(acc + dt, 0.1); let hit = 0, n = 0, knock = 0; const field = others, r = race, S = sound;
+    controls(dt); if (winding) { wind(dt); return; } if (still > 0 || backing && tape) { still -= dt; return; } const news = climate.tick(dt, car.p); if (news) say(news, 2.5); forecast(); if (pilot) { const p = driver.towards(pace(), dt); if (p !== null) planning(() => driver.setPace(p)); } const water = car.sea; if (water) water.t = world.U.time.value; acc = min(acc + dt, 0.1); let hit = 0, n = 0, knock = 0; const field = others, r = race, S = sound;
     if (field) { field.player.driver = pilot ? some(driver) : null; field.hit = field.loud = 0; if (!r && !field.going && (pilot || car.speed > 0.8)) field.going = true; }                 // they start when the player does
     while (acc >= 0.001) { if (pilot && n % 5 === 0) driver.drive(0.005); if (r && r.held) car.in.brake = 1; if (field) field.touch(0.001); car.step(0.001); if (car.rub) { car.scrape = max(car.scrape, car.rub); car.rub = 0; } if (field) field.step(0.001); if (T.net) for (const w of car.w) if (w.g.hole && w.Fz > 0) knock = max(knock, abs(w.cv)); if (n % 2 === 0) hit = max(hit, T.walls(car)); body.step(0.001, car.v, car.R); acc -= 0.001; n++; lap.t += 0.001; }
     if (body.out > 0 && !fainted) { if (opt.black) say(body.why === 'hit' ? 'Knocked out by the impact' : 'Blacked out: too much g for too long', 3.5); fainted = true; } else if (body.out <= 0 && fainted) { fainted = false; if (opt.black && !pilot) say('You’re coming round', 1.8); }
-    raceTick(dt); if (hit > 0.8 && S) S.thump(hit);
+    raceTick(dt); { const w = tape; if (w) { w.note({ t: lap.t, on: lap.on, prev: lap.prev }); w.shoot(lap.t); if (S && opt.sound && r && r.phase === 'run') S.record(); } } if (hit > 0.8 && S) S.thump(hit);
     { const b = car.hull.blow; if (b > 1.5 && !struck) { struck = true; if (S) S.thump(min(9, 1.5 + b * 0.35)); } else if (b < 0.2) struck = false; } const swims = car.hull.sub > 0.25;
     if (field && field.loud > 0.4 && S) S.thump(field.loud * 1.5);
     rest -= dt; if (knock > 0.5 && rest <= 0) { rest = 0.13; if (S) S.thump(knock * 1.6); }                 // as loud as the wheel is thrown up or down by the hole
@@ -223,7 +244,7 @@ function play(renderer) {
     const net = T.net; if (!net) return; const z = net.zone(s).name; trip.new = z !== trip.zone ? trip.new + dt : 0; if (!trip.zone || trip.new > 2.5) { if (trip.zone) say(z, 2.2); trip.zone = z; trip.new = 0; }
     const H = car.hull, sea = H.sub > 0.25, sunk = sea && H.under > 0.3; if (pilot && (sunk && trip.wet > 9 || trip.wet > 40 || !sea && abs(L.d) > 420)) { reset(true); say(sea ? 'Out of the sea' : 'Back on the road', 1.5); } else if (sunk && !trip.sunk) say('Going down. Press Reset to get back to the road', 4); else if (sea && !trip.wet) say('Afloat, but filling with water', 3); trip.sunk = sunk || sea && trip.sunk; trip.wet = sea ? trip.wet + dt : 0;
   }
-  function finish() { const quiet = over(); lap.last = lap.t; $('last').textContent = fmt(lap.t) + (lap.valid ? '' : ' (off track)'); if (lap.valid && !lap.auto && !(lap.t >= lap.best)) { lap.best = lap.t; lap.ref = lap.trace.slice(); saveKept(bestKey(), { t: lap.t, trace: lap.ref }); $('best').textContent = fmt(lap.t); if (!quiet) say('Best lap ' + fmt(lap.t), 3); } else if (!quiet) say(fmt(lap.t), 2.5); }
+  function finish() { const quiet = over(); lap.last = lap.t; $('last').textContent = fmt(lap.t) + (lap.valid ? '' : lap.back ? ' (rewound)' : ' (off track)'); if (lap.valid && !lap.auto && !(lap.t >= lap.best)) { lap.best = lap.t; lap.ref = lap.trace.slice(); saveKept(bestKey(), { t: lap.t, trace: lap.ref }); $('best').textContent = fmt(lap.t); if (!quiet) say('Best lap ' + fmt(lap.t), 3); } else if (!quiet) say(fmt(lap.t), 2.5); }
 
   /* Drift points: tail angle times speed, while the car slides on the road. Hold the slide to bank it; spin or leave the road and it is lost. */
   let stuck = 0, astray = 0, idle = 0, post = [1e9, 1e9, 0], fell = -1, down = 0, rest = 0, fainted = false, struck = false; const drift = { run: 0, calm: 0, total: 0, best: 0 }, showDrift = () => { const on = T.def.id === 'drift' && !race; $('drift').hidden = !on; if (on) { $('dnow').textContent = Math.round(drift.total + drift.run).toLocaleString('en'); $('dbest').textContent = Math.round(drift.best).toLocaleString('en'); $('drift').classList.toggle('on', drift.run > 0); } };
@@ -359,7 +380,7 @@ function play(renderer) {
   function render(dt) {
     const S = sound, sea = dive, crowd = people;
     if (T.endless && world.recentre(car.p)) camInit = camInit && opt.cam !== 3;
-    if (mode === 'drive') { advance(dt); effects(dt); } pose(); cameraTick(dt); if (mode !== 'drive') { pictures.tick(dt, orbit); climate.tick(dt, car.p); } skyTick(dt); if (sea) sink(sea, dt);
+    if (mode === 'drive') { advance(dt); if (!winding) effects(dt); } pose(); cameraTick(dt); if (mode !== 'drive') { pictures.tick(dt, orbit); climate.tick(dt, car.p); } skyTick(dt); if (sea) sink(sea, dt);
     if (mode === 'drive') { if (pilot && touch.ui) ghost(); if (world.line.visible) { driver.find(true); world.paintLine(driver.m, driver.v, car.speed); } if (!touch.ui) { gauges(); sight(dt); } else { beat = !beat; if (beat) gauges(); else sight(dt * 2); } if (msgT > 0 && (msgT -= dt) <= 0) $('msg').classList.remove('on'); if (S) S.update(car, dt, opt.sound, opt.black ? body.loss : 0, opt.cam === 1, sea ? sea.under : 0); if (S && views.length && opt.sound) { camera.getWorldDirection(ahead); S.others(views.map(o => ({ car: o.car, d: o.d, x: clamp(((o.at.z - camera.position.z) * ahead.x - (o.at.x - camera.position.x) * ahead.z) / (o.d + 1) , -1, 1) })).sort((a, b) => a.d - b.d), low ? 1 : 2); } if (S) { const R = roar || new Sky.Voices(S); roar = R; R.update(climate, world.sky, car.speed, opt.cam === 1); } }
     world.tick(camera.position, dt, footprint()); if (crowd) crowd.tick(camera, v3of(car.p), dt); const inner = model.room, room = model.group.visible && inner && inner.group.visible ? inner : null; if (room) { model.group.updateMatrixWorld(true); room.light(renderer, model.group, world.sky.dir || Nature.SUN); Interior.live(room, car, opt.mph, dt); if (mirrors.of !== room.group) mirrors.fit(room); }
     glare.draw(scene, camera, world.sky); if (room) mirrors.draw(scene, model.group, camera, unseen, level);
@@ -406,7 +427,7 @@ function play(renderer) {
   /* the first start: the track and the car are there already */
   applyFx(); try { begin(!!again); moveIn(!!again); if (again) restore(again); } catch (e) { if (!again) throw e; lost(e); }
   $('drive').disabled = $('watch').disabled = false; invite(); addEventListener('resize', resize); if (typeof __manual === 'undefined') requestAnimationFrame(frame);
-  const sim = { get others() { return others; }, get race() { return race; }, setRace, get views() { return views; }, pictures, get dive() { return dive; }, climate, plan, keep, remember, weather(k) { opt.weather = k; climate.change(k); world.sky.set(climate); forecast(); plan(); }, get driver() { return driver; }, get world() { return world; }, build, restore, render, ghost, get people() { return people; }, count() { const i = renderer.info; i.autoReset = false; i.reset(); glare.draw(scene, camera, world.sky); i.autoReset = true; return [i.render.calls, i.render.triangles]; }, get gl() { return glare; }, get W() { return world.W; }, get sc() { return scene; }, look(...a) { camera.clearViewOffset(); camera.up.set(0, 1, 0); camera.position.copy(v3(a[0], a[1], a[2])); camera.lookAt(v3(a[3], a[4], a[5])); camera.fov = a[6] || 50; camera.updateProjectionMatrix(); world.tick(camera.position, 0, footprint()); const p = people; if (p) p.tick(camera, v3of(car.p), .2); glare.draw(scene, camera, world.sky); }, quick: dt => { advance(dt); effects(dt); cameraTick(dt); }, start, opt, once, keys, loadTrack, soaked, drift, reset, get cam() { return camera; }, get car() { return car; }, get model() { return model; }, get lap() { return lap; }, get T() { return T; }, get mode() { return mode; }, get info() { return renderer.info.render; }, turn(v) { orbit = v; }, pilot(v) { pilot = v; atWheel(); if (v) driver.find(false); }, body, place(s) { body.wake(); T.place(car, s); camInit = false; driver.find(false); } };
+  const sim = { get others() { return others; }, get race() { return race; }, setRace, rewind, get winding() { return winding; }, get still() { return still; }, get views() { return views; }, pictures, get dive() { return dive; }, climate, plan, keep, remember, weather(k) { opt.weather = k; climate.change(k); world.sky.set(climate); forecast(); plan(); }, get driver() { return driver; }, get world() { return world; }, build, restore, render, ghost, get people() { return people; }, count() { const i = renderer.info; i.autoReset = false; i.reset(); glare.draw(scene, camera, world.sky); i.autoReset = true; return [i.render.calls, i.render.triangles]; }, get gl() { return glare; }, get W() { return world.W; }, get sc() { return scene; }, look(...a) { camera.clearViewOffset(); camera.up.set(0, 1, 0); camera.position.copy(v3(a[0], a[1], a[2])); camera.lookAt(v3(a[3], a[4], a[5])); camera.fov = a[6] || 50; camera.updateProjectionMatrix(); world.tick(camera.position, 0, footprint()); const p = people; if (p) p.tick(camera, v3of(car.p), .2); glare.draw(scene, camera, world.sky); }, quick: dt => { advance(dt); effects(dt); cameraTick(dt); }, start, opt, once, keys, loadTrack, soaked, drift, reset, get cam() { return camera; }, get car() { return car; }, get model() { return model; }, get lap() { return lap; }, get T() { return T; }, get mode() { return mode; }, get info() { return renderer.info.render; }, turn(v) { orbit = v; }, pilot(v) { pilot = v; atWheel(); if (v) driver.find(false); }, body, place(s) { body.wake(); T.place(car, s); camInit = false; driver.find(false); } };
   Object.assign(window, { sim }); return { keep: () => mode !== 'menu' ? some(keep()) : none(), restore };
 }
 

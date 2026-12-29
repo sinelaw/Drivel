@@ -32,6 +32,10 @@ summary{font:400 20px/44px var(--font-title);cursor:pointer}
 
 #leaving{pointer-events:none;position:fixed;z-index:30;left:50%;bottom:calc(24px + var(--sb));transform:translateX(-50%);margin:0;padding:12px 20px;border-radius:var(--radius-plate);background:var(--leather-deep);box-shadow:inset 0 0 0 1px var(--nickel-shade),0 4px 18px #000a;font-size:17px;white-space:nowrap}
 
+/* a race running backwards, like a film on tape */
+.winding #view{filter:saturate(.4) sepia(.22) contrast(1.12)}#reel{position:fixed;inset:0;overflow:hidden;pointer-events:none;visibility:hidden;opacity:0;transition:opacity .15s;background:repeating-linear-gradient(#0000 0 2px,#0002 2px 4px),radial-gradient(ellipse farthest-corner,#0000 45%,#0009)}.winding #reel{visibility:visible;opacity:1}
+#reel i{position:absolute;left:0;right:0;top:0;height:22%;background:linear-gradient(#fff0,#ffffff1f 40%,#ffffff40 48%,#ffffff0d 52%,#fff0);transform:translateY(500%)}.winding #reel i{animation:reel .5s linear infinite}@keyframes reel{from{transform:translateY(500%)}to{transform:translateY(-110%)}}
+#reel p{position:absolute;left:50%;top:21%;transform:translateX(-50%);display:flex;align-items:center;gap:var(--space-3);margin:0;color:var(--ivory);font:400 34px/1 var(--font-title);text-shadow:0 2px 8px #000c}#reel b{font-weight:400;min-width:2.6em}#reel svg{width:46px;fill:currentColor;filter:drop-shadow(0 2px 5px #000a)}.winding #msg{visibility:hidden}
 /* the driver's sight: colour goes first, then the edges close in */
 #grey,#dark{position:fixed;inset:0;pointer-events:none}#grey{background:#808080;mix-blend-mode:saturation}
 #hud{position:fixed;inset:0;pointer-events:none}
@@ -95,4 +99,8 @@ body.menu #result{display:none}#result{position:fixed;left:50%;top:50%;transform
 @media(min-width:900px) and (min-height:521px){#menu{--rail:220px;width:min(700px,54vw);padding:calc(var(--space-8) + var(--st)) var(--space-8) 0 calc(var(--rail) + var(--space-8) + var(--sl))}#menu legend{display:block;font-size:28px;padding-bottom:var(--space-4)}
 #menu header{position:fixed;left:0;top:0;bottom:0;width:calc(var(--rail) + var(--sl));padding:calc(var(--space-8) + var(--st)) 0 0 var(--sl);background:var(--leather-deep);overflow-y:auto}#menu header>:not(nav){margin-inline:var(--space-6) var(--space-4)}
 #tabs{flex-direction:column;margin:var(--space-6) 0 0;padding:0}.tabs button{flex:none;min-height:72px;padding:var(--space-3) var(--space-4) var(--space-3) var(--space-6);font-size:22px}.tabs button+button{box-shadow:inset 0 1px 0 color-mix(in srgb,var(--nickel) 16%,transparent)}.tabs span{font-size:15px}.tabs button::after{right:auto;bottom:0;width:5px;height:auto}}
-@media(prefers-reduced-motion:reduce){.tabs button{transition:none}#msg{transition:none}}
+@media(prefers-reduced-motion:reduce){.winding #reel i{animation:none}.tabs button{transition:none}#msg{transition:none}}
+/* in a race the pause menu has three buttons, and a phone hardly has room for them */
+#go:has(#rnew:not([hidden])) button{flex:1 1 auto;padding:0 var(--space-2);white-space:nowrap}
+@media(max-width:400px),(max-height:520px){#go:has(#rleave:not([hidden])) button{font-size:17px}}
+.touch #reel p{top:28%}@media(orientation:portrait){.touch #reel p{top:46%}}
