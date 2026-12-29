@@ -259,7 +259,7 @@
     const sides = b => { if (done[b]) return; done[b] = 1; const a = b * BK, r = run(a), z = min(r.i1, a + BK - 1); for (let i = a; i <= z; i++) for (let s = 0; s < 2; s++) for (let c = 0; c < NC; c++) { const h = T.hw[i], d = (s ? -1 : 1) * (h + CE[c] * (s ? net.vr[i] : net.vl[i])); net.cz[(i * 2 + s) * NC + c] = c < 3 ? T.z[i] + T.bank[i] * clamp(d, -h - 0.8, h + 0.8) - [0, 0.03, 0.14][c] : r.kind && s ? T.z[i] - 0.3 : land(T.x[i] - T.ty[i] * d, T.y[i] + T.tx[i] * d) - (c === NC - 1 ? 0.25 : 0.05); } };
     const raw = (i, s) => { const c = (i * 2 + s) * NC, z = net.cz[c]; return net.cz[c + NC - 1] - z < -3.2 && net.cz[c + 4] - z < -1.3 ? 1 : net.cz[c + 3] - z > 1.25 ? 2 : 0; };
     const detail = i => {
-      const b = i >> 6; if (done[b] === 2) return; const r = run(i), b0 = r.i0 >> 6; for (const n of [b - 1, b, b + 1]) if (n >= b0 && n < b0 + r.nb) sides(n); const z = min(r.i1, b * BK + BK - 1);
+      const b = i >> 6; if (done[b] === 2) return; ensure(T.x[i], T.y[i], 230); const r = run(i), b0 = r.i0 >> 6; for (const n of [b - 1, b, b + 1]) if (n >= b0 && n < b0 + r.nb) sides(n); const z = min(r.i1, b * BK + BK - 1);
       for (let i = b * BK; i <= z; i++) for (let s = 0; s < 2; s++) { let f = 0; if (!r.kind && i - r.i0 >= r.ea && r.i1 - i >= r.eb) { f = raw(i, s); if (!f) for (let j = -7; j <= 7 && !f; j++) { const q = clamp(i + j, r.i0, r.i1); if (raw(q, s) === 1) f = 1; } } (s ? net.br : net.bl)[i] = f; (s ? T.wr : T.wl)[i] = T.hw[i] + (f === 1 ? 1.55 : f === 2 ? 2.7 : 5); }
       done[b] = 2;
     };
@@ -295,8 +295,9 @@
       out.i = i; out.u = u; out.s = (i + u) * DS; out.d = (y - py) * tx - (x - px) * ty; out.tx = tx; out.ty = ty; out.rib = false; return out;
     };
 
-    /* ---- what the tyres feel: exactly the surfaces that are drawn. Near the road a strip, beyond it a grid of triangles ---- */
-    const grid = new Map(), GS = step, gridZ = (a, b) => { const k = key(a, b), had = grid.get(k); if (had !== undefined) return had; if (grid.size > 60000) grid.clear(); const z = land(a * GS, b * GS, GS); grid.set(k, z); return z; };
+    /* ---- what the tyres feel: exactly the surfaces that are drawn. Near the road a strip, beyond it a grid of triangles.
+       A height is kept once it is worked out, so the roads around it have to be laid first, or the car would go on feeling land that a road has since been cut into. ---- */
+    const grid = new Map(), GS = step, gridZ = (a, b) => { const k = key(a, b), had = grid.get(k); if (had !== undefined) return had; if (grid.size > 60000) grid.clear(); ensure(a * GS, b * GS, 90); const z = land(a * GS, b * GS, GS); grid.set(k, z); return z; };
     const open = (x, y) => { const p = x / GS, q = y / GS, a = floor(p), b = floor(q), f = p - a, g = q - b, z10 = gridZ(a + 1, b), z01 = gridZ(a, b + 1); if (f + g < 1) { const z = gridZ(a, b); return z + (z10 - z) * f + (z01 - z) * g; } const z = gridZ(a + 1, b + 1); return z + (z01 - z) * (1 - f) + (z10 - z) * (1 - g); };
     /* how much a place on the road can be worn: not in junctions */
     const worn = s => { const i = s / DS, r = runOf(i); return !r || r.kind ? 0 : min(r.ea ? smooth(r.ea + 1, r.ea + 6, i - r.i0) : smooth(0, 4, i - r.i0), r.eb ? smooth(r.eb + 1, r.eb + 6, r.i1 - i) : smooth(0, 4, r.i1 - i)); };
@@ -306,7 +307,7 @@
     const height = (i, u, d, look) => {                          // look, and z in locate and ground, only matter on a circuit, where one road can lie above another
       const r = run(i); if (i >= r.i1) { i = r.i1 - 1; u = 1; } if (done[i >> 6] !== 2) detail(i); if (done[(i + 1) >> 6] !== 2) detail(i + 1); const e = abs(d) - half(i, u), s = (i + u) * DS;
       if (e < 0) { const w = worn(s) * (r.cls === 2 ? 2.4 : 1); return lerp(T.z[i], T.z[i + 1], u) + lerp(T.bank[i], T.bank[i + 1], u) * d + w * (0.0022 * sin(s * 1.9 + d * 0.9) * sin(s * 0.37 + 1) + 0.0030 * sin(s * 0.61 + d * 0.3)); }
-      const v = (d < 0 ? net.vr : net.vl)[i], x = T.x[i] + (T.x[i + 1] - T.x[i]) * u - T.ty[i] * d, y = T.y[i] + (T.y[i + 1] - T.y[i]) * u + T.tx[i] * d; if (e > CE[NC - 1] * v) return open(x, y); const z = strip(i, u, d); if (e > 2.4) { const g = open(x, y); return g > z ? lerp(z, g, smooth(2.4, 4.2, e)) : z; } return z + 0.010 * sin(s * 1.13 + d * 0.9) * smooth(0.5, 2, e);
+      const v = (d < 0 ? net.vr : net.vl)[i], x = T.x[i] + (T.x[i + 1] - T.x[i]) * u - T.ty[i] * d, y = T.y[i] + (T.y[i + 1] - T.y[i]) * u + T.tx[i] * d; if (e > CE[NC - 1] * v) return open(x, y); const z = strip(i, u, d); if (e > 1.4) { const g = open(x, y); return g > z ? lerp(z, g, smooth(1.4, 2.2, e)) : z; } return z + 0.010 * sin(s * 1.13 + d * 0.9) * smooth(0.5, 2, e);
     };
         const safe = s => { const i0 = clamp(floor(s / DS), 0, cap - 1), at = runOf(i0), r = at ? at.kind ? at.l.run : at : null; if (!at || !r) return net.start; const i = r === at ? i0 : r.JA === at.JA ? r.i0 : r.i1, m = min(28, r.n / 3); return clamp(i, r.i0 + m, r.i1 - m) * DS; };
     const surface = (x, y) => { const l = locate(x, y, 9, loc); return abs(l.d) - T.hw[l.i] > CE[NC - 1] * 0.99 ? open(x, y) : height(l.i, l.u, l.d); };

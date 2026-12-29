@@ -215,7 +215,7 @@
       for (let c = 0; c < 4; c++) {
         const b = car.corners[c], x = p[0] + R[0] * b[0] + R[1] * b[1] + R[2] * b[2], y = p[1] + R[3] * b[0] + R[4] * b[1] + R[5] * b[2], z = p[2] + R[6] * b[0] + R[7] * b[1] + R[8] * b[2];
         locate(x, y, 4 + c, L2, z);
-        if (T.rib[L2.i]) { if (L2.rib || L2.h > -1 && L2.h < 2.5 && abs(L2.d) < LOOPW + 1) { const l = RQ.l, e = abs(L2.d) - LOOPW, q = L2.d > 0 ? -1 : 1; if (e > 0) hit = max(hit, car.collide(c, q * l[0], q * l[1], e, q * l[2])); } continue; }   // side rails
+        if (T.rib[L2.i]) { if (L2.rib || L2.h > -1 && L2.h < 2.5 && abs(L2.d) < LOOPW + 1) { const l = RQ.l, e = abs(L2.d) - LOOPW, q = L2.d > 0 ? -1 : 1, mid = L2.d - (x - p[0]) * l[0] - (y - p[1]) * l[1] - (z - p[2]) * l[2]; if (e > 0 && mid * -q < LOOPW) hit = max(hit, car.collide(c, q * l[0], q * l[1], e, q * l[2])); } continue; }   // side rails, which can't fetch back a car that is over them
         const wl = T.wl[L2.i], wr = T.wr[L2.i]; if (big && T.jn[L2.i] === big.k + 1) hit = max(hit, sides(car, c, z));
         if (L2.d > wl) hit = max(hit, car.collide(c, L2.ty, -L2.tx, L2.d - wl, 0)); else if (L2.d < -wr) hit = max(hit, car.collide(c, -L2.ty, L2.tx, -L2.d - wr, 0));
       }

@@ -66,6 +66,8 @@
       this.corners = [];
       for (const x of [this.nose, this.tail]) for (const y of [hy, -hy]) this.corners.push([x, y, zb + (x > 0 ? 0.07 : 0.11)]);      // bumpers sweep up at the ends, as on the drawn bodies
       for (const x of [hx * 0.15, -hx * 0.45]) for (const y of [hy * 0.7, -hy * 0.7]) this.corners.push([x, y, zt]);
+      /* where the body sits down on a wheel whose suspension and tyre have no give left */
+      this.seats = this.w.map(w => [w.x, w.y, w.hub + s.travel + 0.05 - w.R * 0.6]);
       this.hull = new Float(s, { a, b, m, nose: this.nose, tail: this.tail, w: this.w });
       const fan = s.engine.turbo;
       if (fan !== null) this.steady = s.engine.curve.map(([rpm]) => { this.spin = 0.05; this.boost = 0; for (let i = 0; i < 6000; i++) this.turbo(0.002, fan, rpm, 1, 1120); return [rpm, this.boost]; });   // boost with time to settle at full throttle: the torque curve was measured with it
@@ -228,10 +230,10 @@
         const X = p[0] + R[0] * q.x + R[1] * q.y + R[2] * zh, Y = p[1] + R[3] * q.x + R[4] * q.y + R[5] * zh, Z = p[2] + R[6] * q.x + R[7] * q.y + R[8] * zh;
         this.ground(X, Y, i, g, Z);
         const n0 = R[0] * g.nx + R[3] * g.ny + R[6] * g.nz, n1 = R[1] * g.nx + R[4] * g.ny + R[7] * g.nz, n2 = R[2] * g.nx + R[5] * g.ny + R[8] * g.nz;
-        const h = g.rib ? g.h : (Z - g.z) * g.nz, defl = q.R - h;
+        const h = g.rib ? g.h : (Z - g.z) * g.nz, defl = q.R * sqrt(max(0, 1 - n1 * n1)) - h;      // how far a round disc, leaning with the car, reaches down to the ground: on the car's side it hardly does
         const hx = vb[0] + o[1] * zh - o[2] * q.y, hy = vb[1] + o[2] * q.x - o[0] * zh, hz = vb[2] + o[0] * q.y - o[1] * q.x + q.cv;
         let Fz = 0;
-        if (defl > 0 && n2 > 0.2) Fz = clamp(q.kt * defl - 900 * (hx * n0 + hy * n1 + hz * n2), 0, 60000);
+        if (defl > 0) { const un = hx * n0 + hy * n1 + hz * n2, rim = q.R * 0.4; Fz = clamp(q.kt * defl * (defl > rim ? 1 - 0.95 * clamp((un - 0.3) / 1.5, 0, 1) * min(1, (defl - rim) / 0.05) : 1) - 900 * un, 0, 60000); }      // squashed to the rim, a tyre gives little of the blow back
         q.Fz = Fz; q.water = film !== null && g.surf < 2 && !g.rib && Fz > 1 ? film(X, Y) : 0;
 
         /* Suspension: spring, bump-dependent damper, anti-roll bar, bump stop */
@@ -313,23 +315,27 @@
       Fzb -= lf + lr; My += this.a * lf - this.b * lr;
       this.down = lf + lr;
 
-      /* Bodywork touching the ground: floor corners and roof corners. Metal crumples, so little of the blow comes back */
+      /* Bodywork touching the ground: floor corners, roof corners, and the body coming down on its wheels. Metal crumples: it takes a force that grows with the dent to
+         stop it, and hardly any of the blow comes back. So the ground may take speed from the car, square to its surface and by rubbing along it, but never throws it:
+         out of a dent it is let go slowly, and slower the shallower it is. Each corner is worked out with what the ones before it have already done to the car's speed. */
       this.scrape = 0;
-      const gg = this.gg;
-      if (R[8] < 0.97 || this.time - this.lastLow < 1 || p[2] - w[0].g.z < s.cg) for (let i = 0; i < 8; i++) {
-        const c = this.corners[i], X = p[0] + R[0] * c[0] + R[1] * c[1] + R[2] * c[2], Y = p[1] + R[3] * c[0] + R[4] * c[1] + R[5] * c[2], Z = p[2] + R[6] * c[0] + R[7] * c[1] + R[8] * c[2];
-        if (Z - p[2] > 0.25 && !w[0].g.rib) continue;
-        this.ground(X, Y, 4 + (i & 3), gg, Z);
-        const rib = gg.rib, pen = rib ? -gg.h : gg.z - Z; if (pen <= 0) continue;
-        this.lastLow = this.time;
-        const ux = vb[0] + o[1] * c[2] - o[2] * c[1], uy = vb[1] + o[2] * c[0] - o[0] * c[2], uz = vb[2] + o[0] * c[1] - o[1] * c[0];
-        const wx = R[0] * ux + R[1] * uy + R[2] * uz, wy = R[3] * ux + R[4] * uy + R[5] * uz, wz = R[6] * ux + R[7] * uy + R[8] * uz;
-        const mx = rib ? gg.nx : 0, my = rib ? gg.ny : 0, mz = rib ? gg.nz : 1, un = wx * mx + wy * my + wz * mz, tx = wx - un * mx, ty = wy - un * my, tz = wz - un * mz;
-        const N = clamp(pen * 160000 * (1 - 0.92 * clamp((un - 0.2) / 1.0, 0, 1)) - un * 9000, 0, 90000), sl = hypot(tx, ty, tz) + 0.2, f = (rib ? -0.12 : -0.4) * N / sl;
-        const ex = f * tx + N * mx, ey = f * ty + N * my, ez = f * tz + N * mz, bx = R[0] * ex + R[3] * ey + R[6] * ez, by = R[1] * ex + R[4] * ey + R[7] * ez, bz = R[2] * ex + R[5] * ey + R[8] * ez;
-        Fx += bx; Fy += by; Fzb += bz; Mx += c[1] * bz - c[2] * by; My += c[2] * bx - c[0] * bz; Mz += c[0] * by - c[1] * bx;
-        if (!rib || i > 3) this.scrape = max(this.scrape, min(1, N * sl / 200000));     // heard as a scrape. Under 4 or 5 g the bumpers brush the smooth steel of a loop all the way round, which makes no noise worth hearing
-      }
+      const gg = this.gg, flat = R[8] > 0.97 && this.time - this.lastLow >= 1 && p[2] - w[0].g.z >= s.cg;
+      if (!flat || w[0].c > s.travel || w[1].c > s.travel || w[2].c > s.travel || w[3].c > s.travel) { let b0 = vb[0], b1 = vb[1], b2 = vb[2], q0 = o[0], q1 = o[1], q2 = o[2]; for (let i = flat ? 8 : 0; i < 12; i++) {
+        const c = i < 8 ? this.corners[i] : this.seats[i - 8], X = p[0] + R[0] * c[0] + R[1] * c[1] + R[2] * c[2], Y = p[1] + R[3] * c[0] + R[4] * c[1] + R[5] * c[2], Z = p[2] + R[6] * c[0] + R[7] * c[1] + R[8] * c[2];
+        this.ground(X, Y, i < 8 ? 4 + (i & 3) : i - 8, gg, Z);
+        const rib = gg.rib, pen = rib ? -gg.h : (gg.z - Z) * gg.nz; if (pen <= 0) continue;
+        if (i < 8) this.lastLow = this.time;
+        const n0 = R[0] * gg.nx + R[3] * gg.ny + R[6] * gg.nz, n1 = R[1] * gg.nx + R[4] * gg.ny + R[7] * gg.nz, n2 = R[2] * gg.nx + R[5] * gg.ny + R[8] * gg.nz;
+        const u0 = b0 + q1 * c[2] - q2 * c[1], u1 = b1 + q2 * c[0] - q0 * c[2], u2 = b2 + q0 * c[1] - q1 * c[0], un = u0 * n0 + u1 * n1 + u2 * n2;
+        /* the mass that a push in this direction feels here: the car's weight and how easily it turns */
+        const feels = (x, y, z) => 1 / ((x * x + y * y) / this.m + z * z / this.ms + (c[1] * z - c[2] * y) ** 2 / I[0] + (c[2] * x - c[0] * z) ** 2 / I[1] + (c[0] * y - c[1] * x) ** 2 / I[2]);
+        const N = clamp((min(pen * 5, 2.5) - un) * feels(n0, n1, n2) / dt, 0, 30000 + 1.5e6 * pen); if (N === 0) continue;
+        const t0 = u0 - un * n0, t1 = u1 - un * n1, t2 = u2 - un * n2, sl = hypot(t0, t1, t2), f = sl > 1e-6 ? -min((rib ? 0.12 : 0.4) * N, sl * feels(t0 / sl, t1 / sl, t2 / sl) / dt) / sl : 0;
+        const bx = N * n0 + f * t0, by = N * n1 + f * t1, bz = N * n2 + f * t2, mx = c[1] * bz - c[2] * by, my = c[2] * bx - c[0] * bz, mz = c[0] * by - c[1] * bx;
+        Fx += bx; Fy += by; Fzb += bz; Mx += mx; My += my; Mz += mz;
+        b0 += bx / this.m * dt; b1 += by / this.m * dt; b2 += bz / this.ms * dt; q0 += mx / I[0] * dt; q1 += my / I[1] * dt; q2 += mz / I[2] * dt;
+        if (i < 8 && (!rib || i > 3)) this.scrape = max(this.scrape, min(1, min(N, 90000) * sl / 200000));     // heard as a scrape. Under 4 or 5 g the bumpers brush the smooth steel of a loop all the way round, which makes no noise worth hearing
+      } }
 
       /* The sea. Water that has to move along with the car adds to its weight in every way but the pull of gravity */
       let J0 = 0, J1 = 0, J2 = 0, h0 = 0, h1 = 0, h2 = 0;
@@ -436,10 +442,10 @@
       }
     }
 
-    /* Hit a wall: solve one contact impulse with friction at a body corner. n points back towards the track. */
+    /* Hit a wall: solve one contact impulse with friction at a body corner. n points back towards the track. A corner that is through the wall is pushed out again at
+       walking pace or less: it is never simply put somewhere else. */
     collide(corner, nx, ny, depth, nz = 0) {
       const R = this.R, k0 = this.corners[corner], c = [k0[0], k0[1], -0.04], v = this.v, o = this.o, I = this.I;
-      this.p[0] += nx * depth; this.p[1] += ny * depth; this.p[2] += nz * depth;
       const n = [R[0] * nx + R[3] * ny + R[6] * nz, R[1] * nx + R[4] * ny + R[7] * nz, R[2] * nx + R[5] * ny + R[8] * nz];
       const apply = (d, j) => {
         for (let k = 0; k < 3; k++) v[k] += j / this.m * (R[k * 3] * d[0] + R[k * 3 + 1] * d[1] + R[k * 3 + 2] * d[2]);
@@ -451,11 +457,11 @@
       };
       const eff = d => { const t = [c[1] * d[2] - c[2] * d[1], c[2] * d[0] - c[0] * d[2], c[0] * d[1] - c[1] * d[0]]; return 1 / this.m + t[0] * t[0] / I[0] + t[1] * t[1] / I[1] + t[2] * t[2] / I[2]; };
       let u = vel(); const un = u[0] * n[0] + u[1] * n[1] + u[2] * n[2];
-      if (un >= 0) return 0;
-      const j = -(1 + (un < -2 ? 0.18 : 0)) * un / eff(n); apply(n, j);
+      const out = max(min(depth * 6, 0.8), un < -2 ? -0.18 * un : 0); if (un >= out) return 0;
+      const j = (out - un) / eff(n); apply(n, j);
       u = vel(); const k = u[0] * n[0] + u[1] * n[1] + u[2] * n[2], t = [u[0] - k * n[0], u[1] - k * n[1], 0], tl = hypot(t[0], t[1]);
       if (tl > 0.05) { t[0] /= -tl; t[1] /= -tl; apply(t, min(0.28 * j, tl / eff(t))); }
-      this.hit = max(this.hit, -un); return -un;
+      this.hit = max(this.hit, -un); return max(0, -un);
     }
   }
 

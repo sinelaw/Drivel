@@ -370,13 +370,17 @@
     };
     const work = ms => { const t0 = performance.now(); do { let j = job; if (!j) { const w = want.pop(); if (!w) return false; if (w.t.ready) continue; j = { t: w.t, g: w.t.make() }; job = j; } if (j.g.next().done) { if (j.t.away() < 100) built++; job = null; stale = true; } } while (performance.now() - t0 < ms); return true; };
     let stale = true, count = 0;
+    /* Whether the ground close by is still one of the coarse pieces meant for a distance, as when the car has come down far from where it took off. They can lie metres above or below
+       the real ground, so the fine piece then comes before all else, even if it costs a few frames. */
+    const rough = () => { for (const t of shown) if (t.lv > 0 && away(t) < 60) return true; return false; };
     /* c: camera, in the turned and shifted axes that three.js draws in */
     const look = c => { cam.x = c.x + O[0]; cam.y = -c.z + O[1]; cam.z = c.y; net.ensure(cam.x, cam.y, 250); };
     const setExtras = v => { kit.reach(v); near.value = low ? (v ? 48 : 36) : v ? 72 : 48; lawn.set(v); };
     /* The first pictures draw one empty triangle with every surface there is, so that the phone never stops to prepare a shader when the first signpost or rock comes into view. */
     const ALL /*: [String, Number][] */ = [['position', 3], ['normal', 3], ['color', 3], ['uv', 2], ['mt', 4], ['dep', 1]], warm = new THREE.Group(), board = new THREE.MeshLambertMaterial({ map: sheet.a.texture, alphaTest: 0.5 }); { const g = new THREE.BufferGeometry(), z = n => new THREE.BufferAttribute(new Float32Array(3 * n), n); for (const [k, n] of ALL) g.setAttribute(k, z(n));
       const rocks = new THREE.InstancedMesh(g, rockMat, 1), F = kit.mats; rocks.setColorAt(0, new THREE.Color(1, 1, 1)); for (const m of [road, worn, marking, steel, wood, earth, board]) warm.add(new THREE.Mesh(g, m)); const wet = new THREE.Mesh(g, sea), string = new THREE.LineSegments(g, wire); warm.add(wet, Object.assign(new THREE.Mesh(g, leaf), { customDepthMaterial: leafShadow }), Object.assign(new THREE.Mesh(g, F.picture), { customDepthMaterial: F.depth }), new THREE.Mesh(g, F.solid), new THREE.Mesh(g, whole)); warm.add(rocks, string); for (const o of warm.children) { o.frustumCulled = false; o.castShadow = o !== wet && o !== string; o.userData.shared = true; } scene.add(warm); }
-    let drawn = 0; const tickAll = (c, dt, car) => { if (warm.parent && ++drawn > 2) { scene.remove(warm); warm.children[0].geometry.dispose(); } U.time.value += dt; look(c); if (afloat) water.tick(U.time.value); if (++count % 8 === 0 || stale) { stale = false; survey(); } work(low ? 3 : 4); lawn.tick(c, dt, car); };
+    let drawn = 0; const tickAll = (c, dt, car) => { if (warm.parent && ++drawn > 2) { scene.remove(warm); warm.children[0].geometry.dispose(); } U.time.value += dt; look(c); if (afloat) water.tick(U.time.value); rush = rough(); if (++count % 8 === 0 || stale) { stale = false; survey(); }
+      work(rush ? 14 : low ? 3 : 4); rush = false; lawn.tick(c, dt, car); };
     const settle = (c, ms) => { const t0 = performance.now(); look(c);
       /* the ground and the road around the car come first and are always finished, or a slow phone would start with the car buried in rough ground */
       rush = true; for (let k = 0; k < 60; k++) { survey(); if (job === null && !(want.length && want[want.length - 1].d < 0)) break; do work(0); while (job !== null); } rush = false;
