@@ -4,8 +4,8 @@
 (function () {
   const { sin, cos, PI, min, max, abs, sqrt, floor, hypot, sign } = Math, clamp = (v, a, b) => v < a ? a : v > b ? b : v, lerp = (a, b, t) => a + (b - a) * t;
   const flat = ([x, y, z]) => new THREE.Vector3(x, y, z), part = (g, name) => { const a = g.attributes[name]; if (!a) throw new Error(`a shape without ${name}`); return a; };
-  /* finish: [colour, rough, metallic, weave, glow]. Weaves: 0 none, 1 leather grain, 2 cloth or suede, 3 carbon fibre, 4 wood, 5 brushed metal, 6 punched holes */
-  const hide = c => [c, .47, 0, 1, 0], vinyl = c => [c, .56, 0, 1, 0], suede = c => [c, .96, 0, 2, 0], cloth = suede, paint = c => [c, .30, .05, 0, 0], plain = (c, r = .55) => [c, r, 0, 0, 0], CARPET = [0x1d1e21, 1, 0, 2, 0], CHROME = [0xe6e8ea, .11, 1, 0, 0], ALU = [0xc0c4c7, .28, .95, 0, 0], STEEL = [0x8b8f93, .42, .9, 5, 0], CARBON = [0x34373b, .22, .1, 3, 0], WOOD = [0x8a4316, .20, 0, 4, 0], BLACK = [0x17181b, .60, 0, 1, 0], GLOSS = [0x0a0b0c, .12, 0, 0, 0], RUBBER = [0x0d0e10, .85, 0, 0, 0], DARK = [0x040405, 1, 0, 0, 0], HOLES = [0x232529, .7, 0, 6, 0], lamp = (c, k = 1) => [c, .4, 0, 0, k];
+  /* finish: [colour, rough, metallic, weave, glow]. Weaves: 0 none, 1 leather grain, 2 cloth or suede, 3 carbon fibre, 4 wood, 5 brushed metal, 6 punched holes, 7 lacquered paint. 3, 4 and 7 lie under a clear coat */
+  const hide = c => [c, .47, 0, 1, 0], vinyl = c => [c, .56, 0, 1, 0], suede = c => [c, .96, 0, 2, 0], cloth = suede, paint = c => [c, .34, 0, 7, 0], plain = (c, r = .55) => [c, r, 0, 0, 0], CARPET = [0x1d1e21, 1, 0, 2, 0], CHROME = [0xe6e8ea, .11, 1, 0, 0], ALU = [0xc0c4c7, .25, .95, 0, 0], STEEL = [0x8b8f93, .42, .9, 5, 0], CARBON = [0x34373b, .22, .1, 3, 0], WOOD = [0x5a2410, .42, 0, 4, 0], BLACK = [0x17181b, .60, 0, 1, 0], GLOSS = [0x0a0b0c, .12, 0, 0, 0], RUBBER = [0x0d0e10, .85, 0, 0, 0], DARK = [0x040405, 1, 0, 0, 0], HOLES = [0x232529, .7, 0, 6, 0], lamp = (c, k = 1) => [c, .4, 0, 0, k];
   const F = { hide, vinyl, suede, cloth, paint, plain, CARPET, CHROME, ALU, STEEL, CARBON, WOOD, BLACK, GLOSS, RUBBER, DARK, HOLES, lamp };
 
   /* a small picture of heights: leather grain in red, woven cloth in green and long streaks in blue, laid on by the shader at different sizes */
@@ -63,6 +63,15 @@
       if (cap) { const [o, z] = prof[prof.length - 1], b = P.length / 3, ring = line.map((p, i) => new THREE.Vector2(p[0] + out[i][0] * o, p[1] + out[i][1] * o)); for (const p of ring) { P.push(p.x, p.y, z); N.push(0, 0, 1); } for (const t of THREE.ShapeUtils.triangulateShape(ring, [])) I.push(b + t[0], b + t[1], b + t[2]); }
       const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(N, 3)); g.setIndex(I); return this.add(g, q, mat);
     }
+    /* a shell drawn out behind an outline on a place q. secs: rows of [height, size across, size up, shift across, shift up] */
+    /** method pod(q: Matrix4, line: Number[][], secs: Number[][], mat: Number[]) => Parts */
+    pod(q, line, secs, mat) { const p = new Parts(flat), L = [...line, line[0]]; p.sheet(curve(secs, 4).map(([z, sx, sy, dx, dy]) => L.map(([x, y]) => [x * sx + dx, y * sy + dy, z])), mat); return this.join(p, q); }
+    /* a limb through [d, y, z, half its breadth, half its thickness], an oval all along */
+    /** method limb(S: Number[][], mat: Number[], n?: Number) => Parts */
+    limb(S, mat, n = 6) {
+      const c = curve(S, n), V = c.map(p => this.v(p)), p = new Parts(flat), rows = V.map((o, i) => { const t = V[min(V.length - 1, i + 1)].clone().sub(V[max(0, i - 1)]).normalize(), u = new THREE.Vector3(1, 0, 0).addScaledVector(t, -t.x).normalize(), w = t.clone().cross(u), [, , , a, b] = c[i]; return Array.from({ length: 21 }, (_, j) => { const f = j / 20 * 2 * PI, q = o.clone().addScaledVector(u, cos(f) * a).addScaledVector(w, sin(f) * b); return [q.x, q.y, q.z]; }); });
+      p.sheet(rows, mat); return this.join(p, new THREE.Matrix4());
+    }
     /* a plate with rounded edges: from height z0 to z1, r the rounding */
     /** method slab(q: Matrix4, line: Number[][], z0: Number, z1: Number, mat: Number[], r?: Number) => Parts */
     slab(q, line, z0, z1, mat, r = .003) { const prof = [[0, z0], [0, z1 - r]]; for (let i = 1; i <= 4; i++) { const a = i / 4 * PI / 2; prof.push([-r * (1 - cos(a)), z1 - r + r * sin(a)]); } return this.sweep(q, line, prof, mat, true); }
@@ -96,33 +105,49 @@
         .replace('#include <shadowmap_vertex>', '#include <shadowmap_vertex>\n#if defined(USE_SHADOWMAP)&&NUM_DIR_LIGHT_SHADOWS>0\nvDirectionalShadowCoord[0].z-=sunward;\n#endif');      // the car's own roof does not count, trees and stands do
       sh.fragmentShader = `${o.fin ? 'varying vec4 vF;' : ''}${o.skin ? 'varying vec3 vS;' : ''}varying vec2 vA;uniform sampler2D weave;uniform highp sampler2D sunD;uniform mat4 sunM,toCar;uniform vec4 frame,day;varying vec3 vO;varying vec3 vL;
         vec3 dyz(vec3 p){return vec3(frame.x-p.x,p.y,p.z+frame.z);}
+        
         /* how much of the sun reaches a point: nine looks at the picture of depths, blended between its dots */
+        float hash(vec2 p){p=fract(p*vec2(.1031,.1030));p+=dot(p,p.yx+33.33);return fract((p.x+p.y)*p.x*7.13);}
+        float cloud(vec2 p){vec2 i=floor(p),f=fract(p);f*=f*(3.-2.*f);return mix(mix(hash(i),hash(i+vec2(1.,0.)),f.x),mix(hash(i+vec2(0.,1.)),hash(i+1.),f.x),f.y);}
+        /* the clear coat on wood, carbon and paint: how it mirrors the light from one side */
+        float gloss(vec3 n,vec3 h){float a=.0036,d=dot(n,h);d=d*d*(a-1.)+1.;return a/(3.1416*d*d);}
         float shine(vec3 p,vec3 n){ if(day.z<.5)return 1.; vec3 q=(sunM*vec4(p+n*.005,1.)).xyz*.5+.5; if(q.x<0.||q.y<0.||q.x>1.||q.y>1.)return 1.; float s=0.,z=q.z-day.y; vec2 u=q.xy*day.x-.5,i=floor(u),f=u-i;
           for(int y=-1;y<=2;y++)for(int x=-1;x<=2;x++){ float w=(x==-1?1.-f.x:x==2?f.x:1.)*(y==-1?1.-f.y:y==2?f.y:1.); s+=w*step(z,texelFetch(sunD,ivec2(clamp(i+vec2(x,y),vec2(0.),vec2(day.x-1.))),0).r); } return s/9.; }
         ` + sh.fragmentShader.replace('#include <clipping_planes_fragment>', `#include <clipping_planes_fragment>
           vec3 qS=dyz(${o.skin ? 'vS' : 'vO'});`)
           .replace('#include <color_fragment>', `#include <color_fragment>
           vec3 aL=abs(vL); int ax=aL.z>max(aL.x,aL.y)?0:aL.y>aL.x?1:2; vec2 uw=ax==0?vO.xy:ax==1?vO.xz:vO.yz; float kind=${o.fin ? 'vF.z' : o.weave || '0.'},rgh=${o.fin ? 'vF.x' : 'roughness'},near=0.; vec2 dents=vec2(0.);
-          if(kind>.5){ float px=length(fwidth(uw)); vec2 sc=kind<1.5?vec2(24.):kind<2.5?vec2(20.):kind<4.5&&kind>3.5?vec2(1.1,7.):vec2(3.),q=(kind<4.5&&kind>3.5?uw.yx:uw)*sc; vec3 w=texture2D(weave,q).rgb;
+          if(kind>.5&&kind<6.5){ float px=length(fwidth(uw)); vec2 sc=kind<1.5?vec2(24.):kind<2.5?vec2(20.):kind<4.5&&kind>3.5?vec2(1.1,7.):vec2(3.),q=(kind<4.5&&kind>3.5?uw.yx:uw)*sc; vec3 w=texture2D(weave,q).rgb;
             if(kind<2.5){ near=smoothstep(.0022,.0005,px); bool hide=kind<1.5; vec2 e=vec2(1./256.,0.); float a=texture2D(weave,q+e.xy).x,b=texture2D(weave,q+e.yx).x; if(!hide){a=texture2D(weave,q+e.xy).y;b=texture2D(weave,q+e.yx).y;} float h=hide?w.r:w.g; dents=vec2(a-h,b-h)*near*(hide?1.1:1.5);
               diffuseColor.rgb*=mix(1.,hide?.80+.24*h:.62+.55*h,near); rgh+=hide?.12*(1.-h)*near:0.; }
             else if(kind<3.5){ vec2 c=floor(uw*430.); float d=mod(c.x+c.y,2.),f=smoothstep(.0028,.0009,px); diffuseColor.rgb*=mix(1.,.70+.60*d,f);rgh+=.10*d*f; }
-            else if(kind<4.5){ float v=texture2D(weave,uw.yx*vec2(.35,2.2)+w.b*.02).b; diffuseColor.rgb*=.40+.55*w.b+.45*v; } else if(kind<5.5){diffuseColor.rgb*=.90+.16*w.b;rgh+=.10*w.b;}
+            else if(kind<4.5){ float v=texture2D(weave,uw.yx*vec2(.35,2.2)+w.b*.02).b; diffuseColor.rgb*=.34+.55*w.b+.50*v; rgh+=.22*(.5-w.b)+.12*(.5-v); } else if(kind<5.5){diffuseColor.rgb*=.90+.16*w.b;rgh+=.10*w.b;}
             else { vec2 c=fract(uw*190.)-.5; float f=smoothstep(.0050,.0015,px); diffuseColor.rgb*=mix(.75,1.-.8*smoothstep(.36,.26,length(c)),f); } }
+          /* no large surface is equally smooth all over: hands, sun and cloths leave it a little uneven */
+          if(kind<5.5||kind>6.5){ float u=cloud(uw*7.)*.6+cloud(uw*23.+9.)*.4-.5; rgh+=u*(kind>2.5?.12:.22); diffuseColor.rgb*=1.+u*.10; }
           ${o.over || ''}`)
           .replace('#include <roughnessmap_fragment>', 'float roughnessFactor=clamp(rgh,.05,1.);').replace('#include <metalnessmap_fragment>', `float metalnessFactor=${o.fin ? 'vF.y' : 'metalness'};`)
           .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\nif(near>0.){ vec3 g=ax==0?vec3(dents,0.):ax==1?vec3(dents.x,0.,dents.y):vec3(0.,dents); normal=normalize(normal-(viewMatrix*vec4(g*mat3(toCar),0.)).xyz); }')
           .replace('#include <emissivemap_fragment>', `totalEmissiveRadiance+=diffuseColor.rgb*${o.fin ? 'vF.w' : o.glow || '0.'};`)
-          .replace('#include <lights_fragment_begin>', '#include <lights_fragment_begin>\n{ float s=shine(vO,gl_FrontFacing?vL:-vL); reflectedLight.directDiffuse*=s;reflectedLight.directSpecular*=s; }')
+          .replace('#include <lights_fragment_begin>', `#include <lights_fragment_begin>
+          { float s=shine(vO,gl_FrontFacing?vL:-vL); reflectedLight.directDiffuse*=s;reflectedLight.directSpecular*=s;
+            #if NUM_DIR_LIGHTS>0
+            if(kind>2.5&&kind<4.5||kind>6.5){ vec3 l=directionalLights[0].direction,e=normalize(vViewPosition),h=normalize(l+e); reflectedLight.directSpecular+=directionalLights[0].color*s*max(0.,dot(normal,l))*min(8.,gloss(normal,h))*.045; }
+            #endif
+          }`)
           /* daylight: what a corner sees of the sky, and a little that comes back from the rest of the cabin, less in recesses */
           .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>
-          { vec3 nL=normalize(gl_FrontFacing?vL:-vL),rL=normalize(mat3(toCar)*(vec4(reflect(-normalize(vViewPosition),normal),0.)*viewMatrix).xyz); float a=vA.x*day.w+(.12+vA.y)*.50; reflectedLight.indirectDiffuse*=a;
+          { vec3 nL=normalize(gl_FrontFacing?vL:-vL),rL=normalize(mat3(toCar)*(vec4(reflect(-normalize(vViewPosition),normal),0.)*viewMatrix).xyz); float open=min(1.,vA.x*day.w*.8),shut=vA.y*vA.y*(.45+.55*vA.y),a=min(vA.x*day.w,1.2)+(.05+shut)*.42; reflectedLight.indirectDiffuse*=a*mix(vec3(.80,.94,1.16),vec3(1.),open);
             #ifdef USE_ENVMAP
-            reflectedLight.indirectDiffuse+=BRDF_Lambert(material.diffuseColor)*getIBLIrradiance((viewMatrix*vec4(0.,1.,0.,0.)).xyz)*vec3(1.05,1.,.92)*(.06+vA.y)*(.12+.42*max(0.,-nL.z));
+            reflectedLight.indirectDiffuse+=BRDF_Lambert(material.diffuseColor)*getIBLIrradiance((viewMatrix*vec4(0.,1.,0.,0.)).xyz)*vec3(1.05,1.,.92)*(.03+shut)*(.11+.40*max(0.,-nL.z));
             #endif
             /* what a shiny part mirrors: the bright windows all round, and the dark cabin above and below them */
             float soft=.10+.5*material.roughness,glass=smoothstep(-.12-soft,-.02+soft,rL.z)*(1.-smoothstep(.42-soft*.5,.62+soft,rL.z)); vec3 sp=reflectedLight.indirectSpecular; sp=mix(sp,vec3(dot(sp,vec3(.3,.6,.1)))*vec3(1.03,1.,.95),.45);
-            reflectedLight.indirectSpecular=sp*(day.w<2.?1.:.08+.85*material.roughness+.40*metalnessFactor+1.2*glass)*clamp(vA.x*2.2+vA.y*.75,0.,1.); }`);
+            reflectedLight.indirectSpecular=sp*(day.w<2.?1.:.08+.85*material.roughness+.55*metalnessFactor+1.35*glass)*clamp(vA.x*2.2+vA.y*.75,0.,1.);
+            #ifdef USE_ENVMAP
+            if(kind>2.5&&kind<4.5||kind>6.5){ vec3 e=normalize(vViewPosition); float f=.04+.96*pow(1.-clamp(dot(normal,e),0.,1.),5.),g=smoothstep(-.18,.02,rL.z)*(1.-smoothstep(.40,.66,rL.z)); reflectedLight.indirectSpecular+=getIBLRadiance(e,normal,.06)*f*(day.w<2.?1.:.06+1.3*g)*clamp(vA.x*2.2+vA.y*.6,0.,1.); }
+            #endif
+            }`);
     }; m.customProgramCacheKey = () => `room${o.fin ? 1 : 0}${o.key || ''}${o.weave || ''}${o.glow || ''}${o.over ? 1 : 0}`; return m;
   }
 

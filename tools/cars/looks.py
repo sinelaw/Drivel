@@ -28,7 +28,7 @@ def pod(c, y, z, r, deep=.05, at='f', col=(250, 252, 255), kind=4, ring=(196, 20
 def louvres(c, a, b, n, deep=.034, open=.30):
     """slats in body colour across an open recess in the top. a, b: front and rear edge of the recess, each as (d, y inner, y outer). Each slat has its front edge tucked under the one before and its rear lip up, so from behind there is a dark gap under every lip"""
     a, b = np.array(a, float), np.array(b, float); c.vent('t', rnd([(a[0], a[1]), (a[0], a[2]), (b[0], b[2]), (b[0], b[1])], .008), deep); step = (b[0] - a[0]) / n; W = np.linspace(0, 1, 5)
-    c.fill('t', outset(rnd([(a[0], a[1]), (a[0], a[2]), (b[0], b[2]), (b[0], b[1])], .008), .004), *BLACK)
+    c.fill('t', outset(rnd([(a[0], a[1]), (a[0], a[2]), (b[0], b[2]), (b[0], b[1])], .008), .004), *HOLE)
     D, Y = np.meshgrid(np.linspace(a[0] - .02, b[0] + .02, 40), np.linspace(min(a[1], b[1]) - .01, max(a[2], b[2]) + .01, 12), indexing='ij'); Z = np.full(D.shape, c.TOP + .05)
     for _ in range(80):
         f = c.field(D, Y, Z)

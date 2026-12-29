@@ -63,6 +63,14 @@
     if (pane) { const k = new Uint8Array(raw(pane.k)); put(pan, pane, new Int8Array(raw(pane.w)), null, [1, -1]); for (const m of [1, -1]) for (const i of order(new Uint16Array(raw(pane.i)))) kinds.push(k[i]); }
     const geo = (o /*: Heap */, extra /*: { name: String, v: Number[], k: Number }[] */) => { const q = new THREE.BufferGeometry(); q.setAttribute('position', new THREE.Float32BufferAttribute(o.P, 3)); q.setAttribute('normal', new THREE.Float32BufferAttribute(o.N, 3)); for (const { name, v, k } of extra) q.setAttribute(name, new THREE.Float32BufferAttribute(v, k)); q.setIndex(o.I); return q; };
 
+    /* The door mirrors come last in both piles. From the driver's seat they are left out, because the cabin has finer ones of its own */
+    /** const last: (Heap) => Number */
+    const last = o => {
+      const up = new Int32Array(o.P.length / 3).map((_, i) => i), root = a => { let i = a; while (up[i] !== i) { up[i] = up[up[i]]; i = up[i]; } return i; }, own = i => o !== S || o.W[i * 4 + 3] === 1; for (let t = 0; t < o.I.length; t += 3) if (own(o.I[t])) for (let k = 1; k < 3; k++) up[root(o.I[t + k])] = root(o.I[t]);
+      const m = Interior.mirrorAt(s.id), away = new Map(), far = i => { const d = [nose - o.P[i * 3] - m[0], abs(o.P[i * 3 + 1]) - m[1], o.P[i * 3 + 2] + cg - m[2]]; return max(abs(d[0]) / .19, abs(d[1]) / .19, abs(d[2]) / .24); }; for (let i = 0; i < up.length; i++) { const k = root(i); away.set(k, max(away.get(k) || 0, far(i))); }
+      const A = [], B = []; for (let t = 0; t < o.I.length; t += 3) { const i = o.I[t], to = own(i) && (away.get(root(i)) ?? 9) < 1 ? B : A; to.push(i, o.I[t + 1], o.I[t + 2]); } o.I = A.concat(B); return A.length;
+    }, keepS = last(S), keepT = last(T);
+
     const low = matchMedia('(pointer: coarse)').matches, [mapA, mapB] = drawArt(D.art, sheet, KS), uTail = { value: .35 }, uRev = { value: 0 }, uIn = { value: 0 }, num = v => v.toFixed(4);
     /* where the red tail lamps are: out from the middle, up, and half their size, in the shader's own axes. Their light falls on the paint round them */
     const lamps = [9, -9, 9, -9]; for (let i = 0; i < kinds.length; i++) if (kinds[i] === 2) { const y = abs(pan.P[i * 3 + 1]), z = pan.P[i * 3 + 2]; lamps[0] = min(lamps[0], y); lamps[1] = max(lamps[1], y); lamps[2] = min(lamps[2], z); lamps[3] = max(lamps[3], z); }
@@ -88,7 +96,7 @@
         .replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance+=glow;')
         /* what the lacquer mirrors: the sky down to a line of far trees and hills, and dark ground below it. That edge is what makes paint look polished */
         .replace('#include <lights_fragment_maps>', `#include <lights_fragment_maps>
-          { vec3 r=inverseTransformDirection(reflect(-geometryViewDir,geometryClearcoatNormal),viewMatrix); float a=atan(r.z,r.x),h=.055+.020*sin(a*5.)+.014*sin(a*13.+1.)+.008*sin(a*37.); clearcoatRadiance*=mix(.38,1.12,smoothstep(h-.016,h+.016,r.y)); }`).replace('#include <lights_physical_fragment>', '#include <lights_physical_fragment>\nmaterial.clearcoat*=1.-smoothstep(.25,.5,artB.r)*artA;');
+          { vec3 r=inverseTransformDirection(reflect(-geometryViewDir,geometryClearcoatNormal),viewMatrix); float a=atan(r.z,r.x),h=.055+.020*sin(a*5.)+.014*sin(a*13.+1.)+.008*sin(a*37.); clearcoatRadiance*=mix(.38,1.12,smoothstep(h-.016,h+.016,r.y)); }`).replace('#include <lights_physical_fragment>', '#include <lights_physical_fragment>\nmaterial.clearcoat*=1.-smoothstep(.25,.5,artB.r)*artA; { float lit=1.-smoothstep(.92,.96,artB.r)*artA; material.specularColor*=lit; material.specularF90*=lit; }');
     };
     paint.customProgramCacheKey = () => 'car' + s.id; const body = new THREE.Mesh(geo(S, [{ name: 'near', v: S.W, k: 4 }]), paint); body.castShadow = true; g.add(body);
     /* the panes: tinted windows, and clear and red covers over the lamps. What they mirror is added to what is seen through them, so a dark pane still shows the sky */
@@ -99,7 +107,7 @@
       m.onBeforeCompile = sh => { sh.fragmentShader = sh.fragmentShader.replace('#include <premultiplied_alpha_fragment>', '#ifdef USE_FOG\ngl_FragColor.a=mix(gl_FragColor.a,1.,clamp(airAmt(vRel,cameraPosition.y,fogNear),0.,1.));\n#endif'); }; m.customProgramCacheKey = () => 'carpane';
       const o = new THREE.Mesh(geo(pan, [{ name: 'color', v: tint, k: 4 }, { name: 'near', v: pan.W, k: 4 }]), m); o.renderOrder = 3; panes = o; g.add(o); cabin();
     }
-    if (T.P.length) { const m = new THREE.MeshStandardMaterial({ vertexColors: true, side: THREE.DoubleSide }); m.onBeforeCompile = sh => { Object.assign(sh.uniforms, { uTail, uRev }); sh.vertexShader = 'attribute vec4 fin;varying vec4 vF;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvF=fin;'); sh.fragmentShader = 'varying vec4 vF;uniform float uTail,uRev;\n' + sh.fragmentShader.replace('#include <roughnessmap_fragment>', 'float roughnessFactor=vF.x;').replace('#include <metalnessmap_fragment>', 'float metalnessFactor=vF.y;').replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance+=diffuseColor.rgb*vF.z*(vF.w<.5?1.1:vF.w<1.5?uTail:uRev);'); }; m.customProgramCacheKey = () => 'cartrim'; const o = new THREE.Mesh(geo(T, [{ name: 'color', v: T.C, k: 3 }, { name: 'fin', v: T.F, k: 4 }]), m); o.castShadow = true; g.add(o); }
+    let trimO = none(); if (T.P.length) { const m = new THREE.MeshStandardMaterial({ vertexColors: true, side: THREE.DoubleSide }); m.onBeforeCompile = sh => { Object.assign(sh.uniforms, { uTail, uRev }); sh.vertexShader = 'attribute vec4 fin;varying vec4 vF;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvF=fin;'); sh.fragmentShader = 'varying vec4 vF;uniform float uTail,uRev;\n' + sh.fragmentShader.replace('#include <roughnessmap_fragment>', 'float roughnessFactor=vF.x;').replace('#include <metalnessmap_fragment>', 'float metalnessFactor=vF.y;').replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance+=diffuseColor.rgb*vF.z*(vF.w<.5?1.1:vF.w<1.5?uTail:uRev);'); }; m.customProgramCacheKey = () => 'cartrim'; const o = new THREE.Mesh(geo(T, [{ name: 'color', v: T.C, k: 3 }, { name: 'fin', v: T.F, k: 4 }]), m); o.castShadow = true; trimO = o; g.add(o); }
 
     /* what is seen through the windows from outside: the inner side of the shell, a floor, a dashboard, seats and a wheel */
     function cabin() {
@@ -203,7 +211,7 @@
     /* the driver's view: see interior.js. It is built when it is first looked at */
     const e = Interior.eye(s, D); let room = none();
     const whole = () => { const n = S.P.length / 3, I = S.I.slice(); for (let t = 0; t < pan.I.length; t += 3) if (kinds[pan.I[t]] === 0) I.push(pan.I[t] + n, pan.I[t + 1] + n, pan.I[t + 2] + n); const out = pan.P.map((x, i) => x + pan.N[i] * .007); return { P: S.P.concat(out), N: S.N.concat(pan.N), W: S.W.concat(pan.W), I }; };      // the shell with its windows closed, flush with the body
-    const inside = on => { uIn.value = on ? 1 : 0; wellM.visible = !on; const had = room, now = on && !had ? Interior.build(s, D, whole(), new THREE.Color(colour).getHex(), low) : had; if (now) { if (now !== had) { room = now; g.add(now.group); } now.group.visible = on; } if (outer) outer.visible = !on; behind.visible = !on; if (panes) panes.visible = !on; };
+    const inside = on => { uIn.value = on ? 1 : 0; wellM.visible = !on; body.geometry.setDrawRange(0, on ? keepS : Infinity); if (trimO) trimO.geometry.setDrawRange(0, on ? keepT : Infinity); const had = room, now = on && !had ? Interior.build(s, D, whole(), new THREE.Color(colour).getHex(), low) : had; if (now) { if (now !== had) { room = now; g.add(now.group); } now.group.visible = on; } if (outer) outer.visible = !on; behind.visible = !on; if (panes) panes.visible = !on; };
     const free = () => { g.traverse(o => { const map = o.material && o.material.map; if (map) map.dispose(); }); mapA.dispose(); mapB.dispose(); const r = room; if (r) r.free(); };
     return { group: g, wheels, paint, tail: uTail, rev: uRev, exhaust, under, shade, eye: [X(e[0]), e[1], Z(e[2])], bonnetEye: [X(D.view.base - .12), 0, Z(D.view.deck) + .17], get room() { return room; }, inside, free };
   }
