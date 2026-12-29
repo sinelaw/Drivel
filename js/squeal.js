@@ -10,9 +10,10 @@
    Four tyres sound each on its own, by how fast it slides, how fast it rolls, its load and its heat, all from physics.js. Nothing goes back.
    Rubber figures are estimates. One function, as engine.js. Test: node test/squeal.js */
 (function (root) {
-  function make(G) {
+  function make() {
     const { sqrt, min, max, abs, exp, PI, random, sin } = Math, N = 6, PATCH = .13, BACK = .15;   // blocks followed in each tyre; metres of contact; share of the time a block is off the road
     const WEIGHT = 4, PRESS = 2.6e5, DAMP = .04, HOLD = .50, CREEP = 5, TIE = 1.2, RUB = .28, GRAIN = .006;  // kg/m2 and Pa of a block, its damping, extra grip when still, m/s over which that fades, pull of the neighbours and the losses in the rubber between them, metres between stones
+    const NAMES = [...[0, 1, 2, 3].flatMap(i => [`slide${i}`, `roll${i}`, `load${i}`, `heat${i}`]), 'bite'];
     class Tyre {
       constructor(sr, size) {
         this.sr = sr; this.V = this.W = 0; this.quiet = true; this.size = size * (1 + .08 * (random() - .5)); const F = () => new Float64Array(N); this.x = F(); this.v = F(); this.at = F(); this.tone = F(); this.rough = F(); this.held = new Uint8Array(N); this.l1 = this.h1 = this.h2 = this.o = 0;
@@ -41,28 +42,30 @@
         this.V = slide; this.quiet = big < .002 && slide < .02;
       }
     }
-    G.Squeal = class {
+    class Squeal {
+      static get names() { return NAMES; }
+      /* What the wheels are doing, in the order of names */
+      static hear(car) {
+        const q = [], ease = (a, b, x) => { x = Math.min(1, Math.max(0, (x - a) / (b - a))); return x * x * (3 - 2 * x); };
+        for (const w of car.w) q.push(w.g.surf < 2 ? Math.hypot(w.om * w.Re - w.vx, w.vy) * ease(.65, 1.5, w.slip) : 0, w.om * w.R, w.Fz, w.T); q.push(ease(.62, .97, car.grip)); return q;
+      }
+      /* A wide tyre has bigger blocks. Tall soft ones, as on old cars, sing lower for their width */
+      static size(spec) { return [spec.tyre.F, spec.tyre.Rr].map(t => (.225 / t.w) ** .4 * (.09 / Math.min(.14, Math.max(.07, t.R - t.rim))) ** .25); }
       /* size: how much higher or lower than usual the front and the rear tyres sing */
       constructor(o, sr) { this.t = [0, 0, 1, 1].map(k => new Tyre(sr, o.size[k])); this.loud = o.loud || 1; this.a = new Float32Array(128); this.b = new Float32Array(128); }
-      block(l, r, ...q) {
+      block(l, r, q) {
         const n = l.length; if (this.a.length !== n) { this.a = new Float32Array(n); this.b = new Float32Array(n); } const { a, b, t, loud } = this; a.fill(0); b.fill(0); for (let i = 0; i < 4; i++) t[i].block(i & 1 ? b : a, q[4 * i], q[4 * i + 1], q[4 * i + 2], q[4 * i + 3], q[16]);
         for (let i = 0; i < n; i++) { l[i] = (a[i] + .5 * b[i]) * loud; if (r) r[i] = (b[i] + .5 * a[i]) * loud; }
       }
-    };
-    G.Squeal.names = [...[0, 1, 2, 3].flatMap(i => ['slide' + i, 'roll' + i, 'load' + i, 'heat' + i]), 'bite'];
+    }
     if (typeof registerProcessor === 'function') registerProcessor('squeal', class extends AudioWorkletProcessor {
-      static get parameterDescriptors() { return [...G.Squeal.names, 'run'].map(name => ({ name, defaultValue: 0, automationRate: 'k-rate' })); }
-      constructor(o) { super(); this.m = new G.Squeal(o.processorOptions, sampleRate); this.on = true; this.port.onmessage = () => { this.on = false; }; }
-      process(_, [o], p) { if (p.run[0] > .5) this.m.block(o[0], o[1], ...G.Squeal.names.map(k => p[k][0])); return this.on; }
+      static get parameterDescriptors() { return [...NAMES, 'run'].map(name => ({ name, defaultValue: 0, automationRate: 'k-rate' })); }
+      constructor(o) { super(); this.m = new Squeal(o.processorOptions, sampleRate); this.on = true; this.port.onmessage = () => { this.on = false; }; }
+      /** method process(_: Float32Array[][], out: Float32Array[][], p: Dict<Float32Array>) => Boolean */
+      process(_, [o], p) { const at = k => { const v = p[k]; return v ? v[0] : 0; }; if (at('run') > .5) this.m.block(o[0], o[1], NAMES.map(at)); return this.on; }
     });
+    return Squeal;
   }
-  make.text = '(' + make + ')(globalThis)'; root.makeSqueal = make; make(root);
-  /* What the wheels are doing, in the order of names */
-  root.Squeal.hear = car => {
-    const q = [], ease = (a, b, x) => { x = Math.min(1, Math.max(0, (x - a) / (b - a))); return x * x * (3 - 2 * x); };
-    for (const w of car.w) q.push(w.g.surf < 2 ? Math.hypot(w.om * w.Re - w.vx, w.vy) * ease(.65, 1.5, w.slip) : 0, w.om * w.R, w.Fz, w.T); q.push(ease(.62, .97, car.grip)); return q;
-  };
-  /* A wide tyre has bigger blocks. Tall soft ones, as on old cars, sing lower for their width */
-  root.Squeal.size = spec => [spec.tyre.F, spec.tyre.Rr].map(t => (.225 / t.w) ** .4 * (.09 / Math.min(.14, Math.max(.07, t.R - t.rim))) ** .25);
-  if (typeof module !== 'undefined') module.exports = { Squeal: root.Squeal };
+  const Squeal = make();
+  root.Squeal = Squeal; root.makeSqueal = make; if (typeof module !== 'undefined') module.exports = { Squeal };
 })(typeof window !== 'undefined' ? window : globalThis);

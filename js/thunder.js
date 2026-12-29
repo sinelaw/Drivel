@@ -4,7 +4,7 @@
    ragged air scatter the rest into a long tail. Close by, the leader that opens the channel is heard first, tearing like cloth, and then the crack of the
    stretch just above the ground. Runs without a screen, and in small steps: see test/thunder.js */
 (function (root) {
-  function make(G) {
+  function make() {
     const { sin, cos, PI, min, max, sqrt, exp, log, floor, hypot, tanh } = Math, C = 343, SEG = 3.2, EAR = .12;
     const FINE = rnd => .06 + .5 * rnd() ** 2;                                     // a stretch is itself crooked, so its sound bunches up instead of arriving evenly
     const LEAD = .1;                                                              // seconds before the first arrival, for the leader
@@ -21,14 +21,14 @@
           if (i >= turn) { turn = i + (60 + rnd() * 240) / SEG; goal = aim.map(v => v + gauss() * wander); }
           u = u.map((v, j) => v + gauss() * .19 + goal[j] * .07); const l = hypot(...u); u = u.map(v => v / l);
           const q = p.map((v, j) => v + u[j] * SEG), k = k0 + (k1 - k0) * i / n; if (q[1] < 1) q[1] = 1;
-          S.push([...p, ...q, k * (1 + 6 * exp(-q[1] / 60))]); p = q; if (twig) twig(p, i / n);
+          S.push([...p, ...q, k * (1 + 6 * exp(-q[1] / 60))]); p = q; twig(p, i / n);
         }
         return p;
       };
-      const base = 1800 + rnd() * 1400, limb = [];                                // the open channel, from the ground into the cloud
-      const top = walk([r, 1, 0], [0, 1, 0], base, 1, .8, .45, (p, f) => { if (f < .8 && rnd() < .012) limb.push([p, f]); }); yield;
-      for (const [p, f] of limb) { const a = rnd() * 2 * PI; walk(p, [cos(a) * .8, -.6, sin(a) * .8], min(p[1] * .9, 60 + rnd() * 420), .5, .02, .4); } yield;
-      for (let i = 0, n = 2 + floor(rnd() * 2); i < n; i++) { const a = rnd() * 2 * PI; walk(top, [cos(a), .12, sin(a)], 900 + rnd() * 2600, .6, .02, .6); yield; }   // and inside the cloud, where it runs level
+      const base = 1800 + rnd() * 1400, limb = [], bare = () => { };                                // the open channel, from the ground into the cloud
+      const top = walk([r, 1, 0], [0, 1, 0], base, 1, .8, .45, (p, f) => { if (f < .8 && rnd() < .012) limb.push(p); }); yield;
+      for (const p of limb) { const a = rnd() * 2 * PI; walk(p, [cos(a) * .8, -.6, sin(a) * .8], min(p[1] * .9, 60 + rnd() * 420), .5, .02, .4, bare); } yield;
+      for (let i = 0, n = 2 + floor(rnd() * 2); i < n; i++) { const a = rnd() * 2 * PI; walk(top, [cos(a), .12, sin(a)], 900 + rnd() * 2600, .6, .02, .6, bare); yield; }   // and inside the cloud, where it runs level
       return S;
     }
 
@@ -67,18 +67,23 @@
       for (const d of out) { const g = (.36 - .1 * close) / top, z = 1.5 * sr; for (let i = 0; i < n; i++) d[i] = tanh(d[i] * g) * min(1, (n - i) / z); yield; }
       return { rate: sr, l: out[0], r: out[1] };
     }
-    G.thunder = thunder;
+    return thunder;
   }
-  make(root);
+  const thunder = make();
 
   /* Builds the thunder for one bolt while the sound is still on its way: q.l and q.r hold it once it is ready. On a thread of its own, so that no frame waits
      for it; where a page may not have one, call step() every frame and it is made there, a millisecond or two at a time */
-  let hand = null, jobs = new Map(), n = 0; const RATE = 24000;
-  const hire = () => { try { const u = URL.createObjectURL(new Blob(['(' + make + ')(self);onmessage=e=>{const g=thunder(e.data.r,e.data.side);let s;while(!(s=g.next()).done);postMessage({id:e.data.id,l:s.value.l,r:s.value.r},[s.value.l.buffer,s.value.r.buffer]);};'], { type: 'text/javascript' })); hand = new Worker(u); }
-    catch (e) { hand = false; return; }
-    hand.onmessage = e => { const q = jobs.get(e.data.id); jobs.delete(e.data.id); if (q) { q.l = e.data.l; q.r = e.data.r; } }; hand.onerror = () => { hand.terminate(); hand = false; jobs.clear(); }; };
-  const Thunder = root.Thunder = { RATE, make: root.thunder,
-    order(r, side) { const q = { l: null, r: null, g: null, at: [r, side] }; if (hand === null) hire(); if (hand) { jobs.set(++n, q); hand.postMessage({ id: n, r, side }); } return q; },
-    step(q, ms = 1.5) { if (q.l || hand) return; q.g ||= root.thunder(...q.at); for (const end = performance.now() + ms; performance.now() < end;) { const s = q.g.next(); if (s.done) { q.l = s.value.l; q.r = s.value.r; return; } } } };
-  if (typeof module !== 'undefined') module.exports = { thunder: root.thunder, Thunder };
+  /** function none<a>() => a | Null */
+  const none = () => null;
+  let hand = null, alone = false, n = 0; const jobs = new Map(), RATE = 24000;    // alone: there is no other thread to be had
+  const hire = () => {
+    try {
+      const w = new Worker(URL.createObjectURL(new Blob([`const thunder=(${make.toString()})();onmessage=e=>{const g=thunder(e.data.r,e.data.side);let s;while(!(s=g.next()).done);postMessage({id:e.data.id,l:s.value.l,r:s.value.r},[s.value.l.buffer,s.value.r.buffer]);};`], { type: 'text/javascript' })));
+      w.onmessage = e => { const q = jobs.get(e.data.id); jobs.delete(e.data.id); if (q) { q.l = e.data.l; q.r = e.data.r; } }; w.onerror = () => { w.terminate(); hand = null; alone = true; jobs.clear(); }; hand = w;
+    } catch (e) { alone = true; }
+  };
+  const Thunder = { RATE, make: thunder,
+    order(r, side) { const q = { l: none(), r: none(), g: none(), start: () => thunder(r, side) }; if (!hand && !alone) hire(); const w = hand; if (w) { jobs.set(++n, q); w.postMessage({ id: n, r, side }); } return q; },
+    step(q, ms = 1.5) { if (q.l || hand) return; const g = q.g ?? q.start(); q.g = g; for (const end = performance.now() + ms; performance.now() < end;) { const s = g.next(), v = s.value; if (v) { q.l = v.l; q.r = v.r; return; } } } };
+  root.Thunder = Thunder; if (typeof module !== 'undefined') module.exports = { thunder, Thunder };
 })(typeof window !== 'undefined' ? window : globalThis);

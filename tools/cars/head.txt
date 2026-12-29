@@ -1,0 +1,8 @@
+/* The cars' bodies, made by tools/cars, which is where to change them. carmodel.js says how to read them. */
+(function () {
+  /** type Shape = { p: String, n: String, c: String, k: String, i: String } */
+  /** type Drawn = { v: String, kind: Number, P: Number[], w: Number, col: String, r: Number, m: Number, g: Number, clip?: Number[] } */
+  /** type Baked = { L: Number, over: Number, p: String, n: String, w: String, i: String, trim: Shape, one: Shape | Null, art: Drawn[], arch: Number[], fb: Number[] | Null, rb: Number[] | Null, open: Number[] | Null, floor: Number,
+   *   view: { top: Number, base: Number, roof: Number, deck: Number, wr: Number, back?: Number, eye?: Number, dash?: Number }, plate: Number[], exhaust: Number[][], cock: Number, cut: Number, well?: Number } */
+  /** const CarData: Dict<Baked> */
+  const CarData = 
