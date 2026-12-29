@@ -14,6 +14,8 @@
     const P0 = 101325, R = 287, g = 1.35, N = 1440, { sqrt, min, max, abs, sin, cos, exp, PI, floor, random } = Math, JET = 3.2e3, disc = d => PI * d * d / 4;
     const bump = x => x <= 0 || x >= 1 ? 0 : min(1, 1.35 * sin(PI * x) ** 2), wrap = d => ((d % 720) + 720) % 720;
 
+    const volume = (V, d) => { const f = wrap(d) * N / 720, i = floor(f); return V[i] + (V[i + 1] - V[i]) * (f - i); };
+
     class Engine {
       constructor(e, sr) {
         const x = e.pipes, n = this.n = e.cyl; this.e = e; this.sr = sr; this.dt = 1 / sr;
@@ -23,7 +25,7 @@
         for (let i = 0; i <= N; i++) { const d = i * 720 / N, a = d * PI / 180; this.V[i] = Vc + A * (r * (1 - cos(a)) + l - sqrt(l * l - (r * sin(a)) ** 2)); this.Ae[i] = A * .105 * bump((d - v[0]) / (v[1] - v[0])); this.Ai[i] = A * .140 * bump((d - v[2]) / (v[3] - v[2])); }
         /* cylinders */
         const F = () => new Float64Array(n); this.th = F(); this.p = F().fill(P0); this.m = F(); this.fresh = F(); this.Q = F(); this.bs = F(); this.bl = F().fill(1); this.old = F(); this.me = F(); this.mi = F(); this.left = F(); this.surge = this.W = this.Wm = 0;
-        const ev = e.at || e.order.map((_, i) => i * 720 / n); e.order.forEach((c, i) => { this.th[c - 1] = wrap(-ev[i]); }); for (let i = 0; i < n; i++) { this.m[i] = P0 * this.vol(this.th[i]) / (R * 400); this.old[i] = P0; }
+        const ev = e.at || e.order.map((_, i) => i * 720 / n); e.order.forEach((c, i) => { this.th[c - 1] = wrap(-ev[i]); }); for (let i = 0; i < n; i++) { this.m[i] = P0 * volume(this.V, this.th[i]) / (R * 400); this.old[i] = P0; }
         /* pipes and what joins them. End 2k is the way into pipe k, end 2k + 1 the way out */
         this.pipes = []; this.joins = []; this.turbines = []; this.sieves = []; this.tails = [];
         const pipe = (L, d, zone, loss = 1, S = disc(d)) => this.pipes.push({ L, S, zone, loss }) - 1, join = (...q) => this.joins.push(q);
@@ -40,9 +42,8 @@
         this.Vp = Vs * n * 1.1; this.Pp = P0 * .5; this.Up = P0; this.mt = this.puff = this.jetM = this.jetS = 0; this.kb = 1 - exp(-2 * PI * 1100 / sr);
         const K = this.pipes.length, Z = this.size = 1 << Math.ceil(Math.log2(sr * .016)); this.mask = Z - 1; this.K = K; this.buf = new Float32Array(2 * K * Z); this.D = new Float64Array(K); this.Y = new Float64Array(K); this.arr = new Float64Array(2 * K); this.out = new Float64Array(2 * K); this.lp = new Float64Array(2 * K); this.kl = new Float64Array(K); this.gl = new Float64Array(K); this.w = 0;
         this.joinsE = this.joins.map(q => Int32Array.from(q));
-        this.cat = x.cat || .84; this.Te = 650; this.rpm = e.idle; this.load = .1; this.boost = 0; this.cut = 0; this.level = 1; const at = k => 1 - (1 - k) ** (48000 / sr); this.k1 = at(.35); this.k2 = at(.06); this.k3 = at(.3); this.k4 = at(.5); this.dc = 0; this.dcx = 0; this.bk = 0; this.b2 = 0; this.spin = 0; this.ph = 0; this.n1 = this.n2 = this.n3 = this.n4 = this.n5 = this.n6 = this.f1 = this.f2 = 0; this.Pc = P0; this.mc = this.mv = this.md = this.lid = this.still = 0; this.L = this.Rr = 0; this.flowSum = 0; this.heatSum = 0; this.peak = 0; this.wet = 0; this.tune();
+        this.cat = x.cat || .84; this.Te = 650; this.rpm = e.idle; this.load = .1; this.boost = 0; this.cut = 0; this.level = 1; const at = k => 1 - (1 - k) ** (48000 / sr); this.k1 = at(.35); this.k2 = at(.06); this.k3 = at(.3); this.k4 = at(.5); this.dc = 0; this.dcx = 0; this.bk = 0; this.b2 = 0; this.spin = 0; this.ph = 0; this.n1 = this.n2 = this.n3 = this.n4 = this.n5 = this.n6 = this.f1 = this.f2 = 0; this.Pc = P0; this.mc = this.mv = this.md = this.lid = this.still = 0; this.L = this.Rr = this.tb = 0; this.flowSum = 0; this.heatSum = 0; this.peak = 0; this.wet = 0; this.zT = [0, 0, 0, 0]; this.Kt = this.rhoU = this.lift = this.age = this.U0 = 0; this.K0 = -1; this.tune();
       }
-      vol(d) { const f = wrap(d) * N / 720, i = floor(f); return this.V[i] + (this.V[i + 1] - this.V[i]) * (f - i); }
       /* the slow part, once a block: gas temperature, so pipe delays, and how far the throttle is open */
       tune() {
         const temp = [this.Te, 300 + (this.Te - 300) * .72, 300 + (this.Te - 300) * .5, 305]; this.zT = temp;
@@ -83,11 +84,11 @@
           /* spark. The charge is the air that really got in. Every burn is a little different, more so at light load */
           if (t > 690 && t - dd <= 690) {
             const air = max(0, this.fresh[c]), rough = .035 + .10 * (1 - min(1, air / (this.Vs * 1.0))); this.fresh[c] = 0; let on = this.cut < .5 && (e.carb || this.load > .03 || rpm < e.idle * 1.35), late = 0;   // injection shuts off when the pedal is lifted; a carburettor goes on feeding a little, so the engine burbles instead
-            if (!on) { if (this.cut >= .5 ? e.retard : false) { on = 1; late = 1; } }   // a dual-clutch box holds the fuel on and delays the spark to cut the torque
+            if (!on) { if (this.cut >= .5 && e.retard) { on = true; late = 1; } }   // a dual-clutch box holds the fuel on and delays the spark to cut the torque
             /* Lope. A cam that holds both valves open together lets burnt gas back into the cylinder at idle. Too much of it and the flame dies half way;
                the fuel left over then feeds the next beat, which kicks harder. So the idle stumbles by itself, and cleans up with throttle and revs.
                Each charge swirls differently, so no two burns meet quite the same mix. Without that scatter weak and strong beats would take strict turns, and be heard as a false note */
-            let burn = 1, fuel = air; if (e.lope) { fuel += this.left[c]; const stale = this.stale = 1 - min(1, fuel / m[c]); burn = 1 / (1 + exp((stale - e.lope + .18 * (random() + random() - 1)) / .05)); this.left[c] = on ? fuel * (1 - burn) * stale : 0; }
+            let burn = 1, fuel = air; if (e.lope) { fuel += this.left[c]; const stale = 1 - min(1, fuel / m[c]); burn = 1 / (1 + exp((stale - e.lope + .18 * (random() + random() - 1)) / .05)); this.left[c] = on ? fuel * (1 - burn) * stale : 0; }
             this.Q[c] = on ? fuel * burn * 2.55e6 * (1 + rough * (random() + random() - 1)) : 0; this.bs[c] = late ? 70 + 25 * random() : -17 + 11 * e.boost * this.boost + 8 * rough * (random() - .5) * 10; this.bl[c] = late ? 90 : 58 * (1 + rough * (random() - .3));
             /* lifting off: fuel left on the port walls now and then lights as the exhaust valve opens */
             if (on && !late) this.wet += (this.load - this.wet) * .02; else this.wet *= 1 - 100 / (rpm * n);
@@ -145,7 +146,7 @@
       block(l, r, [rpm, load, boost, cut, spin]) {
         const n = l.length, r0 = this.rpm, e = this.e; rpm = max(150, rpm || 0); if (e.carb && cut > .5) load = cut = 0;   /* an old car's driver lifts to change gear; nothing cuts the spark */
         this.load += (load - this.load) * (1 - exp(-n * this.dt / .045));   // the throttle plate takes a moment to swing; shut in an instant, the air in the intake would hit it like a hammer
-        this.boost = boost; this.cut = cut; this.spin = max(0, spin); this.flowSum = this.heatSum = 0; this.rpmNow = rpm; this.tune(); let E = 0; const g0 = this.lift || 0, K1 = this.Kt, U1 = this.Up; if (this.K0 === undefined) { this.K0 = K1; this.U0 = U1; } const K0 = this.K0, U0 = this.U0; this.K0 = K1; this.U0 = U1; const g1 = this.lift = (this.age = min(1, (this.age || 0) + n * this.dt * 2)) ** 3 * this.e.gain / this.level ** .5;   // fades in while the pipes fill
+        this.boost = boost; this.cut = cut; this.spin = max(0, spin); this.flowSum = this.heatSum = 0; this.tune(); let E = 0; const g0 = this.lift, K1 = this.Kt, U1 = this.Up; if (this.K0 < 0) { this.K0 = K1; this.U0 = U1; } const K0 = this.K0, U0 = this.U0; this.K0 = K1; this.U0 = U1; const g1 = this.lift = (this.age = min(1, this.age + n * this.dt * 2)) ** 3 * this.e.gain / this.level ** .5;   // fades in while the pipes fill
         for (let i = 0; i < n; i++) { const f = (i + 1) / n, lift = g0 + (g1 - g0) * f; this.Kt = K0 + (K1 - K0) * f; this.Up = U0 + (U1 - U0) * f; this.step(r0 + (rpm - r0) * f); let a = this.L, b = this.Rr; const M = .5 * (a + b), S = a - M; this.dc += (M - this.dc) * 90 * this.dt; const y = M - this.dc; E += y * y; const w = this.tb * e.gain * .06; l[i] = Math.tanh((y + S) * lift + w); if (r) r[i] = Math.tanh((y - S) * lift + w); }
         this.rpm = rpm; E = sqrt(E / n) || 0; const k = 1 - exp(-n * this.dt / (E > this.level ? .03 : 1.5)); this.level = max(40, this.level + (E - this.level) * k); if (!(this.level < 1e7)) this.level = 1e3;
         if (this.flowSum > 0) { const T = max(480, min(1200, this.heatSum / this.flowSum * .82)); this.Te += (T - this.Te) * min(1, n * this.dt / .5); }
