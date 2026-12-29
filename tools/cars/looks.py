@@ -1,6 +1,6 @@
 """finishes and lamp drawings shared by all the cars"""
 from kit import *
-GLASS = ['#0a0f13', .04, 0]; BLACK = ['#08090a', .55, 0]; HOLE = ['#040505', .97, 0]; GLOSS = ['#07080a', .10, 0]; MESH = ['#0b0c0d', .6, .2]; SATIN = ['#24272a', .38, .4]; CHROME = ['#e6e8ea', .10, 1]; ALU = ['#a9adb0', .32, .9]; GAP = 'rgba(3,4,5,.88)'
+GLASS = ['#0a0f13', .04, 0]; BLACK = ['#08090a', .55, 0]; HOLE = ['#040505', .97, 0]; GLOSS = ['#07080a', .10, 0]; MESH = ['#0b0c0d', .6, .2]; SATIN = ['#24272a', .38, .4]; CHROME = ['#e6e8ea', .10, 1]; ALU = ['#a9adb0', .32, .9]
 FRAME = ['#0d0e10', .30, 0]
 
 def window(c, v, P, trim=None, w=.012, seats=None):
