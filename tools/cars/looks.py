@@ -20,9 +20,14 @@ def projector(c, v, p, r, clip=None, ring=True, glow=1.):
     """a projector lamp: bright ring, dark throat, lit lens"""
     if ring: c.dot(v, p, r * 1.28, '#c9cfd4', .14, .9, clip=clip)
     c.dot(v, p, r * 1.10, '#101316', .2, .3, clip=clip); c.dot(v, p, r * .86, '#8f9ba5', .06, .5, clip=clip); c.dot(v, p, r * .70, '#b9c6cf', .05, .1, glow * .25, clip=clip); c.dot(v, p, r * .40, '#fbfdff', .05, 0, glow * .9, clip=clip)
+def pod(c, y, z, r, deep=.05, at='f', col=(250, 252, 255), kind=4, ring=(196, 202, 207)):
+    """a lamp standing in its housing, behind the cover: bright ring, dark throat, glass"""
+    d, x = (surf(c, -.1, y, z, (1, 0, 0))[0] + deep, -1.) if at == 'f' else (surf(c, c.L + .1, y, z, (-1, 0, 0))[0] - deep, 1.); p = np.array([d, y, z])
+    c.trim.lathe(p, (x, 0, 0), [[-.01, r * 1.16], [.016, r * 1.16], [.020, r * 1.08], [.012, r * .98]], ring, 0, 22); c.trim.ball(p + [x * .004, 0, 0], (r * .45, r * .97, r * .97), (120, 134, 144) if kind == 4 else col, 3 if kind == 4 else kind, axis=(x, 0, 0), cap=.5, nu=22, nv=5)
+    if kind == 4: c.trim.ball(p + [x * (r * .45 + .004), 0, 0], (.003, r * .46, r * .46), col, 4, axis=(x, 0, 0), cap=.5, nu=14, nv=2)
 def bucket(c, v, P, edge='#0b0d0f', inside='#23282d'):
     """the dark housing behind a clear lamp cover"""
-    c.fill(v, P, edge, .06, 0); c.fill(v, outset(P, -.008), inside, .07, .35)
+    c.fill(v, P, edge, .06, 0); c.fill(v, outset(P, -.008), inside, .35, .35)
 def screen(c, z0, z1, y0, y1, n=14):
     """the windscreen outline seen from above, following the glass"""
     a = [(float(c.CF(np.array(y), np.array(z0))), y) for y in np.linspace(0, y0, n)]; b = [(float(c.CF(np.array(y), np.array(z1))), y) for y in np.linspace(y1, 0, n)]
@@ -50,7 +55,7 @@ def grille_bars(c, P, zs, r, col, kind, out=.0, n=18, flat=.6, y0=0.):
         c.trim.tube([[float(f(np.array(y), np.array(z))) + .012 - out, y, z] for y in np.linspace(y0, y1, n)], r, col, kind, 5, flat)
 def mirror(c, d, y, z, sz=(.085, .105, .062), paint=True, foot=None, col=(12, 13, 14), ex=3.6):
     """door mirror: painted shell, dark glass, stalk to the door"""
-    k = 6 if paint else 0; c.trim.ball([d, y, z], sz, (255, 255, 255), k, nu=20, nv=10, ex=ex); c.trim.ball([d + sz[0] * .55, y, z], (sz[0] * .52, sz[1] * .86, sz[2] * .82), (22, 28, 34), 2, nu=16, nv=6, ex=ex)
+    k = 6 if paint else 0; c.trim.ball([d, y, z], sz, (255, 255, 255), k, nu=20, nv=10, ex=ex); c.trim.ball([d + sz[0] * .55, y, z], (sz[0] * .52, sz[1] * .80, sz[2] * .76), (22, 28, 34), 2, nu=16, nv=6, ex=ex)
     f = foot or [d - .02, y - .15, z - .09]; c.trim.tube([f, [(f[0] + d) / 2, (f[1] + y) / 2 + .01, (f[2] + z) / 2 - .012], [d, y - sz[1] * .4, z - sz[2] * .5]], .014, col, 1, 6)
 def wiper(c, a, b, side=0):
     """from pivot a to tip b, both as [y, z] on the windscreen"""

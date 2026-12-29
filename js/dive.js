@@ -79,12 +79,12 @@
     }
     /* Measure the painted body from the side: how far out it reaches at each place along it and each height. The sea is cut away, and the water in the cabin shown, only within that, however the car lies. */
     fit(group /*: Object3D */) {
-      this.of = group; const G = group.children.map(o => o.geometry).find(g => g ? g.attributes.near !== undefined : false); if (!G) return; G.computeBoundingBox(); const spot = G.getAttribute('position'), index = G.index, bounds = G.boundingBox; if (!spot || !index || !bounds) return;
-      const P = spot.array, I = index.array, W = 128, H = 48, M = new Uint8Array(W * H), { min: a, max: b } = bounds, sx = (b.x - a.x) / W, sz = (b.z - a.z) / H;
-      for (let t = 0; t < I.length; t += 3) {
+      this.of = group; const parts = []; for (const o of group.children) { const g = o.geometry; if (g && g.attributes.near !== undefined) parts.push(g); } if (!parts.length) return; const G = parts[0]; G.computeBoundingBox(); const bounds = G.boundingBox; if (!bounds) return;      // the body and its windows
+      const W = 128, H = 48, M = new Uint8Array(W * H), { min: a, max: b } = bounds, sx = (b.x - a.x) / W, sz = (b.z - a.z) / H;
+      for (const part of parts) { const spot = part.getAttribute('position'), index = part.index; if (!spot || !index) continue; const P = spot.array, I = index.array; for (let t = 0; t < I.length; t += 3) {
         const [i, j, k] = [I[t] * 3, I[t + 1] * 3, I[t + 2] * 3]; if (P[i + 1] < 0 || P[j + 1] < 0 || P[k + 1] < 0) continue; const X = [i, j, k].map(q => (P[q] - a.x) / sx - .5), Z = [i, j, k].map(q => (P[q + 2] - a.z) / sz - .5), d = (Z[1] - Z[2]) * (X[0] - X[2]) + (X[2] - X[1]) * (Z[0] - Z[2]); if (abs(d) < 1e-9) continue;
         for (let x = max(0, Math.ceil(min(...X))); x <= min(W - 1, max(...X)); x++) for (let z = max(0, Math.ceil(min(...Z))); z <= min(H - 1, max(...Z)); z++) { const l = ((Z[1] - Z[2]) * (x - X[2]) + (X[2] - X[1]) * (z - Z[2])) / d, m = ((Z[2] - Z[0]) * (x - X[2]) + (X[0] - X[2]) * (z - Z[2])) / d; if (l < -.001 || m < -.001 || l + m > 1.001) continue; M[z * W + x] = max(M[z * W + x], min(255, (l * P[i + 1] + m * P[j + 1] + (1 - l - m) * P[k + 1]) / 1.5 * 255)); }
-      }
+      } }
       for (let x = 0; x < W; x++) M[x] = M[(H - 1) * W + x] = 0; for (let z = 0; z < H; z++) M[z * W] = M[z * W + W - 1] = 0;          // nothing outside it
       const old = this.sea.shape.value; if (old) old.dispose(); const T = this.sea.shape.value = new THREE.DataTexture(M, W, H, THREE.RedFormat); T.minFilter = T.magFilter = THREE.LinearFilter; T.unpackAlignment = 1; T.needsUpdate = true; this.sea.span.value.set(a.x, b.x - a.x, a.z, b.z - a.z);
     }

@@ -42,7 +42,7 @@ class Body(Car):
         c.line('t', [[float(c.CF(np.array(y), np.array(.985))) - .035, y] for y in np.linspace(-.70, .70, 15)], .036, *BLACK)
         window(c, 't', c.wsP, BLACK, .022); c.fill('s', c.dlo, *BLACK); c.fill('s', c.g1, *GLASS); c.fill('s', c.g2, *GLASS); c.line('s', [[3.275, .99], [3.075, 1.41]], .022, *BLACK, clip=c.g2)
         for k in range(3): c.line('s', [[3.668 + k * .030, 1.030], [3.440 + k * .030, 1.320]], .010, 'rgba(0,0,0,.62)', .5, curved=False)
-        window(c, 'r', c.rwP, BLACK, .016); c.fill('r', c.np, *BLACK); c.fill('r', outset(c.tl, .008), *BLACK); c.fill('r', c.tl, '#8a0a08', .07, 0, .55); c.fill('r', rnd([(.632, .903), (.833, .898), (.836, .830), (.632, .830)], .010), '#c96a18', .08, 0, .1); c.fill('r', rnd([(.632, .724), (.733, .724), (.733, .662), (.632, .662)], .006), '#d9d2cf', .08, .1, .1)
+        window(c, 'r', c.rwP, BLACK, .016); c.fill('r', c.np, *BLACK); c.fill('r', outset(c.tl, .008), *BLACK); c.fill('r', c.tl, '#8a0a08', .3, 0, .55); c.lamp('r', c.tl, .014, 2); c.fill('r', rnd([(.632, .903), (.833, .898), (.836, .830), (.632, .830)], .010), '#c96a18', .08, 0, .1); c.fill('r', rnd([(.632, .724), (.733, .724), (.733, .662), (.632, .662)], .006), '#d9d2cf', .08, .1, .1)
         c.fill('r', rnd([(0, .400), (.60, .400), (.64, .200), (0, .200)], .02, True), *BLACK)
         for z in np.arange(.68, .90, .022): c.line('r', [[.60, z], [.86, z]], .0025, 'rgba(40,0,0,.6)', .2, clip=c.tl)
         c.line('r', [[0, .640], [.60, .640]], .006, GAP); c.line('r', [[.602, .64], [.602, .93], [.69, .985], [.73, 1.03]], .006, GAP); c.line('r', [[0, .945], [.60, .945]], .005, GAP)

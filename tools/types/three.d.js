@@ -203,7 +203,7 @@
 /** type MaterialOptions = {
   name?: String, side?: Number, shadowSide?: Number, visible?: Boolean, transparent?: Boolean, opacity?: Number, alphaTest?: Number, blending?: Number, blendSrc?: Number, blendDst?: Number, blendEquation?: Number, blendSrcAlpha?: Number, blendDstAlpha?: Number, alphaToCoverage?: Boolean,
   depthTest?: Boolean, depthWrite?: Boolean, colorWrite?: Boolean, polygonOffset?: Boolean, polygonOffsetFactor?: Number, polygonOffsetUnits?: Number,
-  dithering?: Boolean, toneMapped?: Boolean, vertexColors?: Boolean, forceSinglePass?: Boolean, fog?: Boolean, wireframe?: Boolean, flatShading?: Boolean,
+  dithering?: Boolean, premultipliedAlpha?: Boolean, toneMapped?: Boolean, vertexColors?: Boolean, forceSinglePass?: Boolean, fog?: Boolean, wireframe?: Boolean, flatShading?: Boolean,
   color?: Number | String | Color, map?: Texture | Null, alphaMap?: Texture | Null, envMap?: Texture | Null, emissive?: Number | String | Color, emissiveMap?: Texture | Null, emissiveIntensity?: Number,
   normalMap?: Texture | Null, normalScale?: Vector2, bumpMap?: Texture | Null, bumpScale?: Number, aoMap?: Texture | Null, aoMapIntensity?: Number,
   roughness?: Number, roughnessMap?: Texture | Null, metalness?: Number, metalnessMap?: Texture | Null, envMapIntensity?: Number, clearcoat?: Number, clearcoatRoughness?: Number,
