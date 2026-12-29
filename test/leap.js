@@ -4,11 +4,11 @@ const ok = (n, c, x = '') => { if (!c) bad++; console.log(c ? 'ok  ' : 'FAIL', n
 /* sets a car rolling at v m/s, s metres round the lap, and lets the autopilot steer and hold that speed */
 function go(id, s, v, until, pace = 1) {
   const c = new Car(CARS.find(c => c.id === id), T.ground), L = {}, r = { c, air: 0, fall: 0, n: 0, round: false }; T.place(c, s); for (let i = 0; i < 300; i++) c.step(.001); const y = c.yaw; c.v = [Math.cos(y) * v, Math.sin(y) * v, 0]; for (const w of c.w) w.om = v / w.R; while (c.gear < 3) c.gear++;
-  const d = new Track.Driver(T, c, .93, pace); if (pace === 1 && v) { B.v = v; Q.v = v; d.setPace(1); } B.v = B.v0; d.find(false); if (v) Object.defineProperty(d, 'slow', { get: () => false, set() { } });
+  const d = new Track.Driver(T, c, .93, pace); if (pace === 1 && v) { B.v = B.fast = v; Q.v = Q.fast = v; d.setPace(1); } B.v = B.v0; B.fast = B.f0; d.find(false); if (v) Object.defineProperty(d, 'slow', { get: () => false, set() { } });
   for (let i = 0; i < 40000; i++) { if (i % 5 === 0) d.drive(.005); const vz = c.v[2]; c.step(.001); if (i % 2 === 0) T.walls(c); T.locate(c.p[0], c.p[1], 11, L, c.p[2]); r.x = T.ring.past(L.i + L.u); if (d.slow) r.round = true; if (T.rib[L.i] && !L.rib) r.left = true;
-    if (r.x > 5 && r.x < B.gap - 5 && c.w.every(w => w.Fz === 0) && c.R[8] > .9) { r.fall += (c.v[2] - vz) / -.001; r.n++; } if (r.x > -2 && r.x < 2) r.lip = c.speed; if (until(L, c, r, i)) { r.done = true; break; } } Q.v = Q.v0; return r;
+    if (r.x > 5 && r.x < B.gap - 5 && c.w.every(w => w.Fz === 0) && c.R[8] > .9) { r.fall += (c.v[2] - vz) / -.001; r.n++; } if (r.x > -2 && r.x < 2) r.lip = c.speed; if (until(L, c, r, i)) { r.done = true; break; } } Q.v = Q.v0; Q.fast = Q.f0; return r;
 }
-B.v0 = B.v; Q.v0 = Q.v; const over = (L, c, r) => r.x > B.gap + B.down && r.x < 400, kmh = v => (v * 3.6).toFixed(0) + ' km/h';
+B.v0 = B.v; Q.v0 = Q.v; B.f0 = B.fast; Q.f0 = Q.fast; const over = (L, c, r) => r.x > B.gap + B.down && r.x < 400, kmh = v => (v * 3.6).toFixed(0) + ' km/h';
 for (const id of ['mx5', 'sup']) {
   const slow = go(id, B.s - 180, 33, over), fast = go(id, B.s - 180, 42, over);
   ok(`${id}: falls short when slow`, !slow.done, kmh(slow.lip)); ok(`${id}: gets over with enough speed`, fast.done && fast.c.R[8] > .95, kmh(fast.lip)); ok(`${id}: falls as fast as gravity says`, Math.abs(fast.fall / fast.n - 9.81) < .6, (fast.fall / fast.n).toFixed(2) + ' m/s2');

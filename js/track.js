@@ -96,7 +96,7 @@
       kl[i] = smooth(0.004, 0.007, abs(ks[i])); kr[i] = kl[i];
       gl[i] = left ? smooth(6, 12, o) : 0; gr[i] = left ? 0 : smooth(6, 12, o);
     }
-    const jumps = (def.jumps || []).map((j, k) => { let b = 1e9, lip = 0; for (let i = 0; i < N; i++) { const q = hypot(T.x[i] - j.at[0], T.y[i] - j.at[1]); if (!T.rib[i] && q < b) { b = q; lip = i; } } const { up, tip = 0, steep = 0, h = steep * (up + tip) / 2 } = j; return { at: j.at, up, gap: j.gap, down: j.down, v: j.v, big: j.big || false, tip, steep, h, least: j.least || 0, run: j.run || 0, top: T.z[lip] + h, k, lip, s: lip * ds }; });
+    const jumps = (def.jumps || []).map((j, k) => { let b = 1e9, lip = 0; for (let i = 0; i < N; i++) { const q = hypot(T.x[i] - j.at[0], T.y[i] - j.at[1]); if (!T.rib[i] && q < b) { b = q; lip = i; } } const { up, tip = 0, steep = 0, h = steep * (up + tip) / 2 } = j; return { at: j.at, up, gap: j.gap, down: j.down, v: j.v, fast: FASTJUMP, big: j.big || false, tip, steep, h, least: j.least || 0, run: j.run || 0, top: T.z[lip] + h, k, lip, s: lip * ds }; });
     const big = jumps.find(j => j.big) || null;
     for (const j of jumps) { const a = floor(j.up / ds) + 1, b = floor((j.gap + j.down) / ds) + 2; for (let i = -a; i <= b; i++) T.jn[(j.lip + i + N) % N] = j.k + 1; for (let i = -a - 8; i <= b; i++) T.near[(j.lip + i + N) % N] = 1; }
     for (const q of T.loops) for (let i = q.a - 24; i <= q.b + 20; i++) { const m = (i + N) % N; T.near[m] = 1; T.hw[m] = LOOPW; T.bank[m] = 0; }
@@ -253,10 +253,10 @@
        Below full pace (1) it uses less of the grip and has a top speed, except on the run-up to a loop or a jump, which need their speed. Above it everything is taken too fast, loops and jumps as well. */
     const runup = new Uint8Array(M); for (const [a, b, r] of [...T.loops.map(q => [q.a * ds, q.b * ds, 200]), ...jumps.map(j => [j.s, j.s + j.gap, max(200, j.run)])]) for (let m = floor((a - r) / ds / 2); m <= (b + 40) / ds / 2; m++) runup[(m + M) % M] = 1;
     const speeds = (car, margin = 0.93, pace = 1) => {
-      const s = car.spec, g = 9.81 * car.grip, v = new Float32Array(M), at = p => ({ lat: s.real.skid[0] * margin * share(p), stop: 27.78 ** 2 / 2 / (s.real.stop100[0] * 1.04) * car.grip * margin * (share(p) + share(min(1, p))) / 2, top: min(95, 11 + 84 * p ** 1.6) }), full = at(max(1, pace)), eased = at(pace), k = haste(pace);
+      const s = car.spec, g = 9.81 * car.grip, v = new Float32Array(M), at = p => ({ lat: s.real.skid[0] * margin * share(p), stop: 27.78 ** 2 / 2 / (s.real.stop100[0] * 1.04) * car.grip * margin * (share(p) + share(min(1, p))) / 2, top: min(95, 11 + 84 * p ** 1.6) }), full = at(max(1, pace)), eased = at(pace);
       const df = 0.6 * (s.ClF + s.ClR) / s.mass;
       for (let m = 0; m < M; m++) { const { lat, top } = runup[m] ? full : eased, k = max(abs(lk[m]), 1e-5), den = k - lat * df * car.grip; v[m] = den > 1e-5 ? min(top, sqrt(lat * g / den)) : top; }
-      for (const q of T.loops) for (let m = floor(q.a / 2) - 4; m <= q.b / 2 + 1; m++) v[m] = q.v * k; for (const j of jumps) for (let m = j.big ? -12 : -8; m <= (j.big ? 25 : 0); m++) v[(floor(j.lip / 2) + m + M) % M] = min(j.v * k, v[(floor(j.lip / 2) + m + M) % M]);
+      for (const q of T.loops) for (let m = floor(q.a / 2) - 4; m <= q.b / 2 + 1; m++) v[m] = stunt(q, pace, car.grip); for (const j of jumps) for (let m = j.big ? -12 : -8; m <= (j.big ? 25 : 0); m++) v[(floor(j.lip / 2) + m + M) % M] = min(stunt(j, pace, car.grip), v[(floor(j.lip / 2) + m + M) % M]);
       for (let q = 0; q < 2; q++) for (let m = M - 1; m >= 0; m--) {
         const { lat, stop } = runup[m] ? full : eased, b = (m + 1) % M, used = min(1, (v[b] * v[b] * abs(lk[m])) / (lat * g)), dz = (T.z[(b * 2) % N] - T.z[m * 2]) / seg[m];
         v[m] = min(v[m], sqrt(v[b] ** 2 + 2 * (stop * sqrt(max(0.06, 1 - used * used)) + 9.81 * dz) * seg[m]));
@@ -295,7 +295,7 @@
         if (i < n) out.push([RB[a0 + i].p[0], RB[a0 + i].p[1], P0[2]]);
       }
       const E = RB[a0 + n].p, mid = [0, 1, 2].map(k => q.lean ? (P0[k] + E[k]) / 2 : RB[a0 + (n >> 1)].p[k]); if (q.lean) mid[2] += rt + rb;
-      loops.push({ k: q.k, a: a0, b: a0 + n, v: q.v, t, l, base: P0[2], ec, ea, lean: q.lean, turns: q.turns, shift: q.shift || (E[0] - P0[0]) * l[0] + (E[1] - P0[1]) * l[1], mid });
+      loops.push({ k: q.k, a: a0, b: a0 + n, v: q.v, fast: FASTLOOP, t, l, base: P0[2], ec, ea, lean: q.lean, turns: q.turns, shift: q.shift || (E[0] - P0[0]) * l[0] + (E[1] - P0[1]) * l[1], mid });
       const  fwd = (E[0] - b[0]) * t[0] + (E[1] - b[1]) * t[1]; run = [[E[0], E[1], P0[2]]]; from = q.c; while (((P[from % N0][0] - b[0]) * t[0] + (P[from % N0][1] - b[1]) * t[1]) < fwd + 1) from++;
       q.end = q.lean ? from : q.c; q.out = q.lean ? (E[0] - P[from % N0][0]) * l[0] + (E[1] - P[from % N0][1]) * l[1] : q.from + q.shift;      // how far to the side of the circuit it lets the car out
     }
@@ -305,15 +305,17 @@
   /* The autopilot's pace runs from 0, a gentle outing, to 1, all the grip it dares to use, and on to TOP, where it takes bends faster than the tyres can hold and runs wide. Past WILD it crashes a good deal. On the endless road it normally tours at a half, on a circuit it races. */
   const usual = T => T.endless ? 0.5 : 1, TOP = 1.5, over = p => max(0, p - 1) * 4, share = p => 0.32 + 0.68 * min(1, p) + 0.50 * min(1, over(p)) + 0.30 * max(0, over(p) - 1);
   const haste = p => sqrt(share(max(1, p))) * (1 + 0.2 * max(0, over(p) - 1));        // how much faster than the safe speed to take loops and jumps, much as in bends: grip goes with speed squared
+  /* The speed to take a loop or a jump at, in m/s. v: a sensible one, which an easy drive keeps to. fast: a racing driver's, up to what the car still comes out of on its wheels and on the road. In the wet it leaves that alone, for the bend that follows. */
+  const FASTLOOP = 50, FASTJUMP = 44, stunt = (q, p, grip) => (q.v + (q.fast - q.v) * smooth(0.6, 0.95, p) * smooth(0.45, 0.85, grip)) * haste(p);
   /* Autopilot: follows the racing line and speed profile using the same controls a player has */
   class Driver {
     style /*: { plan: () => Undefined, drive: (Number) => Undefined } | Null */ = null;          // another way to drive than along the line, see drifter.js
     slow /*: Boolean | Null */ = null;                                             // round the big jump (true) or over it, once decided
     constructor(track, car, margin, pace = usual(track)) { this.t = track; this.c = car; this.margin = margin; this.pace = pace; this.v = track.speeds(car, margin, pace); this.m = 0; this.aside = 0; this.hold = 99; this.cap = 99; this.owed = 0; this.at = spot(); this.fr = { u: 0, d: 0, h: 0, p: [0, 0, 0], t: [0, 0, 0], n: [0, 0, 0], l: [0, 0, 0] }; }
     /* Only the target speeds change. The car gets there with its pedals. */
-    setPace(p) { this.pace = p; const plan = this.t.pace; if (plan) { plan.ease = p; plan.grip = this.c.grip; this.v.length = 0; this.find(true); } else this.v = this.t.speeds(this.c, this.margin, p); const s = this.style; if (s) s.plan(); }
-    /* On the way to another pace: up in a couple of seconds, down slowly enough that it is no emergency stop. Returns the next step, or null when there. */
-    towards(p, dt) { this.owed += dt; const d = clamp(p - this.pace, -0.1 * this.owed, 0.5 * this.owed); if (abs(d) < 0.01 && d !== 0 && this.pace + d !== p) return null; this.owed = 0; return d === 0 ? null : this.pace + d; }
+    setPace(p) { this.pace = p; const plan = this.t.pace; if (plan) { plan.ease = p; plan.grip = this.c.grip; plan.margin = this.margin; this.v.length = 0; this.find(true); } else this.v = this.t.speeds(this.c, this.margin, p); const s = this.style; if (s) s.plan(); }
+    /* On the way to another pace: up in a couple of seconds, down slowly enough that it is no emergency stop. Returns the next step, or null when there. least: smaller steps are saved up until they make one. */
+    towards(p, dt, least = 0.01) { this.owed += dt; const d = clamp(p - this.pace, -0.1 * this.owed, 0.5 * this.owed); if (abs(d) < least && d !== 0 && this.pace + d !== p) return null; this.owed = 0; return d === 0 ? null : this.pace + d; }
     find(near) {
       const steer = this.t.steer, plan = this.t.pace; if (steer && plan) { plan.m = this.m; steer(plan, near); this.m = plan.m; }                    // on the road network the way ahead is made as it is needed
       const l = this.t.line, c = this.c; let b = 1e12, r = near ? 25 : l.M, best = this.m;
@@ -327,7 +329,7 @@
       for (const q of T.loops) if (this.at.i >= q.a - 14 && this.at.i <= q.b + 3) {              // on a loop "straight on" is along the ribbon, whichever way up it is
         const i = this.at.i, on = ring && T.rib[i] ? ring.ribAt(i, c.p[0], c.p[1], c.p[2], this.fr) : null, t = on ? on.t : [...q.t, 0], l = on ? on.l : [...q.l, 0], d = on ? on.d : this.at.d, R = c.R, dot = a => R[0] * a[0] + R[3] * a[1] + R[6] * a[2], psi = atan2(dot(l), dot(t));
         const crab = clamp(9.81 * l[2] / max(4, c.gs[2] * 9.81) * c.spec.tyre.apkF * PI / 180, -0.12, 0.12);       // on a slanted stretch it points a little uphill, or its weight would pull it down to the rail
-        const st = clamp(-(d * 0.035 + (psi - crab) * 0.8 + c.o[2] * 0.08) / (c.spec.steerLock * PI / 180), -1, 1); c.in.steer += clamp(st - c.in.steer, -dt * 3.5, dt * 3.5); const e = q.v * haste(this.pace) - c.speed; c.in.throttle = clamp(e * 0.6 + 0.4, 0, 1); c.in.brake = e < -2 && !T.rib[i] ? clamp(-(e + 2) * 0.2, 0, 1) : 0; if (c.gear < 1) c.shift(1); return;
+        const st = clamp(-(d * 0.035 + (psi - crab) * 0.8 + c.o[2] * 0.08) / (c.spec.steerLock * PI / 180), -1, 1); c.in.steer += clamp(st - c.in.steer, -dt * 3.5, dt * 3.5); const e = stunt(q, this.pace, this.c.grip) - c.speed; c.in.throttle = clamp(e * 0.6 + 0.4, 0, 1); c.in.brake = e < -2 && !T.rib[i] ? clamp(-(e + 2) * 0.2, 0, 1) : 0; if (c.gear < 1) c.shift(1); return;
       }
       const o = this.round();
       const v = max(3, c.speed), look = 5 + v * 0.36, yaw = c.yaw; let m = this.m, acc = 0; while (acc < look && !T.rib[m * 2 % T.N]) { acc += l.seg[m]; m = (m + 1) % M; }
