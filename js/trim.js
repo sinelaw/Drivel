@@ -64,12 +64,12 @@
       const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(N, 3)); g.setIndex(I); return this.add(g, q, mat);
     }
     /* a shell drawn out behind an outline on a place q. secs: rows of [height, size across, size up, shift across, shift up] */
-    /** method pod(q: Matrix4, line: Number[][], secs: Number[][], mat: Number[]) => Parts */
-    pod(q, line, secs, mat) { const p = new Parts(flat), L = [...line, line[0]]; p.sheet(curve(secs, 4).map(([z, sx, sy, dx, dy]) => L.map(([x, y]) => [x * sx + dx, y * sy + dy, z])), mat); return this.join(p, q); }
+    /** method pod(q: Matrix4, line: Number[][], secs: Number[][], mat: Number[], n?: Number) => Parts */
+    pod(q, line, secs, mat, n = 4) { const p = new Parts(flat), L = [...line, line[0]]; p.sheet(curve(secs, n).map(([z, sx, sy, dx, dy]) => L.map(([x, y]) => [x * sx + dx, y * sy + dy, z])), mat); return this.join(p, q); }
     /* a limb through [d, y, z, half its breadth, half its thickness], an oval all along */
-    /** method limb(S: Number[][], mat: Number[], n?: Number) => Parts */
-    limb(S, mat, n = 6) {
-      const c = curve(S, n), V = c.map(p => this.v(p)), p = new Parts(flat), rows = V.map((o, i) => { const t = V[min(V.length - 1, i + 1)].clone().sub(V[max(0, i - 1)]).normalize(), u = new THREE.Vector3(1, 0, 0).addScaledVector(t, -t.x).normalize(), w = t.clone().cross(u), [, , , a, b] = c[i]; return Array.from({ length: 21 }, (_, j) => { const f = j / 20 * 2 * PI, q = o.clone().addScaledVector(u, cos(f) * a).addScaledVector(w, sin(f) * b); return [q.x, q.y, q.z]; }); });
+    /** method limb(S: Number[][], mat: Number[], n?: Number, seg?: Number) => Parts */
+    limb(S, mat, n = 6, seg = 20) {
+      const c = curve(S, n), V = c.map(p => this.v(p)), p = new Parts(flat), rows = V.map((o, i) => { const t = V[min(V.length - 1, i + 1)].clone().sub(V[max(0, i - 1)]).normalize(), u = new THREE.Vector3(1, 0, 0).addScaledVector(t, -t.x).normalize(), w = t.clone().cross(u), [, , , a, b] = c[i]; return Array.from({ length: seg + 1 }, (_, j) => { const f = j / seg * 2 * PI, q = o.clone().addScaledVector(u, cos(f) * a).addScaledVector(w, sin(f) * b); return [q.x, q.y, q.z]; }); });
       p.sheet(rows, mat); return this.join(p, new THREE.Matrix4());
     }
     /* a plate with rounded edges: from height z0 to z1, r the rounding */
