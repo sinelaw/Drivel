@@ -48,13 +48,13 @@
       waves[c].forEach((q, i) => w[i].set(q.x, q.y, q.a, 0)); return { t, m, w };
     });
     let at = null;
-    const X = { w0: { value: tiles[0].t.texture }, w1: { value: tiles[1].t.texture }, w2: { value: tiles[2].t.texture }, force: { value: 1 }, open: { value: new THREE.Vector2(1, 0) }, hull: { value: new THREE.Matrix4() }, dry: { value: new THREE.Vector4(0, 0, 0, 0) }, skirt: { value: new THREE.Vector4(0, 0, 0, 0) } };
-    /* hull: from the world to the car's own axes. dry: the cabin, from and to, half its width, and how high in the car its air begins (over 50: nowhere). skirt: tail, nose, half the car's width, and how much foam lies round it */
+    const X = { w0: { value: tiles[0].t.texture }, w1: { value: tiles[1].t.texture }, w2: { value: tiles[2].t.texture }, force: { value: 1 }, open: { value: new THREE.Vector2(1, 0) }, hull: { value: new THREE.Matrix4() }, dry: { value: new THREE.Vector4(0, 0, 0, 0) }, skirt: { value: new THREE.Vector4(0, 0, 0, 0) }, shape: { value: null }, span: { value: new THREE.Vector4(0, 1, 0, 1) } };
+    /* hull: from the world to the car's own axes. dry: the cabin, from and to, how far it stays inside the bodywork, and how high in the car its air begins (over 50: nowhere). shape: how wide the body is at each place along it and each height, over the stretch that span gives (from and size, along and up). skirt: tail, nose, half the car's width, and how much foam lies round it */
     const mat = new THREE.ShaderMaterial({ transparent: true, side: THREE.DoubleSide, forceSinglePass: true, uniforms: Object.assign({}, U, X),
       vertexShader: SAMPLE + `attribute float dep;varying float vD;varying vec3 vRel,vW;
         void main(){ vec4 w=modelMatrix*vec4(position,1.); vD=dep; vW=w.xyz; float D=length(w.xyz-cameraPosition),k=smoothstep(.5,7.,dep)*(1.-smoothstep(140.,380.,D));
           if(k>0.)w.y+=(textureLod(w0,TURN*w.xz/360.,1.).b+textureLod(w0,w.xz/450.+.3,1.).b*1.25)*.7*k*force; vRel=w.xyz-cameraPosition; gl_Position=projectionMatrix*viewMatrix*w; }`,
-      fragmentShader: HEAD + SAMPLE + `uniform samplerCube cube;uniform vec2 open;uniform mat4 hull;uniform vec4 dry,skirt;const float RISE=${(Nature.SUN.y / hypot(Nature.SUN.x, Nature.SUN.z)).toFixed(4)};varying float vD;varying vec3 vW;
+      fragmentShader: HEAD + SAMPLE + `uniform samplerCube cube;uniform vec2 open;uniform mat4 hull;uniform vec4 dry,skirt,span;uniform sampler2D shape;const float RISE=${(Nature.SUN.y / hypot(Nature.SUN.x, Nature.SUN.z)).toFixed(4)};varying float vD;varying vec3 vW;
         /* The storms and showers on the map, as the water knows them. above: how much of the sun gets past them, and how a storm whips up the water below it. */
         void above(out float lit,out float rough){ lit=1.; rough=1.; vec2 S=normalize(SUN.xz);
           for(int i=0;i<6;i++){ if(float(i)>=lid.y)break; vec4 A=wxA[i],E=wxD[i]; if(E.x<=0.)continue; vec2 o=A.xy-vW.xz; float oo=dot(o,o),RR=A.z*A.z,b=dot(o,S),q=RR*1.1-oo+b*b; if(wxC[i].x<.5)rough+=.5*E.z*smoothstep(1.15,.55,sqrt(oo)/A.z);
@@ -67,7 +67,7 @@
         /* From below: through a round window overhead the whole sky, squeezed together (Snell); outside it the surface is a mirror of the deep. The waves tear its edge */
         vec3 below(vec3 v,vec2 s,vec3 sunC,float lit){ vec3 n=normalize(vec3(-s.x,1.,-s.y)),R=reflect(v,-n),c=seaCol(vec3(R.x,-abs(R.y),R.z))*(1.2+2.6*clamp(dot(s,SUN.xz),-.3,.6))+vec3(.02,.10,.10)*under.w*smoothstep(.06,.30,length(s)); vec3 T=refract(v,-n,1.33); if(dot(T,T)<.5)return c; float a=max(dot(v,n),0.),b=max(dot(T,n),0.),p=(1.33*a-b)/(1.33*a+b),q=(a-1.33*b)/(a+1.33*b),F=min(.5*(p*p+q*q),1.); T.y=max(T.y,.03);
           vec3 sky=min(textureLod(cube,T,2.).rgb,vec3(1.6)); if(lid.y>.5)sky=mirror(sky,normalize(T),.1); float g=max(dot(normalize(T),SUN),0.); sky+=sunC*lit*(1.-wet*.8)*(pow(g,260.)*7.+pow(g,24.)*.35); return mix(sky,c,F); }
-        void main(){ if(dry.w<50.){ vec3 q=(hull*vec4(vW,1.)).xyz; if(q.z>dry.w&&q.x>dry.x&&q.x<dry.y&&abs(q.y)<dry.z-max(q.z-.35,0.)*.55&&q.z<1.2)discard; }
+        void main(){ if(dry.w<50.){ vec3 q=(hull*vec4(vRel+cameraPosition,1.)).xyz; if(q.z>dry.w&&q.x>dry.x&&q.x<dry.y&&abs(q.y)<texture2D(shape,(q.xz-span.xz)/span.yw).r*1.5-dry.z)discard; }
           ${SUNLIT} vec3 v=normalize(vRel); float D=length(vRel),dp=max(vD,0.),H=max(length(v.xz),.001),tn=max(-v.y,.0005)/H; vec2 d=v.xz/H;
           /* the wind is not the same everywhere: smooth lanes and darker, ruffled ones */
           float lit=1.,rough=1.; if(lid.y>.5)above(lit,rough); /* shadows of small clouds drift over the water */ if(open.y>0.)lit*=1.-.75*open.y*smoothstep(.47,.62,texture2D(noi,TURN*vW.xz/1800.*5.-time*.0014).b); sunC*=min(lit*open.x/max(sunK,.03),20.);
@@ -98,7 +98,7 @@ return; }
             float cap=smoothstep(rim,rim+.20,crest)*smoothstep(.30,.68,C.r*.45+B.g*.55)*smoothstep(.42,.66,A.g*.6+B.a*.4)*near,w=fract(dp*2.1+time*.42+A.b*4.2),fo=smoothstep(.70,.97,w)*(1.-smoothstep(.97,1.,w))*exp(-dp*.75)*(1.-smoothstep(3.5,5.,dp))*smoothstep(.30,.62,B.r*.6+C.b*.45),lip=1.-smoothstep(.0,.30+.22*sin(time*1.32+A.b*9.),dp);
             white=max(white,min(fo*1.3+lip*smoothstep(.25,.6,C.b*.6+B.g*.5)+cap,1.)); }
           /* foam and torn water round a car that lies in it */
-          if(skirt.w>0.&&D<90.){ vec3 q=(hull*vec4(vW,1.)).xyz; vec2 k=max(vec2(max(skirt.x-q.x,q.x-skirt.y),abs(q.y)-skirt.z),0.); float o=length(k); if(o<6.){ float n=texture2D(noi,vW.xz/4.5+time*.03).r*.5+texture2D(noi,vW.zx/11.25-time*.02).g*.5; white=max(white,skirt.w*smoothstep(1.3,.15,o/(.35+3.2*skirt.w)+(n-.5)*2.4)*smoothstep(.34,.60,n)); } }
+          if(skirt.w>0.&&D<90.){ vec3 q=(hull*vec4(vRel+cameraPosition,1.)).xyz; vec2 k=max(vec2(max(skirt.x-q.x,q.x-skirt.y),abs(q.y)-skirt.z),0.); float o=length(k); if(o<6.){ float n=texture2D(noi,vW.xz/4.5+time*.03).r*.5+texture2D(noi,vW.zx/11.25-time*.02).g*.5; white=max(white,skirt.w*smoothstep(1.3,.15,o/(.35+3.2*skirt.w)+(n-.5)*2.4)*smoothstep(.34,.60,n)); } }
           c=mix(c,(sunC*.62+skyC*.7)*.80,white*.9);
           float al=clamp(max(max(smoothstep(0.,2.4,dp)*.55+.35+F,smoothstep(2.,6.5,dp)),white),0.,1.)*smoothstep(-.02,.12,vD); ${FOGGED.replace('wetRay(vRel)', 'under.x>.5')} gl_FragColor=vec4(c,al);${END}` });
 
@@ -108,7 +108,7 @@ return; }
     };
     /* p: the weather. c: the climate, whose sunK is the sun at the car; the sea works out its own shadows. A light breeze is always left, for no sea is quite still. */
     const blow = (p, c) => { X.open.value.set(c ? c.sunK / (1 - .94 * c.shade) : 1, c ? c.base.broken : 0); X.force.value = min(1.55, max(.5, .82 + (p.wind + p.gust * .5) * .042 - (p.fog > .004 ? .35 : 0))); };
-    return { mat, tick, blow, hull: X.hull.value, dry: X.dry.value, skirt: X.skirt.value, t: 0, level: (x, y, dep, t) => swell(x, y, dep, t, X.force.value), dispose() { for (const T of tiles) { T.t.dispose(); T.m.dispose(); } quad.geometry.dispose(); mat.dispose(); } };
+    return { mat, tick, blow, hull: X.hull.value, dry: X.dry.value, skirt: X.skirt.value, shape: X.shape, span: X.span, t: 0, level: (x, y, dep, t) => swell(x, y, dep, t, X.force.value), dispose() { for (const T of tiles) { T.t.dispose(); T.m.dispose(); } quad.geometry.dispose(); mat.dispose(); } };
   }
   root.Sea = { make, swell: (N = 32) => heave(spectrum(N)[0]) }; if (typeof module !== 'undefined') module.exports = root.Sea;
 })(typeof window !== 'undefined' ? window : globalThis);
