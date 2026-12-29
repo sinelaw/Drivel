@@ -34,6 +34,25 @@ for (const id of ['forest', 'stunt', 'drift', 'endless']) if (!only || only === 
   }
   ok(`${id}: no car gets through a barrier`, met > n / 4 && far < 0.05, `${met} of ${n} hit one, the middle of a car came within ${(-far).toFixed(2)} m (${who})`);
 }
+/* Up the loops and the corkscrew at any speed, on any line and steering a little: a car that is wholly on the steel must never sink through it */
+if (!only || only === 'stunt') {
+  const T = Track.build('stunt'), O = () => ({ u: 0, d: 0, h: 0, tw: 0, p: [0, 0, 0], t: [0, 0, 0], n: [0, 0, 0], l: [0, 0, 0] }), o = O(), A = O(), B = O(), C = O(), g = {}; let n = 0, fell = 0, who = '', off = 0, felt = 0;
+  for (const q of T.loops) for (let i = q.a + 1; i < q.b - 1; i++) for (const d of [-3.5, 0, 3.5]) {
+    T.ring.frame(i, 0.498, A); T.ring.frame(i, 0.502, B); T.ring.frame(i, 0.5, C); const at = (f, k) => f.p[k] + d * f.l[k], way = [0, 1, 2].map(k => at(B, k) - at(A, k)); T.ground(at(C, 0), at(C, 1), 10, g, at(C, 2)); if (!g.rib) continue;
+    felt++; off = Math.max(off, Math.abs(way[0] * g.nx + way[1] * g.ny + way[2] * g.nz) / Math.hypot(...way));
+  }
+  ok('stunt: the steel of a loop is felt square to its surface', felt > 600 && off < 0.002, `${felt} places, at most ${(Math.asin(off) * 180 / Math.PI).toFixed(2)} degrees off`);
+  for (const [k, q] of T.loops.entries()) for (const V of [31, 60, 75, 90, 110]) for (let j = 0; j < 16; j++) {
+    seed = j * 77 + V; const c = new Car(CARS[n++ % CARS.length], T.ground); T.place(c, q.a * T.ds - any(5, 60), any(-2.5, 2.5)); const way = c.yaw + any(-0.08, 0.08), steer = any(-0.25, 0.25);
+    c.q = turn(3, way); c.rot(); c.v = [Math.cos(way) * V, Math.sin(way) * V, 0]; for (const w of c.w) w.om = V / w.R; c.gear = 4; c.in.throttle = rnd() < 0.6 ? 1 : 0; let was = -1, h = 0;
+    for (let t = 0; t < 2500; t++) {
+      c.in.steer = steer * Math.min(1, t / 400); c.step(0.001); if (t % 2 === 0) T.walls(c); if (t % 4) continue;
+      let near = 30, m = -1; for (let i = q.a; i < q.b; i++) { const b = T.RB[i].p, e = (c.p[0] - b[0]) ** 2 + (c.p[1] - b[1]) ** 2 + (c.p[2] - b[2]) ** 2; if (e < near) { near = e; m = i; } } if (m < 0) { was = -1; continue; }
+      T.ring.ribAt(m, c.p[0], c.p[1], c.p[2], o); const on = Math.abs(o.d) < 3.3; if (on && was >= 0 && Math.abs(m - was) < 3 && h > 0 && h < 1.2 && o.h <= 0) { fell++; who ||= `first: ${c.spec.id}, loop ${k + 1} at ${Math.round(V * 3.6)} km/h`; break; } was = on && Math.abs(o.h) < 1.5 ? m : -1; h = o.h;
+    }
+  }
+  ok('stunt: no car goes through the floor of a loop or the corkscrew', fell === 0, `${fell} of ${n} did ${who}`);
+}
 /* Tumbling freely in the air, however fast, a car keeps the energy of its spin */
 if (!only || only === 'flat') { const c = new Car(CARS[1], bank(0).ground), spin = () => c.I.reduce((e, I, k) => e + I * c.o[k] ** 2 / 2, 0); c.p[2] = 500; c.aids.auto = false; c.gear = 0; c.o = [40, 40, 35]; for (const w of c.w) w.c = -0.11; const was = spin(); for (let i = 0; i < 2000; i++) c.step(0.001); ok('a fast tumble keeps its energy', Math.abs(spin() / was - 1) < 0.02, `${(spin() / was * 100).toFixed(1)}% left after 2 s`); }
 /* A car thrown to where no road has been laid yet must feel the same ground as one that finds the roads there */
