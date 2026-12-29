@@ -88,7 +88,7 @@
     const cube = new THREE.WebGLCubeRenderTarget(low ? 512 : 1024, { type: THREE.HalfFloatType, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter }), cc = new THREE.CubeCamera(0.1, 100, cube), pm = new THREE.PMREMGenerator(renderer);
     const dome = Sky.dome(scene, U.noi);
     const sunL = new THREE.DirectionalLight(0xffe2b8, 3.4), hemi = new THREE.HemisphereLight(0xc9d2e2, 0x7a6f4c, 0.55); scene.add(sunL, sunL.target, hemi);
-    sunL.castShadow = true; sunL.shadow.mapSize.setScalar(low ? 1536 : 2048); const sc = sunL.shadow.camera; sc.left = sc.bottom = -42; sc.right = sc.top = 42; sc.near = 10; sc.far = 330; sunL.shadow.bias = -0.0004; sunL.shadow.normalBias = 0.05; const fog = new THREE.Fog(0xffffff, HAZE, 0); scene.fog = fog;
+    sunL.castShadow = true; sunL.shadow.mapSize.set(low ? 1536 : 2048, low ? 1152 : 2048); Sky.shade(sunL); const fog = new THREE.Fog(0xffffff, HAZE, 0); scene.fog = fog;
 
     /* ---- colour of the land. m: how much rock, snow, sand and red banding the surface shows ---- */
     const q0 = { coarse: false }, paint = (x, y, z, nz, c, m, k) => {                                                             // uses what net.land left in Q
@@ -167,7 +167,7 @@
 
     /* ---- the road, in lengths of 128 m ---- */
     const RN = 64, NEAR = low ? 300 : 420, ROADFAR = 1750, NC = net.CE.length;
-    const road = new THREE.MeshStandardMaterial({ map: grain(512, 200, 70, 5000, rnd), vertexColors: true, roughness: 0.93, metalness: 0, envMapIntensity: 0.4 }); Wear.mottle(road, 0.42); const worn = Wear.material(low);
+    const road = new THREE.MeshStandardMaterial({ map: grain(512, 200, 70, 5000, rnd), vertexColors: true, roughness: 0.93, metalness: 0, envMapIntensity: 0.4 }); Wear.mottle(road, 0.42, U.noi, low); const worn = Wear.material(low);
     const marking = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.7, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }), steel = new THREE.MeshStandardMaterial({ color: 0xc3c6c6, roughness: 0.42, metalness: 0.7, side: THREE.DoubleSide }), wood = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide }), wire = new THREE.LineBasicMaterial({ color: 0x15171a, transparent: true, opacity: 0.55 });
     const at = (i, d) => [T.x[i] - T.ty[i] * d, T.y[i] + T.tx[i] * d];
     function* sheetOf(rows, cols, fn, mat, o, skip = (r, c) => false) { const P = new Float32Array(rows * cols * 3), C = new Float32Array(P.length), UV = new Float32Array(rows * cols * 2), I = []; for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) { const k = r * cols + c; fn(r, c, P, C, UV, k); if (r < rows - 1 && c < cols - 1 && !skip(r, c)) I.push(k, k + cols, k + 1, k + 1, k + cols, k + cols + 1); if (c === cols - 1 && r % 12 === 11) yield; } const m = mesh(P, C, null, corners(I, rows * cols), mat, o, null); m.geometry.setAttribute('uv', new THREE.BufferAttribute(UV, 2)); m.receiveShadow = true; return m; }
@@ -189,7 +189,7 @@
       J.arms.forEach((p, n) => { for (let k = 0; k <= 8; k++) ring.push(pt(p, net.RJ, (k / 4 - 1) * (p.hw + 0.05))); const C = J.corners.find(r => r.ra === p); if (C) for (let i = C.i1 - 1; i > C.i0; i--) ring.push(at(i, 4.35)); });
       const n = ring.length, fan = (F, dz) => { const rows = F.length, V = rows * n + 1, P = new Float32Array(V * 3), C = new Float32Array(V * 3), UV = new Float32Array(V * 2), I = [], put = (k, x, y) => { P[k * 3] = x - o[0]; P[k * 3 + 1] = y - o[1]; P[k * 3 + 2] = net.plane(J, x, y) + dz; if (J.dirt) { const v = (0.72 + 0.5 * net.fbm(x / 7, y / 7)) * lit, c = net.sd[J.corners[0].i0] ? [0.40, 0.27, 0.155] : [0.27, 0.225, 0.165]; for (let q = 0; q < 3; q++) C[k * 3 + q] = v * c[q]; } else { const v = padShade(x, y) * lit; C[k * 3] = v * 0.97; C[k * 3 + 1] = v; C[k * 3 + 2] = v * 1.02; } UV[k * 2] = (x - o[0]) / 3.4; UV[k * 2 + 1] = (y - o[1]) / 3.4; };
         F.forEach((f, r) => ring.forEach(([x, y], k) => put(r * n + k, lerp(J.x, x, f), lerp(J.y, y, f)))); put(V - 1, J.x, J.y); for (let r = 0; r < rows; r++) for (let k = 0; k < n; k++) { const b = (k + 1) % n; if (r === rows - 1) I.push(V - 1, r * n + k, r * n + b); else I.push(r * n + k, r * n + b, r * n + n + k, r * n + n + k, r * n + b, r * n + n + b); }
-        const m = mesh(P, C, null, corners(I, V), road, o, null); m.geometry.setAttribute('uv', new THREE.BufferAttribute(UV, 2)); m.receiveShadow = true; return m; };
+        const m = mesh(P, C, null, corners(I, V), road, o, null); m.geometry.setAttribute('uv', new THREE.BufferAttribute(UV, 2)); Wear.plain(m.geometry); m.receiveShadow = true; return m; };
       near.add(Ground.mark(fan([1, 0.8, 0.6, 0.4, 0.2], 0))); far.add(fan([1, 0.5], 0.04)); yield;
       for (const r of J.corners) { near.add(Ground.mark(yield* verge(r.i0, r.n, 1, [0, 1, 2, 3, 4, 5], o, true, true))); far.add(yield* verge(r.i0, ceil((r.n - 1) / 3) + 1, 3, [0, 2, 4, 5], o, false, true, r.i1)); yield; }
       /* lines */
@@ -227,7 +227,7 @@
       const sunAt = []; for (let r = 0; r <= RN; r += 8) { const i = min(i1, i0 + r); sunAt.push(net.sun(T.x[i], T.y[i])); } const lit = r => { const a = clamp(r, 0, RN) / 8, b = floor(a); return 0.62 + 0.38 * lerp(sunAt[b], sunAt[min(b + 1, sunAt.length - 1)], a - b); };
       const dirt = r0.cls === 2, sandy = net.sd[i0] === 1, tone = dirt ? sandy ? [0.40, 0.27, 0.155] : [0.27, 0.225, 0.165] : [0.97, 1, 1.02], j0 = i0 - r0.i0 + (r0.salt % 5000), shade = (i, d) => { const h = T.hw[floor(i)], w = abs(abs(d) - h * 0.49), rub = exp(-((w - h * 0.174) ** 2) / 0.18) * 0.32, n = net.fbm((i - i0 + j0) / 9, d / 5); if (dirt) return (0.72 + 0.5 * n) * (1 + 0.5 * rub) - 0.22 * exp(-d * d / 0.5) * (0.4 + n); const old = net.wear.age(i * 2); const v = (0.205 - 0.05 * rub + 0.035 * old) * (0.80 + 0.36 * n), w2 = net.worn(i * 2); return w2 < 1 ? lerp(padHere(at(floor(i), d)), v, w2) : v; };                // old asphalt bleaches
       const RC = 11, tar = (jump, cols, dz) => (r, c, P, C, UV, k) => { const i = min(i1, i0 + r * jump), d = (c / (cols - 1) * 2 - 1) * (T.hw[i] + 0.05), [x, y] = at(i, d); P[k * 3] = x - o[0]; P[k * 3 + 1] = y - o[1]; P[k * 3 + 2] = (jump > 1 ? T.z[i] + T.bank[i] * d : T.height(i, 0, d)) + dz; const v = shade(i, d) * lit(i - i0); C[k * 3] = v * tone[0]; C[k * 3 + 1] = v * tone[1]; C[k * 3 + 2] = v * tone[2]; UV[k * 2] = d / 3.4; UV[k * 2 + 1] = i * 2 / 3.4; };
-      near.add(Ground.mark(yield* sheetOf(RR + 1, RC, tar(1, RC, 0), road, o))); yield;
+      { const m = yield* sheetOf(RR + 1, RC, tar(1, RC, 0), road, o); if (!dirt) Wear.edge(m.geometry, (RR + 1) * RC, k => { const i = min(i1, i0 + floor(k / RC)), h = T.hw[i] + 0.05; return [h - abs((k % RC) / (RC - 1) * 2 - 1) * h, net.sd[i] === 1 ? 1 : 0]; }); else Wear.plain(m.geometry); near.add(Ground.mark(m)); } yield;
       const bends = i => abs(T.sm[i]) > 0.011;
       if (r0.cls === 0) near.add(yield* sheetOf(RR + 1, 6, (r, c, P, C, UV, k) => { const i = i0 + r, h = T.hw[i], d = [-h + 0.28, -h + 0.40, -0.07, 0.07, h - 0.40, h - 0.28][c], [x, y] = at(i, d), s = lit(r); P[k * 3] = x - o[0]; P[k * 3 + 1] = y - o[1]; P[k * 3 + 2] = T.height(i, 0, d) + 0.008; const mid = c === 2 || c === 3; C[k * 3] = (mid ? 0.72 : 0.74) * s; C[k * 3 + 1] = (mid ? 0.50 : 0.73) * s; C[k * 3 + 2] = (mid ? 0.10 : 0.69) * s; }, marking, o, (r, c) => c % 2 > 0 || c === 2 && !bends(i0 + r) && (i0 + r) % 6 > 2)); yield;
       const holes = Wear.sheet(T, net.wear, r0.i0 + nr * RN, r0.i0 + nr * RN + RN, o, worn, (f, d) => { const v = shade(f, d) * lit(clamp(f - i0, 0, RN)); return [v * tone[0], v * tone[1], v * tone[2]]; }); if (holes) near.add(holes); yield;
@@ -245,7 +245,7 @@
         for (let q = 0; q < tops.length - 1; q++) for (let k = 0; k < 3; k++) { const a = tops[q][k], b = tops[q + 1][k]; for (let n = 0; n < 8; n++) for (const u of [n / 8, (n + 1) / 8]) pl.push(lerp(a[0], b[0], u), lerp(a[1], b[1], u), lerp(a[2], b[2], u) - 5.2 * u * (1 - u)); }
       }
       if (S.n) { const m = S.mesh(steel, o); m.castShadow = true; near.add(m); } if (B.n) { const m = B.mesh(wood, o); m.castShadow = true; near.add(m); } if (pl.length) { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pl, 3)); const m = new THREE.LineSegments(g, wire); m.position.set(o[0], o[1], 0); near.add(m); } yield;
-      { const n = ceil(RR / 4) + 1; far.add(yield* sheetOf(n, 3, tar(4, 3, 0.04), road, o)); far.add(yield* verge(i0, n, 4, [0, 2, 4, 5], o, false, false, i1)); }
+      { const n = ceil(RR / 4) + 1; const m = yield* sheetOf(n, 3, tar(4, 3, 0.04), road, o); Wear.plain(m.geometry); far.add(m); far.add(yield* verge(i0, n, 4, [0, 2, 4, 5], o, false, false, i1)); }
       near.visible = far.visible = false; place([near, far]); t.task.ready = true;
     }
 
@@ -397,13 +397,13 @@
     };
 
     /* weather: what it does to the ground. Everything else about it is in weather.js */
-    const TC = new THREE.Color(), tint = (m, a, b, k, f = 1) => m.color.set(a).lerp(TC.set(b), k).multiplyScalar(f); Sky.ground(road, 'croad', true); Sky.ground(worn, 'worn', true); Sky.ground(marking, 'marking', true); Sky.ground(earth, 'earth'); Sky.ground(rockMat, 'stone');                    // the stones borrow the earth's changes
+    const TC = new THREE.Color(), tint = (m, a, b, k, f = 1) => m.color.set(a).lerp(TC.set(b), k).multiplyScalar(f); Sky.ground(road, 'croad', true); Sky.ground(worn, 'worn', true); Sky.ground(marking, 'marking', true, true); Sky.ground(earth, 'earth'); Sky.ground(rockMat, 'stone');                    // the stones borrow the earth's changes
     const air = Sky.rig({ renderer, scene, U, low, skyMat, dome, pm, sunL, hemi, sunDir: SUN, haze: HAZE, thick: 1.6, hemi0: 1.2, sun0: 5.0, fog, origin: () => O, cams: [{ eye: cc, scene: sky }], env: c => c.texture, seen: c => { mirror.value = c.texture; },
       wet: (p, w, c) => { water.blow(p, c); lawn.snow(p.snow); const r = road; r.roughness = lerp(0.93, 0.24, w); tint(r, 0xdde6f4, 0x8f949a, w); r.envMapIntensity = lerp(0.4, 0.9, w); worn.color.copy(r.color); worn.roughness = lerp(0.93, 0.12, w); worn.envMapIntensity = r.envMapIntensity; worn.normalScale.setScalar(lerp(1, 0.45, w)); for (const m of [earth, rockMat, ...lawn.mats]) tint(m, 0xffffff, 0xd2d8cc, w, 1.35); } });
     const dispose = () => { kit.dispose(); lawn.dispose(); water.dispose(); Nature.clear(scene); for (const g of sheet.geos) g.dispose(); for (const m of [board, worn, earth, rockMat]) m.dispose(); for (const m of [leaf, leafShadow, whole]) m.dispose(); skyMat.dispose(); for (const t of [sheet.a, sheet.b]) t.dispose(); U.noi.value.dispose(); air.dispose(); pm.dispose(); const map = sunL.shadow.map; if (map) map.dispose(); };
     /* what a mirror leaves out: see Interior.Mirrors */
     let plain = 0; const unseen = () => [...lawn.rings, ...whole3.map(q => q.m), air.rain], flat = on => { kit.flat(on); if (on) { plain = near.value; near.value = -50; } else near.value = plain; };
-    const follow = p => { sunL.target.position.copy(p); sunL.position.copy(p).addScaledVector(air.dir, 160); };
+    const follow = p => Sky.follow(sunL, p, air.dir);
     return { W, U, land: none(), sky: air, water: some(water), line, boards: _ => { }, paintLine, tick: tickAll, settle, recentre, setExtras, unseen, flat, follow, dispose };
   }
   const Country = { make };
