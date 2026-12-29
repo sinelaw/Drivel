@@ -38,7 +38,7 @@ GitHub Pages publishes the `main` branch as it is, a minute or so after each cha
 
 ## Credits
 
-- [three.js](https://threejs.org) r160, MIT licence, in `lib/`.
+- [three.js](https://threejs.org) r160, MIT licence, in `lib/`. Its first line, a notice in the console that this kind of file ends with r160, is taken out.
 - Spectators: MakeHuman base mesh, clothes, hair and skins, CC0 1.0, taken from the `ara3d-data` npm package.
 - Fonts: Jost and Marcellus, SIL Open Font License, loaded from Google Fonts.
 - The physics was written from scratch after studying the simuv2 engine of [TORCS](https://torcs.sourceforge.net).
