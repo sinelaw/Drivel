@@ -28,6 +28,9 @@
   /** type Run = { kind: Number, l: Link, JA: Junction, JB: Junction, ra: Arm, rb: Arm, cls: Number, salt: Number, t0: Number[], t1: Number[], ea: Number, eb: Number, i0: Number, i1: Number, n: Number, nb: Number, box: Number[], zones: Zone[], gone: Boolean } */
   /** type Tip = { r: Run, w: Number, i: Number } */
   /** type Turn = { m: Number, turn: Number } */
+  /* A choice at a junction: who comes in by one arm leaves by the other. A way: how far to drive, and the choices on it */
+  /** type Choice = { from: Arm, out: Arm } */
+  /** type Way = { far: Number, turns: Choice[] } */
   /** type Line = { M: Number, off: Number[], x: Number[], y: Number[], z: Number[], k: Number[], seg: Number[], mu: Number[], at: Number[], turns: Turn[], bad: Number } */
   /** type Spot = { i: Number, u: Number, s: Number, d: Number, h: Number, tx: Number, ty: Number, rib: Boolean } */
   /* Where a point is against the road: the node it has passed (i) and how far on to the next (u), metres along the road (s) and to the left of its middle (d), which way the road goes there. On a loop's ribbon (rib) also how high above it (h) */
@@ -342,12 +345,13 @@
     /* ---- the way the autopilot goes: along its own lane, choosing a road at each junction. It is made as it is needed, and again when the car goes another way ---- */
     let line = T.line, tip /*: Tip | Null */ = null, turns = 1;
     /* Every car on the road has a seat of its own: the track remembers there where each of its corners was last found, and the way its driver means to go. The player's is 0, and it is the one in use unless a car is just being seen to. */
-    let seat = 0, route /*: Line | Null */ = null, planning /*: { turns: Turn[], ends: Boolean } | Null */ = null; const newSeat = (hint, line) => { let tip /*: Tip | Null */ = null, route /*: Line | Null */ = null; return { hint, line, tip, turns: 1, route, pace: none() }; }, seats = [newSeat(hint, line)];
-    const sit = k => { if (k === seat) return; const o = seats[seat], n = seats[k] ||= newSeat(new Int32Array(13).fill(-1), newLine()); o.line = line; o.route = route; o.tip = tip; o.turns = turns; o.pace = T.pace; seat = k; hint = n.hint; line = T.line = n.line; tip = n.tip; turns = n.turns; route = n.route; T.pace = n.pace; };
+    let bound /*: Choice[] */ = [], went /*: Choice[] */ = [];          // the turnings this one has been told to take, and those its line takes
+    let seat = 0, route /*: Line | Null */ = null, planning /*: { turns: Turn[], ends: Boolean } | Null */ = null; const newSeat = (hint, line) => { let tip /*: Tip | Null */ = null, route /*: Line | Null */ = null; const bound /*: Choice[] */ = [], went /*: Choice[] */ = []; return { hint, line, tip, turns: 1, route, pace: none(), bound, went }; }, seats = [newSeat(hint, line)];
+    const sit = k => { if (k === seat) return; const o = seats[seat], n = seats[k] ||= newSeat(new Int32Array(13).fill(-1), newLine()); o.line = line; o.route = route; o.tip = tip; o.turns = turns; o.bound = bound; o.went = went; o.pace = T.pace; seat = k; bound = n.bound; went = n.went; hint = n.hint; line = T.line = n.line; tip = n.tip; turns = n.turns; route = n.route; T.pace = n.pace; };
     const put = (x, y, z, mu) => { const m = line.M; if (m && hypot(x - line.x[m - 1], y - line.y[m - 1]) < 1.2) return; line.x.push(x); line.y.push(y); line.z.push(z); line.mu.push(mu); line.off.push(0); line.k.push(0); line.seg.push(4); line.M++; };
     const onLane = (r, i, w) => { const o = (-T.hw[i] * 0.48 + clamp(T.sm[i] * w * 55, -0.9, T.hw[i] * 0.3)) * w; put(T.x[i] - T.ty[i] * o, T.y[i] + T.tx[i] * o, T.z[i] + T.bank[i] * o, r.cls === 2 ? 0.62 : 1); };
     /* Everyone goes the way the first of them took, so that a field of cars stays together. When the player comes by again, a new one is chosen. */
-    const choose = (J, from) => { if (planning) return pick(J, from); const had = from.way; if (had && !(seat === 0 && from.old)) { if (seat === 0) from.old = true; return had; } from.old = seat === 0; const way = pick(J, from); from.way = way; return way; };
+    const choose = (J, from) => { if (planning) return pick(J, from); const told = bound.find(q => q.from === from); if (told) return told.out; const had = from.way; if (had && !(seat === 0 && from.old)) { if (seat === 0) from.old = true; return had; } from.old = seat === 0; const way = pick(J, from); from.way = way; return way; };
     const pick = (J, from) => { let sum = 0; const O = J.arms.filter(r => r !== from), W = O.map(r => { const N = goes(r), w = [3, 1.6, 0.5][r.l.cls] * (N.kind === 'end' ? 0.05 : 1) * (r === from.over ? 1.5 : 1); sum += w; return w; }); let t = hash(turns++, 4242) * sum; for (let n = 0; n < O.length; n++) if ((t -= W[n]) <= 0) return O[n]; return O[O.length - 1]; };
     const extend = to => {
       while (line.M < to) {
@@ -356,7 +360,7 @@
         const bend = (p, c1, s1, q, c2, s2, f, mu) => { const A = [p[0] + c1 * f, p[1] + s1 * f], B = [q[0] - c2 * f, q[1] - s2 * f]; for (let t = 0; t <= 1.001; t += 0.125) { const e = 1 - t, x = e ** 3 * p[0] + 3 * e * e * t * A[0] + 3 * e * t * t * B[0] + t ** 3 * q[0], y = e ** 3 * p[1] + 3 * e * e * t * A[1] + 3 * e * t * t * B[1] + t ** 3 * q[1]; put(x, y, plane(J, x, y), mu); } };
         const lane = (r, a, w) => { const h = r.hw * 0.48 * w; return [J.x + r.c * a - r.s * h, J.y + r.s * a + r.c * h]; };        // w 1: coming in, -1: going out
         if (J.kind === 'end') { const on = a => [J.x + cos(a) * 7.4, J.y + sin(a) * 7.4], a0 = me.th + 1.15, a1 = me.th + 2 * PI - 1.15; bend(lane(me, 24, 1), -me.c, -me.s, on(a0), -sin(a0), cos(a0), 7, 0.5); for (let a = a0 + 0.4; a < a1 - 0.2; a += 0.4) { const [x, y] = on(a); put(x, y, plane(J, x, y), 0.5); } bend(on(a1), -sin(a1), cos(a1), lane(me, 24, -1), me.c, me.s, 7, 0.5); if (plan) plan.ends = true; }
-        else out = J.kind === 'joint' ? me.over || me : choose(J, me);
+        else if (J.kind === 'joint') out = me.over || me; else { out = choose(J, me); went.push({ from: me, out }); }
         const n = out.l.run; if (!n) return; const W = out.end ? -1 : 1, j0 = out.end ? n.i1 : n.i0;
         if (J.kind === 'junction') { const p = lane(me, 18, 1), q = lane(out, 18, -1); if (plan) plan.turns.push({ m: line.M, turn: wrap(out.th - me.th - PI) }); bend(p, -me.c, -me.s, q, out.c, out.s, max(4, hypot(p[0] - q[0], p[1] - q[1]) * 0.42), out === me.over ? 1 : 0.69); }
         tip = { r: n, w: W, i: j0 + W * (J.kind === 'joint' ? 1 : J.kind === 'end' ? 14 : 11) };
@@ -370,7 +374,7 @@
       for (let m = M - 2; m >= from; m--) { const dz = (line.z[m + 1] - line.z[m]) / max(1, line.seg[m]); v[m] = min(v[m], sqrt(v[m + 1] ** 2 + 2 * max(1, stop * line.mu[m] + 9.81 * dz) * line.seg[m])); }
     };
     const LS = spot();
-    const reroute = d => { const c = d.c; locate(c.p[0], c.p[1], 8, LS); ensure(c.p[0], c.p[1], 300); let r = run(LS.i), i = LS.i; if (r.kind) { const J = r.JA; let b = -9, A = J.arms[0]; for (const a of J.arms) { const q = a.c * cos(c.yaw) + a.s * sin(c.yaw); if (q > b) { b = q; A = a; } } r = A.l.run || r; i = A.end ? r.i1 - 6 : r.i0 + 6; } const w = cos(c.yaw) * T.tx[i] + sin(c.yaw) * T.ty[i] < 0 ? -1 : 1; for (const A of columns(line)) A.length = 0; line.M = 0; tip = { r, w, i: clamp(i, r.i0, r.i1) }; if (abs((w > 0 ? r.i1 : r.i0) - i) < 10 && (w > 0 ? r.JB : r.JA).kind !== 'joint') onLane(r, clamp(i - 4 * w, r.i0, r.i1), w); extend(300); d.m = 0; pace(d, 0); };
+    const reroute = d => { const c = d.c; locate(c.p[0], c.p[1], 8, LS); ensure(c.p[0], c.p[1], 300); let r = run(LS.i), i = LS.i; if (r.kind) { const J = r.JA; let b = -9, A = J.arms[0]; for (const a of J.arms) { const q = a.c * cos(c.yaw) + a.s * sin(c.yaw); if (q > b) { b = q; A = a; } } r = A.l.run || r; i = A.end ? r.i1 - 6 : r.i0 + 6; } const w = cos(c.yaw) * T.tx[i] + sin(c.yaw) * T.ty[i] < 0 ? -1 : 1; for (const A of columns(line)) A.length = 0; line.M = 0; went = []; tip = { r, w, i: clamp(i, r.i0, r.i1) }; if (abs((w > 0 ? r.i1 : r.i0) - i) < 10 && (w > 0 ? r.JB : r.JA).kind !== 'joint') onLane(r, clamp(i - 4 * w, r.i0, r.i1), w); extend(300); d.m = 0; pace(d, 0); };
     /* keep the plan long enough ahead of the car and short behind it */
     const steer = (d, near) => {
       if (route) {                                                               // in a race the way is given
@@ -396,12 +400,29 @@
     };
     /* From now on the driver in this seat keeps to a course, or with null goes where the roads lead */
     const follow = (r /*: Line | Null */) => { route = r; line = T.line = r || newLine(); tip = null; const p = T.pace; if (p) p.v.length = 0; };
+    /* The shortest way to drive from node i, along its run (w: 1) or back (-1), to node j without turning round, or null if it is longer than most. Only over roads that are laid. */
+    const way = (i, w, j, most) /*: Way | Null */ => {
+      const a = runOf(i), b = runOf(j); if (!a || !b || a.kind || b.kind) return null; if (a === b && (j - i) * w >= 0) return { far: abs(j - i) * DS, turns: [] };
+      const open = [{ r: a, w, far: (w > 0 ? a.i1 - i : i - a.i0) * DS, turns: newWay() }], seen = new Set(); let best /*: Way | Null */ = null;
+      while (open.length) {
+        open.sort((p, q) => q.far - p.far); const at = open.pop(); if (!at || at.far > most || best && at.far >= best.far) break; const from = at.w > 0 ? at.r.rb : at.r.ra, J = at.w > 0 ? at.r.JB : at.r.JA; if (seen.has(from)) continue; seen.add(from);
+        for (const out of J.kind === 'junction' ? J.arms.filter(q => q !== from) : [J.kind === 'joint' ? from.over || from : from]) {
+          const r = out.l.run; if (!r || r.gone) continue; const turns = J.kind === 'junction' ? [...at.turns, { from, out }] : at.turns; if (r === b) { const far = at.far + abs(j - (out.end ? r.i1 : r.i0)) * DS; if (far <= most && (!best || far < best.far)) best = { far, turns }; }
+          open.push({ r, w: out.end ? -1 : 1, far: at.far + r.n * DS, turns });
+        }
+      }
+      return best;
+    };
+    /** function newWay() => Choice[] */
+    const newWay = () => [];
+    /* From now on the driver in this seat takes these turnings, and elsewhere goes where it likes. If its line goes another way it makes a new one, and the driver starts at the beginning of that. Returns whether it did. */
+    const bind = turns => { bound = turns; const p = T.pace; if (!p || !went.some(q => turns.some(o => o.from === q.from && o.out !== q.out))) return false; locate(p.c.p[0], p.c.p[1], 8, LS); const on = runOf(LS.i); if (!on || on.kind) return false; reroute(p); return true; };
     const speeds = (car, margin = 0.93, ease = 0.5) => { const d = { c: car, margin, ease, grip: car.grip, v: [], m: 0 }; T.pace = d; return d.v; };
 
     /* ---- a good place to begin: on a main road by the sea, with mountains near ---- */
     { let best = -1e9, link0 /*: Link | Null */ = null; for (let a = -9; a <= 9; a++) for (let b = -9; b <= 9; b++) { const l = link(a, b, 0) || link(a, b, 1); if (!l || l.cls) continue; const mx = (l.A.x + l.B.x) / 2, my = (l.A.y + l.B.y) / 2, c = feelClimate(mx, my), w = (c[0] < 300 ? 3 : c[0] < 700 ? 1.5 : 0) + c[7] * (c[0] < 600 ? 1.2 : 0) + l.A.mtn + l.B.mtn - hypot(a, b) * 0.12 + sure(a, b).n * 0.15; if (w > best) { best = w; link0 = l; } } const B = link0; if (B) { ensure((B.A.x + B.B.x) / 2, (B.A.y + B.B.y) / 2, 300); const r = B.run; if (r) net.start = (r.i0 + min(60, r.n >> 2)) * DS; } }
     return Object.assign(T, { height, vis: (i, u, d) => height(i, u, d), inGap: _ => none(), locate, safe, ground, walls, place, seat: sit, steer: some(steer), speeds, ring: none(),
-      net: some(Object.assign(net, { slope, runOf, worn, zone: zoneAt, node, plane, goes, nat, noise, fbm, hash, land, prepare, ready, ensure, sweep, roadDist, sides, detail, open, surface, wear, sun, course, follow })) });
+      net: some(Object.assign(net, { slope, runOf, worn, zone: zoneAt, node, plane, goes, nat, noise, fbm, hash, land, prepare, ready, ensure, sweep, roadDist, sides, detail, open, surface, wear, sun, course, follow, way, bind })) });
   }
   const api = { build, spot, newLine, KINDS, HW };
   root.RoadGen = api; if (typeof module !== 'undefined') module.exports = api;
