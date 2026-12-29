@@ -496,7 +496,7 @@
     drop() { for (const q of this.list) { q.t.dispose(); q.o.material.dispose(); q.o.removeFromParent(); } this.list = []; }
     /* after the main view, so that its shadows can be used again. hide: takes away what is left out, draws all trees as pictures, and gives a function that undoes it */
     draw(scene, group, view, hide, level) {
-      if (!this.list.length) return 0; this.n++; if ((this.low || level > 1) && this.n % 2) return 0; const q = this.list[[0, 1, 0, 2][(this.low ? this.n / 2 | 0 : this.n) % 4]], r = this.r;
+      if (!this.list.length) return 0; this.n++; const rest = this.low || level > 1; if (rest && this.n % 2) return 0; const q = this.list[[0, 1, 0, 2][(rest ? this.n >> 1 : this.n) % 4]], r = this.r;
       /* a mirror outside the picture is not drawn */
       this.V.copy(q.p).applyMatrix4(group.matrixWorld).project(view); if (abs(this.V.x) > 1.15 || abs(this.V.y) > 1.2 || this.V.z > 1) return 0;
       const c = this.cam; c.fov = q.fov; c.aspect = q.aspect; c.updateProjectionMatrix(); c.position.copy(q.p).applyMatrix4(group.matrixWorld); this.d.copy(q.aim).transformDirection(group.matrixWorld); this.u.set(0, 0, 1).transformDirection(group.matrixWorld); c.up.copy(this.u); c.lookAt(this.d.add(c.position)); c.updateMatrixWorld(true);
