@@ -212,12 +212,19 @@
     const L2 = spot();
     const walls = car => {
       let hit = 0; const R = car.R, p = car.p;
-      for (let c = 0; c < 4; c++) {
+      for (let c = 0; c < (R[8] < 0.8 ? 8 : 4); c++) {                                 // the roof counts as well once the car is tipping over
         const b = car.corners[c], x = p[0] + R[0] * b[0] + R[1] * b[1] + R[2] * b[2], y = p[1] + R[3] * b[0] + R[4] * b[1] + R[5] * b[2], z = p[2] + R[6] * b[0] + R[7] * b[1] + R[8] * b[2];
-        locate(x, y, 4 + c, L2, z);
+        locate(x, y, 4 + (c & 3), L2, z);
         if (T.rib[L2.i]) { if (L2.rib || L2.h > -1 && L2.h < 2.5 && abs(L2.d) < LOOPW + 1) { const l = RQ.l, e = abs(L2.d) - LOOPW, q = L2.d > 0 ? -1 : 1, mid = L2.d - (x - p[0]) * l[0] - (y - p[1]) * l[1] - (z - p[2]) * l[2]; if (e > 0 && mid * -q < LOOPW) hit = max(hit, car.collide(c, q * l[0], q * l[1], e, q * l[2])); } continue; }   // side rails, which can't fetch back a car that is over them
-        const wl = T.wl[L2.i], wr = T.wr[L2.i]; if (big && T.jn[L2.i] === big.k + 1) hit = max(hit, sides(car, c, z));
-        if (L2.d > wl) hit = max(hit, car.collide(c, L2.ty, -L2.tx, L2.d - wl, 0)); else if (L2.d < -wr) hit = max(hit, car.collide(c, -L2.ty, L2.tx, -L2.d - wr, 0));
+        if (big && T.jn[L2.i] === big.k + 1) hit = max(hit, sides(car, c, z));
+        /* The barrier runs from post to post as it is drawn. It comes nearer to the road and draws away from it, so a push square to the road would let a fast car slip through where it closes in */
+        const i = L2.i, q = L2.d > 0 ? 1 : -1, W = q > 0 ? T.wl : T.wr; if (abs(L2.d) < min(W[i], W[(i + 1) % N]) - 1.5) continue;
+        let near = 1e9, e = 0, nx = 0, ny = 0, m = (i - 3 + N) % N, ax = T.x[m] - T.ty[m] * q * W[m], ay = T.y[m] + T.tx[m] * q * W[m];
+        for (let k = 0; k < 7; k++) {
+          m = (m + 1) % N; const bx = T.x[m] - T.ty[m] * q * W[m], by = T.y[m] + T.tx[m] * q * W[m], sx = bx - ax, sy = by - ay, len = hypot(sx, sy); if (len < 0.01) continue;
+          const u = clamp(((x - ax) * sx + (y - ay) * sy) / (len * len), 0, 1), far = hypot(x - ax - sx * u, y - ay - sy * u); if (far < near) { near = far; nx = q * sy / len; ny = -q * sx / len; e = -(x - ax) * nx - (y - ay) * ny; } ax = bx; ay = by;
+        }
+        if (e > 0) hit = max(hit, car.collide(c, nx, ny, e, 0));
       }
       return hit;
     };
