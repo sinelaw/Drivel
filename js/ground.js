@@ -85,17 +85,19 @@
     const g = new THREE.InstancedBufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(N, 3)); g.setAttribute('root', new THREE.Float32BufferAttribute(Q, 2)); g.setAttribute('par', new THREE.Float32BufferAttribute(A, 4)); g.setIndex(I); return g;
   }
 
-  function field({ renderer, scene, low, U, W, moved = () => 0 }) {
+  function field(o) {
+    const { low, U, W, moved } = o, renderer /*: Renderer */ = o.renderer, scene /*: Object3D */ = o.scene;
     load(low); const SPAN = low ? 144 : 176, RES = low ? 512 : 768, STEP = 14, RINGS = low ? [[3, 6], [3, 18], [6, 46]] : [[3, 13], [3, 34], [6, 74]], CAP = low ? [34, 130, 130] : [90, 420, 420];
     const target = type => new THREE.WebGLRenderTarget(RES, RES, { type, generateMipmaps: false, depthBuffer: true }), colT = target(THREE.UnsignedByteType), lieT = target(THREE.HalfFloatType), F = { fCol: { value: colT.texture }, fLie: { value: lieT.texture }, fAt: { value: new THREE.Vector4(0, 0, SPAN, 0) }, fCar: { value: new THREE.Vector4(1e6, 0, 1, 0) }, fTime: U.time, noi: U.noi, fSnow: { value: 0 } };
     const above = new THREE.OrthographicCamera(-SPAN / 2, SPAN / 2, SPAN / 2, -SPAN / 2, 1, 1500); above.layers.set(LAYER); above.up.set(0, 0, -1); above.matrixAutoUpdate = true;
     const from = d => new THREE.ShaderMaterial({ side: THREE.DoubleSide, uniforms: { y0: { value: 0 } }, vertexShader: 'attribute vec3 color;attribute vec4 mt;varying vec3 c;varying vec4 m;varying vec2 h;void main(){c=color;m=mt;vec4 w=modelMatrix*vec4(position,1.);h=vec2(w.y,normalize(mat3(modelMatrix)*normal).y);gl_Position=projectionMatrix*viewMatrix*w;}',
-      fragmentShader: 'uniform float y0;varying vec3 c;varying vec4 m;varying vec2 h;void main(){' + (d ? 'float g=m.w>.99?0.:max(0.,m.w*2.-1.),f=max(0.,1.-m.w*2.);gl_FragColor=vec4(h.x-y0,(1.-m.x)*(1.-smoothstep(.0,.35,g))*step(m.w,.99)*(1.-m.z*.93)*(1.-f*.72)*smoothstep(.45,.7,h.y),max(g,m.x*.5),m.y);' : 'gl_FragColor=vec4(sqrt(c),1.);') + '}' }), colM = from(0), lieM = from(1);
+      fragmentShader: 'uniform float y0;varying vec3 c;varying vec4 m;varying vec2 h;void main(){' + (d ? 'float g=m.w>.99?0.:max(0.,m.w*2.-1.),f=max(0.,1.-m.w*2.);gl_FragColor=vec4(h.x-y0,(1.-m.x)*(1.-smoothstep(.0,.35,g))*step(m.w,.99)*(1.-m.z*.93)*(1.-f*.72)*smoothstep(.45,.7,h.y),max(g,m.x*.5),m.y);' : 'gl_FragColor=vec4(sqrt(c),1.);') + '}' }), colM = from(false), lieM = from(true);
+    const seen = m => new THREE.Mesh(new THREE.BufferGeometry(), m).material, passes = [{ t: colT, m: seen(colM) }, { t: lieT, m: seen(lieM) }];
     const last = { x: 1e9, z: 1e9, wx: 0, wz: 0, n: -1, t: 0 }; let on = true, clock = 0;
     const survey = p => {
       const r = renderer, old = r.getRenderTarget(), cc = r.getClearColor(new THREE.Color()).clone(), ca = r.getClearAlpha(), sh = r.shadowMap.autoUpdate, need = r.shadowMap.needsUpdate, hook = scene.onBeforeRender, over = scene.overrideMaterial, ac = r.autoClear;
       const x = Math.round(p.x), z = Math.round(p.z); F.fAt.value.set(x, z, SPAN, p.y); above.position.set(x, p.y + 700, z); above.lookAt(x, p.y, z); above.updateMatrixWorld(true); lieM.uniforms.y0.value = p.y; scene.onBeforeRender = () => { }; r.shadowMap.autoUpdate = false; r.shadowMap.needsUpdate = false; r.autoClear = true; r.setClearColor(0, 0);
-      try { for (const { t, m } of [{ t: colT, m: colM }, { t: lieT, m: lieM }]) { scene.overrideMaterial = m; r.setRenderTarget(t); r.render(scene, above); } }
+      try { for (const { t, m } of passes) { scene.overrideMaterial = m; r.setRenderTarget(t); r.render(scene, above); } }
       finally { scene.overrideMaterial = over; scene.onBeforeRender = hook; r.shadowMap.autoUpdate = sh; r.shadowMap.needsUpdate = need; r.autoClear = ac; r.setRenderTarget(old); r.setClearColor(cc, ca); }
       last.x = p.x; last.z = p.z; last.wx = W.position.x; last.wz = W.position.z; last.t = clock;
     };

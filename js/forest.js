@@ -138,7 +138,7 @@
   const KINDS = SHAPES.length, SIDE = 16, STAND = 20, BRUSH = 30, GROUP = `k<${STAND - 0.5}?k:k<${BRUSH - 0.5}?${KINDS}.:${KINDS + 1}.`, FLOOR = floor(KINDS / 2) * 2, LEVELS = [0, 0.16, 0.42, 0.72, 1], CARD = `
     attribute vec3 tint; varying vec3 vC,vN; varying vec2 vT; uniform float dim; void main(){ vC=tint*dim; vN=mat3(modelMatrix)*normal; vT=uv; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }`;
   let book = null;
-  function makeBook(renderer, low) {
+  function makeBook(renderer /*: Renderer */, low) {
     const had = book; if (had) return had; const map = sprigs(low), trees = SHAPES.map(f => f().geo(0.246));
     const hull = []; for (const g of trees) { const p = g.getAttribute('position'); if (!p) continue; LEVELS.forEach((y, l) => { let r = 0.012; for (let i = 0; i < p.count; i++) { const v = p.getY(i); if (v >= (LEVELS[l - 1] ?? -1) && v <= (LEVELS[l + 1] ?? 2)) r = max(r, hypot(p.getX(i), p.getZ(i)) * (l && l < 4 ? 1 - 0.25 * abs(v - y) / 0.3 : 1)); } hull.push(min(0.249, l === 4 ? 0.03 : r * 0.8)); }); const h0 = hull.length - 5; for (let q = 0; q < 6; q++) for (let i = 0; i < p.count; i++) { const v = clamp(p.getY(i), 0, 0.999), l = LEVELS.findIndex(y => y > v) - 1, u = (v - LEVELS[l]) / (LEVELS[l + 1] - LEVELS[l]), w = hull[h0 + l] * (1 - u) + hull[h0 + l + 1] * u, over = hypot(p.getX(i), p.getZ(i)) - w; if (over > 0) { hull[h0 + l] = min(0.249, hull[h0 + l] + over * (1.02 - u)); hull[h0 + l + 1] = min(0.249, hull[h0 + l + 1] + over * (u + 0.02)); } } }
     const u = low ? 176 : 256, SS = clamp(floor(renderer.capabilities.maxTextureSize / (u * 8)), 1, 2), mk = d => new THREE.ShaderMaterial({ side: THREE.DoubleSide, uniforms: { map: { value: map }, dim: { value: d } }, vertexShader: CARD, fragmentShader: `varying vec3 vC,vN;varying vec2 vT;uniform sampler2D map; void main(){ vec4 t=texture2D(map,vT,-1.6); float h=fract(sin(dot(gl_FragCoord.xy,vec2(12.9898,78.233)))*43758.5453); if(t.a<mix(.45,.08+h*.9,.6))discard; ${'\n#ifdef DIRS\nvec3 n=normalize(vN);gl_FragColor=vec4(n*.5+.5,1.);\n#else\nvec3 c=t.rgb/t.a;gl_FragColor=vec4(sqrt(clamp(c*c*vC,0.,1.)),1.);\n#endif\n'} }` });
@@ -181,7 +181,7 @@
   /* a number from 0 to 1 that belongs to a place, so that a plant looks the same again when the car comes back to it */
   const lot = (t, k) => { const v = sin(t.x * 12.9898 + t.y * 78.233 + k * 37.719) * 43758.5453; return v - floor(v); };
   const row = (x, y, z, size, kind, wide, tint, open) => ({ a: [x, y, z, size], b: [kind, wide, tint, open] });
-  function kit(renderer, { low, U, single }) {
+  function kit(renderer /*: Renderer */, { low, U, single }) {
     const { COVER, cells, FOGGED, END } = Nature, HEAD = `uniform float wet,dens,time;varying vec3 vRel;${Nature.AIR}\n`, B = makeBook(renderer, low);
     const near = { value: low ? 56 : 80 }, nearB = { value: low ? 22 : 44 }, FU = { col: { value: B.col }, nrm: { value: B.nrm }, map: { value: B.map }, hull: { value: B.hull }, near, nearB, single: { value: single }, ...own(WAYS, TONES, CROWN), ...U };
     /* A picture stands at its tree's foot and turns to the eye. Its outline narrows with the tree, so little is spent on empty air. */
@@ -234,10 +234,10 @@
   }
 
   /* The woods round a circuit */
-  function plant({ W, scene, renderer, T, low, land, noise, wood, ridge, U }) {
+  function plant({ W, scene, renderer, T, low, land, noise, wood, ridge, U, off }) {
     const K = kit(renderer, { low, U, single: 0 }), rn = (() => { let s = 91; return () => (s = (s * 16807) % 2147483647) / 2147483647; })();
     /* where trees may stand */
-    const blocked = (x, y) => y > 4 && y < 58 && x > -330 && x < 330 || y < 4 && y > -46 && x > -110 && x < 90 || T.onPad && T.onPad(x, y, 5), L = [], grid = new Set(), edges = [], want = low ? 10500 : 19000, golden = (x, y) => noise(x / 75 + 50, y / 75);
+    const blocked = (x, y) => y > 4 && y < 58 && x > -330 && x < 330 || y < 4 && y > -46 && x > -110 && x < 90 || off(x, y, 5), L = [], grid = new Set(), edges = [], want = low ? 10500 : 19000, golden = (x, y) => noise(x / 75 + 50, y / 75);
     for (let k = 0; k < 400000 && L.length < want; k++) {
       const i = floor(rn() * T.N), s = rn() < 0.5 ? 1 : -1, d = s * ((s > 0 ? T.wl[i] : T.wr[i]) + 5 + rn() ** 1.5 * 165), x = T.x[i] - T.ty[i] * d, y = T.y[i] + T.tx[i] * d; if (blocked(x, y)) continue;
       const w = wood(x, y); if (w < 0.355) continue; const g = `${floor(x / 3.4)},${floor(y / 3.4)}`; if (grid.has(g)) continue; const h = land(x, y); if (h.e < 5.5 || h.lake < 1.22 || h.lake < 1.8 && rn() < 0.86) continue; grid.add(g);

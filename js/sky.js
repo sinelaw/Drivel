@@ -9,10 +9,10 @@
   const poolTex = () => { const t = new THREE.DataTexture(POOL, PN, PN, THREE.RedFormat); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.generateMipmaps = true; t.needsUpdate = true; return t; };
 
   /* Teaches a material to lie under snow, and a road to hold puddles that rain falls into. Call it after the material has its own changes. */
-  const ground = (mat, name, road = false) => {
+  const ground = (mat /*: Material */, name, road = false) => {
     const old = mat.onBeforeCompile; mat.customProgramCacheKey = () => 'wx' + name; if (road && !G.poolT.value) G.poolT.value = poolTex();
-    mat.onBeforeCompile = (s, r) => {
-      if (old) old.call(mat, s, r); Object.assign(s.uniforms, G);
+    mat.onBeforeCompile = s => {
+      old(s); Object.assign(s.uniforms, G);
       s.fragmentShader = 'uniform sampler2D poolT;uniform vec2 org;uniform float waterK,poolK,rainK,flashK,wxT;float wxH(vec2 p){return fract(sin(dot(p,vec2(12.9,78.2)))*43758.5);}\n' + s.fragmentShader
         .replace('#include <normal_fragment_begin>', `float wxP=0.,sk=snowK; vec3 wxW=vRel+cameraPosition; vec2 wxQ=vec2(wxW.x,-wxW.z)+org;
           ${road ? `if(waterK+sk>0.){ float n=texture2D(poolT,wxQ/36.).r*.62+texture2D(poolT,wxQ.yx/9.+.31).r*.38; wxP=smoothstep(.52,.66,n)*poolK; diffuseColor.rgb*=1.-.45*wxP; roughnessFactor=mix(roughnessFactor,.05,wxP);
@@ -45,12 +45,14 @@
           vec2 P=d*t-o,p=P/1900.+id; float r=length(P)/A.z,y0=belly(P,A.z,id,E.x,l),face=belly(P-d*90.,A.z,id,E.x,l)-y0,sunny=belly(P+S*90.,A.z,id,E.x,l)-y0,n=fluff(p*1.7+.13,max(l-2.2,0.)),thin=smoothstep(.60,1.12,r+(n-.5)*.3);
           vec3 k=mix(vec3(.26,.30,.35)*w*w,vec3(.52,.57,.62)*w,clamp(.36+face*.0030+sunny*.0016+(n-.5)*1.1+.25*thin,0.,1.)); k+=vec3(.85,.50,.22)*thin*sun8*.16; c=mix(c,mix(k,far,1.-exp(-t*.00004)),clamp(mix(on+(n-.5)*3.*on*(1.-on),smoothstep(-25.,75.,top)*smoothstep(1.06,.80,r*A.z/W+(n-.5)*.3),in0),0.,1.)*E.z); } } }
         } c=veil1(c,v*1e5,i,E.x>0.?E.x+120.:A.w); } return c; }`;
+  /* dome() puts it in the scene and returns what can be set on it */
   const dome = (scene, noi) => {
-    const m = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.ShaderMaterial({ depthWrite: false, uniforms: { ...A, noi, cube: { value: none() }, flash: { value: 0 }, near: { value: 1 }, bolt: { value: new THREE.Vector3(1, 0, 0) } },
+    const u = { ...A, noi, cube: { value: none() }, flash: { value: 0 }, near: { value: 1 }, bolt: { value: new THREE.Vector3(1, 0, 0) } };
+    const m = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.ShaderMaterial({ depthWrite: false, uniforms: u,
       vertexShader: 'varying vec3 d;void main(){d=vec3((position.x+projectionMatrix[2][0])/projectionMatrix[0][0],(position.y+projectionMatrix[2][1])/projectionMatrix[1][1],-1.)*mat3(viewMatrix);gl_Position=vec4(position.xy,.9999999,1.);}',
       fragmentShader: `varying vec3 d;uniform samplerCube cube;uniform sampler2D noi;uniform float flash,near;uniform vec3 bolt;${Nature.AIR}${CLOUDS} void main(){ if(under.x>.5||under.x>.2&&d.y<-.03*length(d)){ gl_FragColor=vec4(seaCol(normalize(d)),1.);\n#include <tonemapping_fragment>\n#include <colorspace_fragment>\nreturn; } vec3 c=textureCube(cube,d).rgb; if(lid.y>.5&&d.y>-.35*length(d))c=clouds(c,normalize(d));
         if(flash>0.){ float s=dot(normalize(d),bolt),l=dot(c,vec3(.3,.5,.2)); c+=flash*vec3(.62,.70,1.)*(.10*near+min(l,.6)*3.2)*(.30*near+1.7*exp((s-1.)*mix(70.,5.,near))); }
-        gl_FragColor=vec4(c,1.);\n#include <tonemapping_fragment>\n#include <colorspace_fragment>\n}` })); m.frustumCulled = false; m.renderOrder = 1; scene.add(m); return m;
+        gl_FragColor=vec4(c,1.);\n#include <tonemapping_fragment>\n#include <colorspace_fragment>\n}` })); m.frustumCulled = false; m.renderOrder = 1; scene.add(m); return u;
   };
 
   /* Rain and snow: drops that hang in the world around the eye. The streak is the path a drop takes past the eye in a sixtieth of a second or so. */
@@ -87,17 +89,17 @@
     return { build, show(k, asp) { m.visible = k > .02; u.k.value = k; u.asp.value = asp; } };
   }
 
-  /* Everything a world needs to wear its weather. o: { renderer, scene, U, low, skyMat, dome, pm, sunL, hemi, sunDir, haze, thick, hemi0, sun0, soaked, origin(),
+  /* Everything a world needs to wear its weather. o: { renderer, scene, U, low, skyMat, dome, pm, sunL, hemi, sunDir, haze, thick, hemi0, sun0, fog, dome: what dome() returned, soaked, origin(): how far the ground has been moved under the camera,
        cams: [{ eye: CubeCamera, scene }, ...] the first one draws the sky, env(): the cube to light the scene with, seen(cube): told when the sky changes, wet(p, w): colours the ground } */
   const rig = o => {
-    const { renderer, scene, U, low, skyMat, dome, pm, sunL, hemi } = o, D = dome.material.uniforms, SK = skyMat.uniforms, rainfall = drops(scene, low), bolt = bolts(scene), calm = matchMedia('(prefers-reduced-motion: reduce)').matches ? .22 : 1;
+    const { renderer, scene, U, low, skyMat, dome, pm, sunL, hemi } = o, D = dome, SK = skyMat.uniforms, rainfall = drops(scene, low), bolt = bolts(scene), calm = matchMedia('(prefers-reduced-motion: reduce)').matches ? .22 : 1;
     const first = o.cams[0].eye, cubeA = first.renderTarget, lights = o.cams.length > 1 ? o.cams.slice(1) : o.cams, V = new THREE.Vector3(), Q = new THREE.Vector3(), hz = new THREE.Color(), thunder = [];
     /* job: the light is being drawn again, for the weather p, and i sides are done. hit: the bolt there is now. t: seconds since it struck, again: when it flares up once more, pow: how bright, g: how near, 0 to 1 */
     const job = { on: false, p: Weather.CLEAR, i: 0 }, hit = { on: false, t: 0, g: 0, dir: new THREE.Vector3(), again: 0, pow: 0 }, out = { rain: rainfall.mesh, rays: 1, haze: none(), mixH: 0, dir: o.sunDir };
     let other /*: RenderTarget | Null */ = null, env /*: RenderTarget | Null */ = null, local = cubeA, c = Weather.climate('clear'), lit0 = c.base, flash = 0, wait = 4, light = [1, 1, 1];
     const NONE = [0, 0, 0], v3 = (u, a, f, t) => u.value.set(a[0] + t[0] * f, a[1] + t[1] * f, a[2] + t[2] * f), as = (u, a) => v3(u, a, 0, NONE);
-    const air = (b, p, f, k, n) => { v3(A.murk, b.murk, f, [.16, .19, .27]); as(A.gapC, b.gap); as(A.dimS, p.dimS); v3(A.dimA, p.dimA, f, [.85, 1.0, 1.35]); A.wx.value.set(b.fog, p.snow, k, A.wx.value.w); A.lid.value.set(b.lid, n, b.cover); U.wet.value = p.cover; U.dens.value = scene.fog.near = o.haze * (1 + (b.dens - 1) * o.thick); scene.fog.far = p.cover; };   // b: the air, p: the light where the car is
-    const places = O => { let k = 1; c.near.forEach((q, i) => { const C = q.C, f = q.fade; A.wxA.value[i].set(q.x - (O ? O[0] : 0), (O ? O[1] : 0) - q.y, q.R, q.top); A.wxB.value[i].set(C.murk[0], C.murk[1], C.murk[2], C.thick * f); A.wxC.value[i].set(lerp(1, C.light, f), q.kind === 'snow' ? f : 0, C.streak, 1); A.wxD.value[i].set(q.foot, q.top, f, C.anvil); k *= lerp(1, lerp(1, C.light, f), 1 - smooth(.55, 1.05, q.far / q.R)); }); A.wxC.value[0].w = 1 / k; const E = c.near.map(q => q.far - q.R * 1.05), n = E.length; A.wxC.value[1].w = min(1e6, ...E); A.wxC.value[2].w = min(1e6, ...E.slice(0, max(0, n - 1))); return c.near.length; };
+    const air = (b, p, f, k, n) => { v3(A.murk, b.murk, f, [.16, .19, .27]); as(A.gapC, b.gap); as(A.dimS, p.dimS); v3(A.dimA, p.dimA, f, [.85, 1.0, 1.35]); A.wx.value.set(b.fog, p.snow, k, A.wx.value.w); A.lid.value.set(b.lid, n, b.cover); U.wet.value = p.cover; U.dens.value = o.fog.near = o.haze * (1 + (b.dens - 1) * o.thick); o.fog.far = p.cover; };   // b: the air, p: the light where the car is
+    const places = O => { let k = 1; c.near.forEach((q, i) => { const C = q.C, f = q.fade; A.wxA.value[i].set(q.x - O[0], O[1] - q.y, q.R, q.top); A.wxB.value[i].set(C.murk[0], C.murk[1], C.murk[2], C.thick * f); A.wxC.value[i].set(lerp(1, C.light, f), q.kind === 'snow' ? f : 0, C.streak, 1); A.wxD.value[i].set(q.foot, q.top, f, C.anvil); k *= lerp(1, lerp(1, C.light, f), 1 - smooth(.55, 1.05, q.far / q.R)); }); A.wxC.value[0].w = 1 / k; const E = c.near.map(q => q.far - q.R * 1.05), n = E.length; A.wxC.value[1].w = min(1e6, ...E); A.wxC.value[2].w = min(1e6, ...E.slice(0, max(0, n - 1))); return c.near.length; };
     const paint = p => { SK.wet.value = p.cover; as(SK.zen, p.zen); as(SK.cloudD, p.cloudD); as(SK.cloudL, p.cloudL); SK.lo.value = p.lo; SK.band.value = p.band; SK.shaft.value = p.rain; };
     /* One face of one cube at a time, so that a turn in the weather never costs a whole frame */
     const face = (cc, sc, i) => { if (cc.coordinateSystem !== renderer.coordinateSystem) { cc.coordinateSystem = renderer.coordinateSystem; cc.updateCoordinateSystem(); } cc.updateMatrixWorld(true); const t = cc.renderTarget, gm = t.texture.generateMipmaps, tm = renderer.toneMapping, was = renderer.getRenderTarget(); renderer.toneMapping = THREE.NoToneMapping; t.texture.generateMipmaps = gm && i === 5; renderer.setRenderTarget(t, i); renderer.render(sc, cc.children[i]); renderer.setRenderTarget(was); t.texture.generateMipmaps = gm; renderer.toneMapping = tm; };
@@ -112,18 +114,18 @@
     };
     const go = (x, z, r, a, foot, dir) => { const g = exp(-max(0, r - 2200) / 1500); hit.on = true; hit.t = 0; hit.g = g; hit.dir.set(cos(a), .75, sin(a)).normalize(); hit.again = .13 + random() * .12; hit.pow = lerp(1, clamp(1.25 - r / 4200, .45, 1.1), g); D.near.value = g; D.bolt.value.copy(dir).normalize(); bolt.build(x, z, foot[0], foot[1], clamp(2600 / r, .45, 1)); thunder.push({ made: none(), at: c.t + r / 343, r, side: clamp((sin(a) * V.x - cos(a) * V.z) / max(hypot(V.x, V.z), .01), -1, 1) }); wait = 3.2 + random() ** 1.5 * 9; };
     const strike = cam => {
-      cam.getWorldDirection(V); const E = cam.position; if (c.type === 'mixed') { const O = o.origin ? o.origin() : null, S = c.near.filter(q => q.kind === 'storm' && q.fade > .5 && q.far < 8500); if (!S.length) { wait = 2; return; } let there = none(), most = -1e9;
-        for (let i = 0; i < 5; i++) { const q = S[floor(random() * S.length)], h = random() * 6.3, u = q.R * .8 * sqrt(random()), x = q.x - (O ? O[0] : 0) + cos(h) * u - E.x, z = (O ? O[1] : 0) - q.y + sin(h) * u - E.z, r = hypot(x, z), s = (x * V.x + z * V.z) / r + random() * .5; if (r > 320 && s > most) { most = s; there = { x, z, r, q }; } }
+      cam.getWorldDirection(V); const E = cam.position; if (c.type === 'mixed') { const O = o.origin(), S = c.near.filter(q => q.kind === 'storm' && q.fade > .5 && q.far < 8500); if (!S.length) { wait = 2; return; } let there = none(), most = -1e9;
+        for (let i = 0; i < 5; i++) { const q = S[floor(random() * S.length)], h = random() * 6.3, u = q.R * .8 * sqrt(random()), x = q.x - O[0] + cos(h) * u - E.x, z = O[1] - q.y + sin(h) * u - E.z, r = hypot(x, z), s = (x * V.x + z * V.z) / r + random() * .5; if (r > 320 && s > most) { most = s; there = { x, z, r, q }; } }
         const best = there; if (!best) { wait = 1; return; } const { x, z, r, q } = best; go(E.x + x, E.z + z, r, Math.atan2(z, x), [min(E.y, q.foot) - 160, q.foot + 60], new THREE.Vector3(x, r > 2500 ? q.foot + 350 - E.y : r * .22, z)); return; }
       const r = 500 + random() ** 1.4 * 3000, a = Math.atan2(V.z, V.x) + (random() < .72 ? (random() - .5) * 1.3 : (random() - .5) * 6.3); go(E.x + cos(a) * r, E.z + sin(a) * r, r, a, [E.y - 60, E.y + max(620, r * .42) + random() * 260], new THREE.Vector3(cos(a), .22, sin(a)));
     };
     /* cam: the camera, or null. drop: seconds. lamp: { p, d, u } in three.js axes, or null. inside: the eye is in the car */
     const tick = (cam /*: Object3D | Null */, dt, lamp /*: { p: Vector3, d: Vector3, u: Vector3 } | Null */, inside) => {
-      const p = c.p, O = o.origin ? o.origin() : null; clock.value = c.t; if (dt > 0) turn();
+      const p = c.p, O = o.origin(); clock.value = c.t; if (dt > 0) turn();
       if (cam && (p.bolts > .5 || c.type === 'mixed') && dt > 0) { wait -= dt; if (wait < 0 && !hit.on) strike(cam); }
       let glow = 0; if (hit.on) { hit.t += dt; const t = hit.t, s = q => q < 0 ? 0 : min(1, q / .018) * exp(-q * 9); glow = (s(t) + .75 * s(t - hit.again)) * hit.pow * calm; flash = glow * hit.g; bolt.show(min(1, (s(t) + s(t - hit.again)) * 1.6) * (calm < 1 ? .5 : 1), cam ? cam.aspect : 1); if (t > 1) { hit.on = false; flash = glow = 0; bolt.show(0, 1); } }
       const n = places(O); air(c.base, p, flash, c.sunK, n); ground(p); D.flash.value = glow; G.flashK.value = flash > 0 ? .55 : 0;               // a mirror-like road would show the steps in the bolt's shadows
-      G.org.value.set(O ? ((O[0] % 36) + 36) % 36 : 0, O ? ((O[1] % 36) + 36) % 36 : 0);
+      G.org.value.set(((O[0] % 36) + 36) % 36, ((O[1] % 36) + 36) % 36);
       /* the one light that casts shadows is the sun, or for an instant the bolt */
       const lit = flash > .16; sunL.intensity = lit ? 4.2 * flash : p.sun * (p.cover ? 1 : o.sun0 / 5.2) * c.sunK; const [sr, sg, sb] = lit ? [.66, .76, 1] : p.sunC; sunL.color.setRGB(sr, sg, sb); out.dir = lit && hit.on ? hit.dir : o.sunDir; hemi.intensity = o.hemi0 * p.hemi + flash * 1.1;
       out.rays = p.rays * lerp(1, c.sunK, .85) * (1 - c.shade); if (p.cover < .05) out.haze = null; else { const f = x => { const y = x * .55, v = (y * (2.51 * y + .03)) / (y * (2.43 * y + .59) + .14); return clamp(v, 0, 1) ** (1 / 2.2); }; out.haze = hz.setRGB(f(p.murk[0]), f(p.murk[1]), f(p.murk[2])); out.mixH = p.cover; }

@@ -82,7 +82,7 @@
       return P;
     };
     const even = resample(blur(blur(resample(raw, DS).P, def.blur || 7, 3, [0, 1]), 22, 3, [2]), DS), ds = even.ds, { P, RB, loops } = addLoops(even.P, ds, def.loops || []);
-    const N = P.length, F = () => new Float32Array(N); let kl = F(), kr = F(); const gl = F(), gr = F(), T = { N, ds, length: N * ds, x: singles(N), y: singles(N), z: F(), tx: F(), ty: F(), k: F(), bank: F(), hw: F(), wl: F(), wr: F(), sm: F(), rib: new Uint8Array(N), jn: new Uint8Array(N), near: new Uint8Array(N), def, names: def.names || [], loops, RB };                // near: the road is narrow and walled in by a loop or a ramp
+    const N = P.length, F = () => new Float32Array(N); let kl = F(), kr = F(); const gl = F(), gr = F(), T = { O: [0, 0], N, ds, length: N * ds, x: singles(N), y: singles(N), z: F(), tx: F(), ty: F(), k: F(), bank: F(), hw: F(), wl: F(), wr: F(), sm: F(), rib: new Uint8Array(N), jn: new Uint8Array(N), near: new Uint8Array(N), def, names: def.names || [], loops, RB };                // near: the road is narrow and walled in by a loop or a ramp
     for (let i = 0; i < N; i++) { T.x[i] = P[i][0]; T.y[i] = P[i][1]; T.z[i] = P[i][2]; const a = P[(i + N - 1) % N], b = P[(i + 1) % N], l = hypot(b[0] - a[0], b[1] - a[1]); T.tx[i] = (b[0] - a[0]) / l; T.ty[i] = (b[1] - a[1]) / l; }
     for (const q of T.loops) for (let i = q.a; i <= q.b; i++) { T.tx[i] = q.t[0]; T.ty[i] = q.t[1]; if (i < q.b) T.rib[i] = q.k + 1; }
     const at = (A, i) => A[(i % N + N) % N];

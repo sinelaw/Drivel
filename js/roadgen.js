@@ -92,7 +92,7 @@
     let cap = 1 << 16; const CE = [0, 0.8, 2.2, 4, 6.5, 11], NC = CE.length, F = () => new Float32Array(cap), B8 = () => new Uint8Array(cap), empty = () => new Uint8Array(0), runs = new Set(), nodes = new Set();
     /* what only a road network has, beside what every track has (T) */
     const net = { seed, step, KINDS, CLASS, RJ, BK, CE, Q, runs, nodes, start: 0, cs: F(), fs: F(), vl: F(), vr: F(), bl: B8(), br: B8(), sd: B8(), ty8: B8(), cz: new Float32Array(cap * NC * 2) };          // cz: height of the ground beside the road, at the distances CE from its edge: left then right
-    const T = { N: 1e9, ds: DS, length: 1e9, endless: true, def, rib: empty(), jn: empty(), near: empty(), loops: [], jumps: [], RB: [], names: [], line: newLine(), pace: none(),
+    const T = { O: [0, 0], N: 1e9, ds: DS, length: 1e9, endless: true, def, rib: empty(), jn: empty(), near: empty(), loops: [], jumps: [], RB: [], names: [], line: newLine(), pace: none(),
       x: doubles(cap), y: doubles(cap), z: F(), k: F(), sm: F(), bank: F(), hw: F(), wl: F(), wr: F(), tx: F(), ty: F() };
     const vacant = n => { const L /*: (Run | Null)[] */ = []; for (let b = 0; b < n; b++) L.push(null); return L; }; let owner = vacant(cap / BK), done = new Uint8Array(cap / BK);                       // the run a block belongs to; whether its sides are known (1) and its rails (2)
     const take = n => {                                                                                  // n blocks in a row

@@ -7,7 +7,7 @@
   class Dive {
     of /*: Object3D | Null */ = null;                                              // the car whose body has been measured
     constructor(world, scene, T, low) {
-      this.world = world; this.T = T; this.sea = world.water; const U = world.nature.U, A = Nature.AIRU, N = this.N = low ? 420 : 800; this.k = 0; this.L = Array.from({ length: N }, () => ({ kind: 0, t: 9, life: 1, p: [0, 0, 0], v: [0, 0, 0], s: 0, a: 0, grow: 0, r: 0 })); this.live = 0; this.time = 0; this.z0 = 0;
+      this.world = world; this.T = T; this.sea = world.water; const U = world.U, A = Nature.AIRU, N = this.N = low ? 420 : 800; this.k = 0; this.L = Array.from({ length: N }, () => ({ kind: 0, t: 9, life: 1, p: [0, 0, 0], v: [0, 0, 0], s: 0, a: 0, grow: 0, r: 0 })); this.live = 0; this.time = 0; this.z0 = 0;
       this.film = 0; this.eye = false; this.wade = 0; this.under = 0; this.frames = 0; this.calm = matchMedia('(prefers-reduced-motion: reduce)').matches ? .25 : 1;
       /* drops, froth, bubbles and sand. dat: size, m; how solid; which kind; a number of its own */
       const g = new THREE.BufferGeometry(); this.P = new Float32Array(N * 3); this.D = new Float32Array(N * 4); const spot = new THREE.BufferAttribute(this.P, 3), dat = new THREE.BufferAttribute(this.D, 4); g.setAttribute('position', spot); g.setAttribute('dat', dat); this.sheets = [spot, dat];
@@ -63,7 +63,7 @@
 
     /* once a picture. o: camera, car, its drawn model, seconds, is the eye in the car, the weather, the lens of the camera, height of the picture in pixels */
     tick({ camera, car, group, dt, inside, eyeZ, climate, lens, tall, moving }) {
-      const c = camera.position, O = this.T.O, H = car.hull, A = Nature.AIRU, U = this.world.nature.U; this.time = U.time.value; this.h.value = tall / (2 * Math.tan(camera.fov * PI / 360));
+      const c = camera.position, O = this.T.O, H = car.hull, A = Nature.AIRU, U = this.world.U; this.time = U.time.value; this.h.value = tall / (2 * Math.tan(camera.fov * PI / 360));
       const near = c.y < 5, x = c.x + O[0], y = O[1] - c.z, s = near ? this.level(x, y) : 0, eye = near && c.y < s, S = this.sea; this.z0 = H.sub > 0 && H.S0 !== null ? H.S0 : s;
       if (moving) this.stir(car, dt); if (this.live || H.sub > 0) this.move(dt); this.bits.visible = this.live > 0 || this.frames < 4;
       /* the eye goes under or comes up: water runs over it */

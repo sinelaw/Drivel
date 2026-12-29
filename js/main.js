@@ -43,7 +43,7 @@
   const setPace = p => { paces[paceKey()] = p = clamp(Math.round(p * 100) / 100, 0, Track.TOP); store.set(paceKey(), p); applyAids(); };
   const forecast = () => { car.grip = grip(); car.wind = climate.wind; car.film = climate.p.film > 0.02 ? climate.film : null; if (driver) driver.cap = climate.p.cap; if (driver && (pilot || world && world.line.visible) && abs(car.grip * climate.p.plan - planned) > (T.endless ? 0.08 : 0.05)) plan(); if (others) others.weather(car, climate.p.plan, climate.p.cap); };          // a new plan takes a moment, so only for those who look at it
   /* On the endless road the drawing origin (T.O) moves along with the car, so that numbers stay small. */
-  const v3 = (x, y, z) => T && T.O ? new THREE.Vector3(x - T.O[0], z, T.O[1] - y) : new THREE.Vector3(x, z, -y);
+  const v3 = (x, y, z) => T ? new THREE.Vector3(x - T.O[0], z, T.O[1] - y) : new THREE.Vector3(x, z, -y);
 
   /* menu */
   /* each track shows its own outline, drawn from the points it is built from */
@@ -76,7 +76,7 @@
   $('weathers').addEventListener('change', e => { opt.weather = e.target.value; store.set('opt', opt); showPicks(); climate.change(opt.weather); if (T) { world.sky.set(climate); forecast(); plan(); newLap(true); loadBest(); marks.last.fill(null); remember(); } });
   /* What the phone can keep up with. 0 is everything; then glare goes, then mist and grass, then sharpness, a step at a time. It is remembered, and the next visit tries one step better. */
   const full = min(devicePixelRatio || 1, low ? 1.5 : 2), lowest = 2 + Math.ceil(Math.log(0.75 / full) / Math.log(0.82)); let level = clamp((store.get('level', 0) | 0) - 1, 0, lowest);
-  const applyFx = () => { if (glare) { glare.on = opt.fx && level < 1; world.nature.setExtras(opt.fx && level < 2); if (people) people.cap = level < 2 ? people.most : 6; const r = max(min(0.75, full), full * 0.82 ** max(0, level - 2)); if (r !== ratio) { ratio = r; resize(); } } };
+  const applyFx = () => { if (glare) { glare.on = opt.fx && level < 1; world.setExtras(opt.fx && level < 2); if (people) people.cap = level < 2 ? people.most : 6; const r = max(min(0.75, full), full * 0.82 ** max(0, level - 2)); if (r !== ratio) { ratio = r; resize(); } } };
   const applyAids = () => { if (car) { car.aids.auto = opt.auto; car.aids.abs = opt.abs; car.aids.tc = opt.tc || pilot; car.aids.esc = pilot ? pace() <= Track.WILD : opt.esc; }  /* at the wildest pace nothing catches a slide */ if (world) world.line.visible = opt.line && mode === 'drive'; if (T) atWheel(); };
   /* While the autopilot drives, the pace slider shows and the steering pad moves over for it. When the player takes over, the controls go back to showing the fingers. */
   const atWheel = () => { $('pace').hidden = !pilot; document.body.classList.toggle('auto', pilot); showPace(); if (!pilot) { $('tsteer').firstElementChild.style.left = ''; for (const f of [freeSteer, freePedals, freeHand]) f.again(); } };
@@ -118,10 +118,10 @@
     if (world) { people = null; if (dive) dive.dispose(); dive = null; if (model) model.free(); world.dispose(); model = null; } T = Track.build(opt.track, seed, low); scene = new THREE.Scene(); world = (T.endless ? Country : World).make(renderer, scene, T, low); marks = new World.Marks(world.W); puffs = new World.Puffs(world.W); if (world.water) dive = new Dive(world, scene, T, low); glare.lens.value.set(0, 0, 0, 1); climate.set(opt.weather, T, Math.floor(Math.random() * 1e6)); world.sky.set(climate); applyFx(); spawn(going); world.boards(driver.v); settleDown(); drawMapBase(); resize(); applyAids();
     $('klast').textContent = T.endless ? 'Height' : 'Last'; $('kbest').textContent = T.endless ? 'Farthest' : 'Best'; $('watch').textContent = T.endless ? 'Watch the drive' : 'Watch a lap';
     if (T.endless) { if (!going) world.settle(v3(...car.p), low ? 1800 : 2500); return; }                               // no crowd out there
-    const mine = scene; setTimeout(() => { if (mine === scene) People.load({ scene, renderer, T, low, land: world.land, U: world.nature.U }).then(p => { if (mine === scene) { people = p; applyFx(); } }); }, 60);
+    const mine = scene; setTimeout(() => { if (mine === scene) People.load({ scene, renderer, T, low, land: world.land, U: world.U }).then(p => { if (mine === scene) { people = p; applyFx(); } }); }, 60);
   }
   /* Scenery never moves, so three.js need not work out thousands of positions again for every frame. */
-  const settleDown = () => { scene.updateMatrixWorld(true); scene.matrixAutoUpdate = world.W.matrixAutoUpdate = false; for (const o of world.W.children) if (o !== model.group && !o.userData.moves && o !== marks.mesh && o !== puffs.mesh && o !== world.line && !(dive && dive.meshes.includes(o))) o.traverse(q => { q.matrixAutoUpdate = q.matrixWorldAutoUpdate = false; }); };
+  const settleDown = () => { scene.updateMatrixWorld(true); scene.matrixAutoUpdate = world.W.matrixAutoUpdate = false; for (const o of world.W.children) if (o !== model.group && !o.userData.moves && o !== world.line && !(dive && dive.meshes.includes(o))) o.traverse(q => { q.matrixAutoUpdate = q.matrixWorldAutoUpdate = false; }); };
   let building = 0;
   function loadTrack(anew) { const n = ++building; mode = 'menu'; $('anew').hidden = true; $('drive').disabled = $('watch').disabled = true; $('drive').textContent = 'Preparing the track'; setTimeout(() => { if (n !== building) return; if (anew === true) build(); else goBack(); $('drive').disabled = $('watch').disabled = false; invite(); }, 80); }
   /* what the menu offers: to go on with a drive, or to begin one */
@@ -192,7 +192,7 @@
 
   /* one slice of simulated time */
   function advance(dt) {
-    controls(dt); const news = climate.tick(dt, car.p); if (news) say(news, 2.5); forecast(); if (pilot) { const p = driver.towards(pace(), dt); if (p !== null) planning(() => driver.setPace(p)); } if (car.sea) car.sea.t = world.nature.U.time.value; acc = min(acc + dt, 0.1); let hit = 0, n = 0, knock = 0;
+    controls(dt); const news = climate.tick(dt, car.p); if (news) say(news, 2.5); forecast(); if (pilot) { const p = driver.towards(pace(), dt); if (p !== null) planning(() => driver.setPace(p)); } if (car.sea) car.sea.t = world.U.time.value; acc = min(acc + dt, 0.1); let hit = 0, n = 0, knock = 0;
     if (others) { others.player.driver = pilot ? driver : null; others.hit = others.loud = 0; if (!race && !others.going && (pilot || car.speed > 0.8)) others.going = true; }                 // they start when the player does
     while (acc >= 0.001) { if (pilot && n % 5 === 0) driver.drive(0.005); if (race && race.held) car.in.brake = 1; if (others) others.touch(0.001); car.step(0.001); if (car.rub) { car.scrape = max(car.scrape, car.rub); car.rub = 0; } if (others) others.step(0.001); if (T.net) for (const w of car.w) if (w.g.hole && w.Fz > 0) knock = max(knock, abs(w.cv)); if (n % 2 === 0) hit = max(hit, T.walls(car)); body.step(0.001, car.v, car.R); acc -= 0.001; n++; lap.t += 0.001; }
     if (body.out > 0 && !fainted) { if (opt.black) say(body.why === 'hit' ? 'Knocked out by the impact' : 'Blacked out: too much g for too long', 3.5); fainted = true; } else if (body.out <= 0 && fainted) { fainted = false; if (opt.black && !pilot) say('You’re coming round', 1.8); }

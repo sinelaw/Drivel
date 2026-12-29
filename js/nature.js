@@ -115,7 +115,7 @@
   };
 
   function build(o) {
-    const { W, scene, renderer, T, low, land, noise, wood, noi, plant } = o, U = { ...AIRU, wet: { value: 0 }, dens: { value: 1 }, time: { value: 0 }, noi: noi || { value: noiseTex() } };
+    const { W, scene, renderer, T, low, land, noise, wood, noi, plant, off } = o, U = { ...AIRU, wet: { value: 0 }, dens: { value: 1 }, time: { value: 0 }, noi: noi || { value: noiseTex() } };
     const HEAD = `uniform float wet,dens,time;uniform sampler2D noi;varying vec3 vRel;${AIR}\n`;
     const SUNLIT = 'vec3 sunC=mix(vec3(1.50,1.02,.58),dimS,wet)*sunK,skyC=mix(vec3(.30,.40,.60),dimA,wet);';
 
@@ -135,10 +135,11 @@
 
     /* forest: height of the mountains as drawn, between the corners of their mesh */
     const ridge = (x, y) => { const dx = x - 90, dy = y + 420, r = hypot(dx, dy); if (r < 1130) return -1e9; const a = ((Math.atan2(dy, dx) / (2 * PI) + 1) % 1) * A, j = min(RR - 1.001, ((r - 1130) / 5200) ** 0.8 * (RR - 1)), i0 = floor(a), j0 = floor(j), z = (i, j) => V[(i * RR + j) * 3 + 2]; return lerp(lerp(z(i0, j0), z(i0 + 1, j0), a - i0), lerp(z(i0, j0 + 1), z(i0 + 1, j0 + 1), a - i0), j - j0); };
-    const forest = plant({ W, scene, renderer, T, low, land, noise, wood, ridge, U }), edges = forest.edges;
+    const forest = plant({ W, scene, renderer, T, low, land, noise, wood, ridge, U, off }), edges = forest.edges;
 
     /* lake: reflects the baked sky and mountains */
-    const pond = new THREE.CircleGeometry(1, 72); pond.scale(LAKE.rx * 1.3, LAKE.ry * 1.3, 1); const water = new THREE.ShaderMaterial({ uniforms: { cube: { value: null }, ...U }, vertexShader: 'varying vec3 vRel,vW;void main(){vec4 w=modelMatrix*vec4(position,1.);vW=w.xyz;vRel=w.xyz-cameraPosition;gl_Position=projectionMatrix*viewMatrix*w;}',
+    /** const cube: { value: Texture | Null } */
+    const cube = { value: null }, pond = new THREE.CircleGeometry(1, 72); pond.scale(LAKE.rx * 1.3, LAKE.ry * 1.3, 1); const water = new THREE.ShaderMaterial({ uniforms: { cube, ...U }, vertexShader: 'varying vec3 vRel,vW;void main(){vec4 w=modelMatrix*vec4(position,1.);vW=w.xyz;vRel=w.xyz-cameraPosition;gl_Position=projectionMatrix*viewMatrix*w;}',
         fragmentShader: HEAD + `uniform samplerCube cube;varying vec3 vW; void main(){ vec3 v=normalize(vRel); vec2 a=texture2D(noi,vW.xz/26.+time*.006).rg+texture2D(noi,vW.zx/7.-time*.013).ba-1.; float f0=1.-smoothstep(150.,700.,length(vRel))*.7; vec3 N=normalize(vec3(a.x*.026*f0,1.,a.y*.026*f0)),r=reflect(v,N); r.y=abs(r.y); float f=.03+.97*pow(1.-max(dot(-v,N),0.),4.); vec3 q=textureCube(cube,r).rgb; q=min(q,vec3(9.)); vec3 c=mix(vec3(.012,.045,.052),q,f); c+=(1.-wet)*vec3(9.,5.6,2.8)*pow(max(dot(r,SUN),0.),420.); ${FOGGED} gl_FragColor=vec4(c,1.);${END}` }), lake = new THREE.Mesh(pond, water); lake.position.set(LAKE.x, LAKE.y, LAKE.z); W.add(lake);
 
     /* banks of mist lying along the forest and over the water, and cloud wrapped round the mountains */
@@ -194,6 +195,8 @@
   }
   /* a sheet to draw a picture on, c, and what draws on it, g */
   const paper = (w, h) => { const c = document.createElement('canvas'), g = c.getContext('2d'); if (!g) throw new Error('no canvas to draw on'); c.width = w; c.height = h; return { c, g }; };
-  const Nature = { paper, noise, SUN, SKY, AIR, AIRU, COVER, FOGGED, END, cells, LAKE, setLake, lakeD, mount, build, Glare };
+  /* frees all that hangs in a scene: shapes, materials and the pictures on them */
+  const clear = scene => scene.traverse(o => { const g = o.geometry, m = o.material; if (g) g.dispose(); if (m) { const { map, normalMap } = m; if (map) map.dispose(); if (normalMap) normalMap.dispose(); m.dispose(); } if (o.isInstancedMesh) o.dispose(); });
+  const Nature = { paper, clear, noise, SUN, SKY, AIR, AIRU, COVER, FOGGED, END, cells, LAKE, setLake, lakeD, mount, build, Glare };
   window.Nature = Nature;
 })();
