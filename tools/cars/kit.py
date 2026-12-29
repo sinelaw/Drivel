@@ -144,7 +144,7 @@ class Car:
     def pack(s, P, N, W, I):
         b = lambda a, t: base64.b64encode(np.ascontiguousarray(a).astype(t).tobytes()).decode(); T = [s.trim, s.one]; q = lambda a, e, t: np.concatenate([np.zeros(e)] + a) if a else np.zeros(e, t)
         def tr(t): return None if not t.P else dict(p=b(np.round(np.concatenate(t.P) * 5000), '<i2'), n=b(np.round(np.concatenate(t.N) * 127), 'i1'), c=b(np.clip(np.round(np.concatenate(t.C)), 0, 255), 'u1'), k=b(np.concatenate(t.K), 'u1'), i=b(np.concatenate(t.I), '<u2'))
-        art = [[v, k, [round(x * 1000) for x in np.asarray(P2).ravel().tolist()], round(w * 1000, 1), c, r, m, g] + ([[round(x * 1000) for x in np.asarray(cl).ravel().tolist()]] if cl is not None else []) for v, k, P2, w, c, r, m, g, cl in s.art]
+        art = [dict(v=v, kind=k, P=[round(x * 1000) for x in np.asarray(P2).ravel().tolist()], w=round(w * 1000, 1), col=c, r=r, m=m, g=g, **(dict(clip=[round(x * 1000) for x in np.asarray(cl).ravel().tolist()]) if cl is not None else {})) for v, k, P2, w, c, r, m, g, cl in s.art]
         out = dict(L=s.L, over=s.over, p=b(np.round(P * 5000), '<i2'), n=b(np.round(N * 127), 'i1'), w=b(np.round(W * 1000), 'i1'), i=b(I, '<u2'), trim=tr(s.trim), one=tr(s.one), art=art, **s.meta()); print(s.id, 'verts', len(P), 'tris', len(I), 'trim tris', sum(len(i) for t in T for i in t.I), 'KB', len(json.dumps(out)) // 1024, flush=True); return out
     belt = .90; cut = .55; floor = .16; view = None; plate = None; well = None; exhaust = []; cock = 0
     def meta(s): return dict(arch=[s.RF, s.RR], fb=s.frontbox, rb=s.rearbox, open=s.open, floor=s.floor, view=s.view, plate=s.plate_at(), exhaust=s.exhaust, cock=s.cock, cut=s.cut, **({'well': s.well} if s.well else {}))

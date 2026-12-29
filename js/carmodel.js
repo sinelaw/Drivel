@@ -17,7 +17,7 @@
   function drawArt(list, res, KS) {
     const mk = () => { const c = document.createElement('canvas'); c.width = c.height = res; return c; }, cA = mk(), cB = mk(), a = cA.getContext('2d'), b = cB.getContext('2d'), k = res / SHEET; b.fillStyle = 'rgb(128,0,0)'; b.fillRect(0, 0, res, res);
     const V = { s: [0, ROW.s, 2048, 612, KS], t: [0, ROW.t, 2048, 424, KS], f: [0, ROW.f, 640, 1000, KF], r: [700, ROW.f, 640, 1000, KF] }, path = (c, P) => { for (let i = 0; i < P.length; i += 2) i ? c.lineTo(P[i] / 1000, P[i + 1] / 1000) : c.moveTo(P[0] / 1000, P[1] / 1000); };
-    for (const [v, kind, P, w, col, r, m, g, clip] of list) for (const c of [a, b]) {
+    for (const { v, kind, P, w, col, r, m, g, clip } of list) for (const c of [a, b]) {
       const [x0, y0, W, H, S] = V[v]; c.save(); c.beginPath(); c.rect(x0 * k, y0 * k, W * k, H * k); c.clip(); c.setTransform(S * k, 0, 0, -S * k, (x0 + (v === 'f' || v === 'r' ? EDGE * S : 0)) * k, (y0 + H - (v === 't' ? EDGE * S : 0)) * k); c.lineJoin = c.lineCap = 'round';
       if (clip) { c.beginPath(); path(c, clip); c.closePath(); c.clip(); } c.beginPath(); path(c, P); if (kind !== 1) c.closePath(); const f = c === a ? col : `rgb(${r * 255 | 0},${m * 255 | 0},${g * 255 | 0})`;
       if (kind) { c.lineWidth = w / 1000 + (c === b ? .003 : 0); c.strokeStyle = f; c.stroke(); } else { c.fillStyle = f; c.fill(); } c.restore();
@@ -35,7 +35,7 @@
   const FIN = [[.12, 1, 0, 0], [.55, 0, 0, 0], [.07, .1, 0, 0], [.06, .35, 0, 0], [.06, 0, 1, 0], [.9, 0, 0, 0], null, [.07, 0, 1, 1], [.08, 0, 1, 2]];
 
   function build(spec, colour, lite) {                              // lite: another car's, with drawings half as sharp
-    const s = spec, D = window.CARDATA[s.id], KS = min(428, floor(SHEET / (D.L + .02))), K = LOOK[s.id], L = D.L, hw = s.wid / 2, cg = s.cg, a = s.wheelbase * (1 - s.front), b = s.wheelbase * s.front, nose = a + D.over, g = new THREE.Group(), out = { group: g, wheels: [] };
+    const s = spec, D = CarData[s.id], KS = min(428, floor(SHEET / (D.L + .02))), K = LOOK[s.id], L = D.L, hw = s.wid / 2, cg = s.cg, a = s.wheelbase * (1 - s.front), b = s.wheelbase * s.front, nose = a + D.over, g = new THREE.Group(), out = { group: g, wheels: [] };
     const X = d => nose - d, Z = z => z - cg, dF = D.over, dR = D.over + s.wheelbase, [RF, RR] = D.arch, col = new THREE.Color(colour);
 
     /* unpack: body and painted trim into one shell, the rest into one trim mesh. Halves are mirrored here. */

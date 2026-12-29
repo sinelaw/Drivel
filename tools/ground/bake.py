@@ -45,6 +45,6 @@ for c, z, tile, r in L:
     for a, qy in ((np.sqrt(np.clip(c, 0, 1)), 72), (np.repeat(np.clip(.5 + z / r, 0, 1)[..., None], 3, -1), 62)):
         im = Image.fromarray((a * 255 + .5).astype(np.uint8)); f = io.BytesIO(); im.save(f, 'WEBP', quality=qy, method=6); ims.append(base64.b64encode(f.getvalue()).decode()); kb += len(f.getvalue()) / 1024; pics.append(im)
     mean = np.clip(c, 0, 1).mean((0, 1)); lines.append("{tile:%g,range:%g,mean:[%.4f,%.4f,%.4f],c:'%s',h:'%s'}" % (tile, r, *mean, *ims)); print(tile, mean.round(3), [len(i) // 1366 for i in ims])
-open(out, 'w').write("/* Close-up ground, made by tools/ground: turf, forest floor, gravel, soil, rock, sand. tile: metres across. range: metres from the lowest to the highest point. */\nwindow.GroundData=[\n" + ',\n'.join(lines) + "\n];\n"); print('KB', round(kb))
+open(out, 'w').write("/* Close-up ground, made by tools/ground: turf, forest floor, gravel, soil, rock, sand. tile: metres across. range: metres from the lowest to the highest point. */\n(function () {\n  const GroundData = [\n" + ',\n'.join(lines) + "\n];\n  window.GroundData = GroundData;\n})();\n"); print('KB', round(kb))
 if len(sys.argv) > 3:
     s = Image.new('RGB', (3 * 640, 2 * 640)); [s.paste(pics[k * 2].resize((640, 640)), (k % 3 * 640, k // 3 * 640)) for k in range(6)]; s.save(sys.argv[3], quality=90)

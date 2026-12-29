@@ -144,7 +144,7 @@
       const g = new THREE.BufferGeometry(); for (const [k, a, c] of [['position', p, 3], ['normal', n, 3], ['skin', sk, 3]]) g.setAttribute(k, new THREE.Float32BufferAttribute(a, c)); g.setIndex(IX);
       const f = x => (+x).toFixed(4), col = new THREE.Color(O.roof), trim = new THREE.Color(id === 'cin' ? colour : O.look ? O.trim : 0x34363a), rgb = c => `vec3(${f(c.r)},${f(c.g)},${f(c.b)})`;
       const zTop = belt + (V.roof - belt) * (id === 'cin' ? .86 : .70), m = dress(new THREE.MeshStandardMaterial({ side: THREE.BackSide, roughness: .95, metalness: 0 }), U, { skin: 1, key: id, weave: '2.', over: `diffuseColor.rgb*=mix(${rgb(trim)},${rgb(col)},smoothstep(${f(zTop - .004)},${f(zTop + .004)},qS.z));` }); out.bin.push(m); const o = new THREE.Mesh(g, m); o.receiveShadow = true; group.add(o);
-      for (const [v, kind, P, w] of D.art) if (v === 's' && kind === 1 && w >= 12 && w <= 20 && P[1] > 800) for (const e of [1, -1]) { const q = [0, 2].map(i => { const d = P[i] / 1000, z = P[i + 1] / 1000; return [d, e * (side(d, z) - .012), z]; }); K.bar(...q, w / 2000, id === 'gt3' || id === 'sup' ? RUBBER : CHROME, w / 2000, 8); }
+      for (const { v, kind, P, w } of D.art) if (v === 's' && kind === 1 && w >= 12 && w <= 20 && P[1] > 800) for (const e of [1, -1]) { const q = [0, 2].map(i => { const d = P[i] / 1000, z = P[i + 1] / 1000; return [d, e * (side(d, z) - .012), z]; }); K.bar(...q, w / 2000, id === 'gt3' || id === 'sup' ? RUBBER : CHROME, w / 2000, 8); }
       if (O.slats) { const [[a, y], [b]] = O.glass; for (let i = 0; i < O.slats; i++) { const d = a + .09 + i * .105; K.block([d, 0, top(min(d, b), .2) - .012], [.075, y * 2, .006], paint(colour), .002, [.05, 0, 0]); } }
     }
 
@@ -164,7 +164,7 @@
   function cutout(D, panes, KS, low, whole) {
     const res = 1024, k = res / 2048, c = document.createElement('canvas'); c.width = c.height = res; const g = c.getContext('2d'); g.fillStyle = '#000'; g.fillRect(0, 0, res, res); const V = { s: [0, 0, 2048, 612, KS], t: [0, 612, 2048, 424, KS], f: [0, 1036, 640, 1000, 640], r: [700, 1036, 640, 1000, 640] };
     const draw = (v, kind, P, w, fill, clip) => { const [x0, y0, W, H, S] = V[v], path = Q => { g.beginPath(); for (let i = 0; i < Q.length; i += 2) i ? g.lineTo(Q[i] / 1000, Q[i + 1] / 1000) : g.moveTo(Q[0] / 1000, Q[1] / 1000); }; g.save(); g.beginPath(); g.rect(x0 * k, y0 * k, W * k, H * k); g.clip(); g.setTransform(S * k, 0, 0, -S * k, (x0 + (v === 'f' || v === 'r' ? .03 * S : 0)) * k, (y0 + H - (v === 't' ? .03 * S : 0)) * k); g.lineJoin = g.lineCap = 'round'; if (clip) { path(clip); g.closePath(); g.clip(); } path(P); if (kind !== 1) g.closePath(); if (kind) { g.lineWidth = w / 1000; g.strokeStyle = fill; g.stroke(); } else { g.fillStyle = fill; g.fill(); } g.restore(); };
-    for (const [v, kind, P, w, col, , , , clip] of D.art) if (!whole || !kind || w > 20) draw(v, kind, P, w, kind === 0 && col === '#0a0f13' ? '#fff' : '#000', clip); for (const p of panes) if (p.P.length === 4) draw(p.v, 0, p.P.flat().map(x => x * 1000), 0, '#fff'); const t = new THREE.CanvasTexture(c); t.anisotropy = 4; return t;
+    for (const { v, kind, P, w, col, clip } of D.art) if (!whole || !kind || w > 20) draw(v, kind, P, w, kind === 0 && col === '#0a0f13' ? '#fff' : '#000', clip); for (const p of panes) if (p.P.length === 4) draw(p.v, 0, p.P.flat().map(x => x * 1000), 0, '#fff'); const t = new THREE.CanvasTexture(c); t.anisotropy = 4; return t;
   }
 
   /* ---- furniture ---- */

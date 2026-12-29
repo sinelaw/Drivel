@@ -5,13 +5,13 @@
    taken off and the hand-over turned into an export. Every line keeps its number. Nothing in js/ is changed. The copies stay in the system's folder for
    temporary files, where the next run writes over them. */
 const fs = require('fs'), os = require('os'), path = require('path'), { spawnSync } = require('child_process');
-const PASS = ['audio', 'drifter', 'rivals', 'roadgen', 'track', 'body', 'contact', 'cars', 'float', 'physics', 'hands', 'race', 'wear', 'sea', 'course', 'dial', 'cabin', 'engine', 'offroad', 'squeal', 'gurgle', 'rain', 'thunder', 'weather', 'sky', 'forest', 'nature', 'dive', 'together'], names = process.argv.slice(2).map(f => path.basename(f, '.js')), list = names.length ? names : PASS;
+const PASS = ['audio', 'drifter', 'rivals', 'roadgen', 'track', 'body', 'contact', 'cars', 'float', 'physics', 'hands', 'race', 'wear', 'sea', 'course', 'dial', 'cabin', 'engine', 'offroad', 'squeal', 'gurgle', 'rain', 'thunder', 'weather', 'sky', 'people', 'peopledata', 'grounddata', 'cardata', 'forest', 'nature', 'dive', 'together'], names = process.argv.slice(2).map(f => path.basename(f, '.js')), list = names.length ? names : PASS;
 const dir = path.join(os.tmpdir(), 'drivel-types'), done = new Set(), source = name => fs.readFileSync(path.join(__dirname, name === 'together' ? '.' : '../js', name + '.js'), 'utf8'); let bad = 0;
 fs.mkdirSync(dir, { recursive: true });
 /* The line that hands over:  root.X = X; if (typeof module !== 'undefined') module.exports = X;  or  window.X = X;  in a file that only a page uses */
 const HAND = /^  (.*?)((?:(?:root|window)\.\w+ = \w+; ?)*)(?:if \(typeof module !== 'undefined'\) module\.exports = (?:(\w+)|\{ ([\w, ]+) \});)?$/, hung = t => [...t.matchAll(/\.(\w+) = (\w+);/g)];
 /* Who hangs what on the window: by its name there, the file and what the file calls it */
-const HUNG = new Map(), files = fs.readdirSync(path.join(__dirname, '../js')).filter(f => !/data\.js$/.test(f)).map(f => path.basename(f, '.js'));
+const HUNG = new Map(), files = fs.readdirSync(path.join(__dirname, '../js')).map(f => path.basename(f, '.js'));
 for (const file of files) for (const l of source(file).split('\n')) { const m = HAND.exec(l); if (m) for (const h of hung(m[2])) HUNG.set(h[1], { file, own: h[2] }); }
 /* Writes the copy of a file, and of every file it needs: what it asks for with  root.X || require('./x.js'),  or finds on the window by its bare name, becomes an import on the line of the wrapping function. */
 function copy(name) {
