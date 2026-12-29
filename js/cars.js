@@ -9,6 +9,36 @@
    soft: m2 of absorption by seats and carpet, room: m3 of air, mounts: how much of the engine's shake they let through, rake of the windscreen in degrees and its [width, height]. Estimates.
    engine.turbo does drive the car: target boost in bar, shaft speed there in rpm, inertia of its wheels, how many, and the air flow (kg/s) that fills its turbine. */
 (function (root) {
+  /** type Diff = { preload: Number, power: Number, coast: Number } */
+  /** type Tyre = { w: Number, R: Number, rim: Number } */
+  /** type Turbo = { boost: Number, shaft: Number, I: Number, n: Number, flow: Number } */
+  /** type Pipes = {
+   *   prim: Number[], d1: Number, groups: Number[][], sec?: [Number, Number], banks: Number[][], pipe: [Number, Number], box: [Number, Number, Number], tail: [Number, Number],
+   *   turbine?: Number, cross?: Boolean, uneven?: Number, cat?: Number, louvre?: Number[],
+   * } */
+  /** type EngineSound = {
+   *   bore: Number, stroke: Number, cr: Number, order: Number[], at?: Number[], valves: [Number, Number, Number, Number], boost: Number, runner: Number, duct: Number,
+   *   pipes: Pipes, pops: Number, gain: Number, exh: Number, inl: Number, block: Number,
+   *   shaft?: Number, whistle?: Number, charge?: { n: Number, vol: Number, surge: Number, duct: [Number, Number], valve: Number },
+   *   retard?: Boolean, carb?: Number, lope?: Number, crank?: Number, wide?: Number, fan?: { d: Number, ratio: Number, slot: Number, k: Number },
+   * } */
+  /** type Spec = {
+   *   id: String, name: String, basis: String, layout: "FWD" | "RWD" | "AWD", engineName: String, swap?: String, blurb: String,
+   *   mass: Number, front: Number, wheelbase: Number, trackF: Number, trackR: Number, cg: Number, len: Number, wid: Number, hgt: Number,
+   *   kRoll: Number, yawIndex: Number, CdA: Number, ClF: Number, ClR: Number,
+   *   engine: { idle: Number, redline: Number, inertia: Number, drag: [Number, Number], turbo: Number | Turbo, cyl: Number, curve: [Number, Number][], sound: EngineSound },
+   *   gears: Number[], reverse: Number, final: Number, shift: Number, dct?: Boolean, Iin: Number, shaft: [Number, Number], clutch: Number, launch: Number, eff: Number,
+   *   diffF?: Diff, diffR?: Diff, awd?: { base: Number, max: Number },
+   *   tyre: { F: Tyre, Rr: Tyre, muF: Number, muR: Number, kpk: Number, apkF: Number, apkR: Number, long?: Number },
+   *   wheelI: Number, unsprung: Number, springF: Number, springR: Number, arbF: Number, arbR: Number, bumpF: Number, rebF: Number, bumpR: Number, rebR: Number,
+   *   rcF: Number, rcR: Number, anti: Number, travel: Number,
+   *   brake: { torque: Number, bias: Number, discF: Number, discR: Number, fade: Number }, steerLock: Number, steerRatio: Number,
+   *   real: { t100: Number[], t200?: Number[], qm: Number[], top: Number[], stop100: Number[], skid: Number[] },
+   *   cabin: { glass: [Number, Number], skin: [Number, Number, Number], gap: Number, soft: Number, room: Number, mounts: Number, roof: "steel" | "carbon" | "canvas" | "bare" | Null, rake: Number, screen: [Number, Number] },
+   *   look: { hood: Number, cabin: String, colour: Number },
+   *   tuned?: Boolean, selfSteer?: Boolean, aids?: { tc: Boolean, esc: Boolean },
+   * } */
+  /** const CARS: Spec[] */
   const CARS = [
     {
       id: 'mx5', name: 'Light roadster', basis: 'Mazda MX-5 ND 2.0', layout: 'RWD', engineName: '2.0 L V4', swap: 'a 2.0 L V4 instead of its own straight four',
