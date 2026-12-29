@@ -270,10 +270,12 @@ function play(renderer) {
   /* cameras */
   const L2 = Track.spot();
   let camInit = false; const cp = new THREE.Vector3(), ct = new THREE.Vector3(), up = new THREE.Vector3(), head = [0, 0, 0]; let camYaw = 0, tv = -1, ride = 0; let fall = 0, loose = 0; const fallP = new THREE.Vector3(); const rideP = new THREE.Vector3(), rideT = new THREE.Vector3(), rideU = new THREE.Vector3(0, 1, 0), FR = { p: [0, 0, 0], t: [0, 0, 0], n: [0, 0, 0], l: [0, 0, 0] };
+  /* Lifts the eye to at least h metres over the ground it is above, for when a crash has left the car's nose or roof in the dirt, or the car stands beside a slope */
+  const clear = h => { if (car.w.some(w => w.g.rib)) return; const x = cp.x + T.O[0], y = T.O[1] - cp.z, net = T.net; T.locate(x, y, 10, L2, cp.y); if (!T.rib[L2.i]) cp.y = max(cp.y, (net ? net.surface(x, y) : T.height(L2.i, L2.u, L2.d, true)) + h); };
   function cameraTick(dt) {
     const R = car.R, p = car.p, v = car.speed, pt = (a) => v3(p[0] + R[0] * a[0] + R[1] * a[1] + R[2] * a[2], p[1] + R[3] * a[0] + R[4] * a[1] + R[5] * a[2], p[2] + R[6] * a[0] + R[7] * a[1] + R[8] * a[2]); let fov = 50; const H = car.hull, cam = mode === 'drive' ? opt.cam === 3 && H.under > 0 ? 0 : opt.cam : -1;   /* nobody on the shore can see a sunken car */
     model.inside(cam === 1); document.body.classList.toggle('inside', cam === 1); if (!fall) camera.up.set(0, 1, 0); const portrait = camera.aspect < 1;
-    if (cam === -1) { orbit += dt * 0.10; const wide = innerWidth > 760, r = portrait ? 8.6 : 6.9; ct.copy(v3(p[0], p[1], p[2] + 0.1)); cp.copy(v3(p[0] + cos(orbit) * r, p[1] + sin(orbit) * r, p[2] + 1.05)); fov = portrait ? 48 : 40; camera.position.copy(cp); if (wide) camera.setViewOffset(innerWidth, innerHeight, -215, 0, innerWidth, innerHeight); else if (portrait) camera.setViewOffset(innerWidth, innerHeight, 0, innerHeight * 0.33, innerWidth, innerHeight); camera.lookAt(ct); camInit = false; }
+    if (cam === -1) { orbit += dt * 0.10; const wide = innerWidth > 760, r = portrait ? 8.6 : 6.9; ct.copy(v3(p[0], p[1], p[2] + 0.1)); cp.copy(v3(p[0] + cos(orbit) * r, p[1] + sin(orbit) * r, p[2] + 1.05)); fov = portrait ? 48 : 40; clear(0.4); camera.position.copy(cp); if (wide) camera.setViewOffset(innerWidth, innerHeight, -$('menu').offsetWidth / 2, 0, innerWidth, innerHeight); else if (portrait) camera.setViewOffset(innerWidth, innerHeight, 0, innerHeight * 0.33, innerWidth, innerHeight); camera.lookAt(ct); camInit = false; }
     else {
       camera.clearViewOffset();
       if (cam === 0) {
@@ -294,7 +296,7 @@ function play(renderer) {
       } else {
         const e = cam === 1 ? model.eye : model.bonnetEye; if (!camInit) { head.fill(0); camInit = true; } const k = 1 - exp(-dt * 9); head[0] += (car.gs[0] - head[0]) * k; head[1] += (car.gs[1] - head[1]) * k; const h = cam === 1 ? 1 : 0.3; cp.copy(pt([e[0] - head[0] * 0.030 * h, e[1] - head[1] * 0.028 * h, e[2]])); const look = cam === 1 ? clamp(car.steer * 0.35, -0.12, 0.12) : 0; ct.copy(pt([e[0] + 10 * cos(look), e[1] + 10 * sin(look), e[2] - (cam === 1 ? 1.05 : 0.75)])); up.set(R[2], R[8], -R[5]); if (!car.w[0].g.rib && !car.w[2].g.rib) up.y += 0.8; camera.up.copy(up.normalize()); fov = cam === 1 ? (portrait ? 84 : 66) : 62;
       }
-      camera.position.copy(cp); camera.lookAt(ct);
+      if (cam === 1 || cam === 2) clear(0.12); camera.position.copy(cp); camera.lookAt(ct);
     }
     if (abs(camera.fov - fov) > 0.05) { camera.fov += (fov - camera.fov) * (cam === 3 ? min(1, dt * 8) : 1); camera.updateProjectionMatrix(); }
     world.follow(v3of(p));

@@ -37,7 +37,8 @@
     function fetch(s, colour /*: Number */, at) {
       const car = new Phys.Car(s.spec, flat), model = CarModel.build(s.spec, colour, SHEET), now = era; car.reset(0, 0, 0); for (let i = 0; i < 400; i++) car.step(0.001);
       stand(car, model, false); at.W.add(model.group); s.model = some(model); busy = true; only(s);
-      const go = () => { if (now === era) { s.ready = true; busy = false; } }; at.renderer.compileAsync(at.scene, at.camera).then(go, go);
+      const go = () => { if (now === era) { s.ready = true; busy = false; } }; const { renderer, scene, camera } = at;
+      if (renderer.extensions.has('KHR_parallel_shader_compile')) renderer.compileAsync(scene, camera).then(go, go); else { renderer.compile(scene, camera); setTimeout(go, 10); }   // Firefox can't say when they are ready, and three.js would complain of that
     }
     /* angle: how far the menu's camera has come round */
     function tick(dt, angle) {

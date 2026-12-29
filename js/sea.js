@@ -42,7 +42,7 @@
     const cam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1), plane = new THREE.PlaneGeometry(2, 2);
     /* red, green: slope. alpha: slope squared. blue: height of the swell, m, and for the others how tightly a crest is folded */
     const tiles = TILES.map((T, c) => {
-      const t = new THREE.WebGLRenderTarget(S, S, { type: THREE.HalfFloatType, depthBuffer: false, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter, magFilter: THREE.LinearFilter, wrapS: THREE.RepeatWrapping, wrapT: THREE.RepeatWrapping }); t.texture.anisotropy = low ? 2 : 8;
+      const t = Nature.picture(renderer, S, S, { type: THREE.HalfFloatType, depthBuffer: false, magFilter: THREE.LinearFilter, wrapS: THREE.RepeatWrapping, wrapT: THREE.RepeatWrapping }); t.texture.anisotropy = low ? 2 : 8;
       const w = waves[c].map(() => new THREE.Vector4()), m = new THREE.ShaderMaterial({ depthTest: false, depthWrite: false, toneMapped: false, blending: THREE.NoBlending, uniforms: { w: { value: w } }, vertexShader: 'varying vec2 u;void main(){u=uv*6.2831853;gl_Position=vec4(position.xy,0.,1.);}',
         fragmentShader: `varying vec2 u;uniform vec4 w[${N}];void main(){ vec2 d=vec2(0.),s=vec2(0.); float b=0.; for(int i=0;i<${N};i++){ vec4 q=w[i]; d+=normalize(q.xy)*q.z*sin(dot(q.xy,u)+q.w); }
           vec2 p=u+d*${(2 * PI / T.size * .9).toFixed(6)}; for(int i=0;i<${N};i++){ vec4 q=w[i]; float a=dot(q.xy,p)+q.w; s-=q.xy*q.z*sin(a); b+=q.z*cos(a)${c ? '*length(q.xy)' : ''}; }
@@ -108,6 +108,7 @@ return; }
     const tick = t => {
       if (t === at) return; at = t; const was = renderer.getRenderTarget(); for (let c = 0; c < 3; c++) { const T = tiles[c]; waves[c].forEach((q, i) => { T.w[i].w = (q.p - q.w * t) % (2 * PI); }); renderer.setRenderTarget(T.t); renderer.render(T.quad, cam); } renderer.setRenderTarget(was);
     };
+    tick(0);   // the sea is drawn once out of sight, to get it ready, even where it is too far away to be kept moving
     /* p: the weather. c: the climate, whose sunK is the sun at the car; the sea works out its own shadows. A light breeze is always left, for no sea is quite still. */
     const blow = (p, c) => { X.open.value.set(c ? c.sunK / (1 - .94 * c.shade) : 1, c ? c.base.broken : 0); X.force.value = min(1.55, max(.5, .82 + (p.wind + p.gust * .5) * .042 - (p.fog > .004 ? .35 : 0))); };
     return { mat, tick, blow, hull: X.hull.value, dry: X.dry.value, skirt: X.skirt.value, shape: X.shape, span: X.span, level: (x, y, dep, t) => swell(x, y, dep, t, X.force.value), dispose() { for (const T of tiles) { T.t.dispose(); T.m.dispose(); } plane.dispose(); mat.dispose(); } };

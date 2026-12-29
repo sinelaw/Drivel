@@ -46,6 +46,7 @@
       const A = this.ctx = context(); this.spec = spec; this.pack = new Map(); const nodes = this.nodes = [];
       const out = this.out = A.createGain(); out.gain.value = 0; const comp = A.createDynamicsCompressor(); this.out.connect(comp); this.ears = A.createBiquadFilter(); this.ears.type = 'lowpass'; this.ears.frequency.value = 20000; comp.connect(this.ears);
       const lid = A.createWaveShaper(), C = new Float32Array(2049); for (let i = 0; i < 2049; i++) { const v = (i / 1024 - 1) * 2, m = Math.abs(v); C[i] = m < .7 ? v : Math.sign(v) * (.7 + .28 * Math.tanh((m - .7) / .28)); } lid.curve = C; const half = this.half = A.createGain(); half.gain.value = .5; this.ears.connect(half); half.connect(lid); lid.connect(A.destination);   // a close thunderclap bends instead of clipping
+      for (const n of [out, comp, this.ears]) { n.channelCount = 2; n.channelCountMode = 'explicit'; }   // always stereo: what sounds comes and goes between one channel and two, and a filter that changes over in the middle of a sound can click
       this.comp = comp;
       const gain = (to, v = 0) => { const g = A.createGain(); g.gain.value = v; g.connect(to); return g; }, filt = (type, f, q, to) => { const b = A.createBiquadFilter(); b.type = type; b.frequency.value = f; b.Q.value = q; b.connect(to); return b; };
       const loop = (buf, to) => { const s = A.createBufferSource(); s.buffer = buf; s.loop = true; s.connect(to); s.start(); nodes.push(s); return s; };
