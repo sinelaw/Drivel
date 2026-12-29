@@ -108,6 +108,7 @@ return; }
     const tick = t => {
       if (t === at) return; at = t; const was = renderer.getRenderTarget(); for (let c = 0; c < 3; c++) { const T = tiles[c]; waves[c].forEach((q, i) => { T.w[i].w = (q.p - q.w * t) % (2 * PI); }); renderer.setRenderTarget(T.t); renderer.render(T.quad, cam); } renderer.setRenderTarget(was);
     };
+    tick(0);   // the sea is drawn once out of sight, to get it ready, even where it is too far away to be kept moving
     /* p: the weather. c: the climate, whose sunK is the sun at the car; the sea works out its own shadows. A light breeze is always left, for no sea is quite still. */
     const blow = (p, c) => { X.open.value.set(c ? c.sunK / (1 - .94 * c.shade) : 1, c ? c.base.broken : 0); X.force.value = min(1.55, max(.5, .82 + (p.wind + p.gust * .5) * .042 - (p.fog > .004 ? .35 : 0))); };
     return { mat, tick, blow, hull: X.hull.value, dry: X.dry.value, skirt: X.skirt.value, shape: X.shape, span: X.span, level: (x, y, dep, t) => swell(x, y, dep, t, X.force.value), dispose() { for (const T of tiles) { T.t.dispose(); T.m.dispose(); } plane.dispose(); mat.dispose(); } };
