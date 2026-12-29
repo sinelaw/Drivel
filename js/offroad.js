@@ -10,13 +10,13 @@
 
    It only listens to the car, as engine.js does, and is one function for the same reason. Test: node test/offroad.js */
 (function (root) {
-  function make(G) {
+  function make() {
     const { exp, log, sin, cos, sqrt, PI, max, min, random } = Math;
     const BODY = 1100;                                                              // hertz: what the car's body lets in
     const PATCH = .12, TUSSOCK = .6;                                              // metres
     const GRASS = .017, STONE = .026;                                             // loudness for the square root of a kilowatt
     /* what rings: hertz, how sharply, cracks for each metre driven, share of the sound */
-    const SIZES = [[420, 1.1, 24, .55], [900, 1.2, 60, .60], [1700, 1.2, 150, .42], [3000, 1.1, 300, .22]], FLOOR = [[260, 5, .5, .05], [410, 6, .7, .04]];
+    const NAMES = ['grassL', 'stoneL', 'grassR', 'stoneR', 'v'], SIZES = [[420, 1.1, 24, .55], [900, 1.2, 60, .60], [1700, 1.2, 150, .42], [3000, 1.1, 300, .22]], FLOOR = [[260, 5, .5, .05], [410, 6, .7, .04]];
 
     /* One side of the car */
     class Side {
@@ -48,25 +48,27 @@
         }
       }
     }
-    G.OffRoad = class {
+    class OffRoad {
+      static get names() { return NAMES; }
+      /* What a car's wheels lose to the ground, in kilowatts: [grass left, stones left, grass right, stones right] */
+      static power(car) {
+        const P = [0, 0, 0, 0]; for (const w of car.w) if (w.g.surf >= 2) P[(w.side > 0 ? 0 : 2) + (w.g.surf === 3 ? 1 : 0)] += (w.g.crr * w.Fz * Math.abs(w.vx) + Math.hypot(w.Fx, w.Fy) * w.slide) / 1000; return P;
+      }
       constructor(o, sr) { this.side = [new Side(sr), new Side(sr)]; this.x = new Float32Array(128); this.y = new Float32Array(128); }
-      /* power lost to grass and to stones on the left, the same on the right, and the speed */
-      block(l, r, grassL, stoneL, grassR, stoneR, v) {
+      /* the inputs in the order of the names: power lost to grass and to stones on the left, the same on the right, and the speed */
+      block(l, r, [grassL, stoneL, grassR, stoneR, v]) {
         const n = l.length; if (this.x.length !== n) { this.x = new Float32Array(n); this.y = new Float32Array(n); } const { x, y } = this; x.fill(0); y.fill(0);
         this.side[0].block(x, grassL, stoneL, v); this.side[1].block(y, grassR, stoneR, v); for (let i = 0; i < n; i++) { l[i] = x[i] + .45 * y[i]; if (r) r[i] = y[i] + .45 * x[i]; }
       }
-    };
-    G.OffRoad.names = ['grassL', 'stoneL', 'grassR', 'stoneR', 'v'];
+    }
     if (typeof registerProcessor === 'function') registerProcessor('offroad', class extends AudioWorkletProcessor {
-      static get parameterDescriptors() { return [...G.OffRoad.names, 'run'].map(name => ({ name, defaultValue: 0, automationRate: 'k-rate' })); }
-      constructor() { super(); this.m = new G.OffRoad(null, sampleRate); this.on = true; this.port.onmessage = () => { this.on = false; }; }
-      process(_, [o], p) { if (p.run[0] > .5) this.m.block(o[0], o[1], ...G.OffRoad.names.map(k => p[k][0])); return this.on; }
+      static get parameterDescriptors() { return [...NAMES, 'run'].map(name => ({ name, defaultValue: 0, automationRate: 'k-rate' })); }
+      constructor() { super(); this.m = new OffRoad(null, sampleRate); this.on = true; this.port.onmessage = () => { this.on = false; }; }
+      /** method process(_: Float32Array[][], out: Float32Array[][], p: Dict<Float32Array>) => Boolean */
+      process(_, [o], p) { const at = k => { const v = p[k]; return v ? v[0] : 0; }; if (at('run') > .5) this.m.block(o[0], o[1], NAMES.map(at)); return this.on; }
     });
+    return OffRoad;
   }
-  make.text = '(' + make + ')(globalThis)'; root.makeOffRoad = make; make(root);
-  /* What a car's wheels lose to the ground, in kilowatts: [grass left, stones left, grass right, stones right] */
-  root.OffRoad.power = car => {
-    const P = [0, 0, 0, 0]; for (const w of car.w) if (w.g.surf >= 2) P[(w.side > 0 ? 0 : 2) + (w.g.surf === 3 ? 1 : 0)] += (w.g.crr * w.Fz * Math.abs(w.vx) + Math.hypot(w.Fx, w.Fy) * w.slide) / 1000; return P;
-  };
-  if (typeof module !== 'undefined') module.exports = { OffRoad: root.OffRoad };
+  const OffRoad = make();
+  root.OffRoad = OffRoad; root.makeOffRoad = make; if (typeof module !== 'undefined') module.exports = { OffRoad };
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -7,7 +7,7 @@
   class Race {
     /* size: 1 short, 2 medium, 3 long */
     constructor(T, field, size) {
-      this.T = T; this.field = field; this.phase = 'grid'; this.t = -COUNT; const n = field.cars.length; this.laps = T.endless ? 0 : LAPS[size]; this.course = null; this.start = 0; this.length = this.laps * T.length;
+      this.T = T; this.field = field; this.phase = 'grid'; this.t = -COUNT; const n = field.cars.length; this.laps = T.endless ? 0 : LAPS[size]; this.course = null; this.start = this.end = 0; this.length = this.laps * T.length;
       this.cars = field.all.map(e => ({ e, mine: e === field.player, s: null, m: 0, gone: 0, time: null, off: 0 })); field.race = this; field.going = false;
       if (T.endless) {
         this.start = ROW * n + LEAD; this.length = KM[size] * 1000; this.course = T.course(field.player.car, this.start + this.length + AFTER); this.end = this.start + this.length;

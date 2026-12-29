@@ -10,7 +10,7 @@
 
    Pressures are in pascals and turned into the game's units at the very end. One function, as engine.js. Test: node test/rain.js */
 (function (root) {
-  function make(G) {
+  function make() {
     const { exp, log, sin, cos, sqrt, PI, max, min, random, abs } = Math, RHO = 1.2, C = 343, Z = 4096, LEAST = .8;       // mm: smaller drops are too light to hear
     const SIZE = 14, HEAR = 5, EAR = 1.4;                                            // kinds of push; metres of ground listened to, and the height of the ear
     const TOP = 9.65, fall = D => TOP - 10.3 * exp(-.6 * D), kilos = D => 1000 * PI / 6 * (D / 1000) ** 3, PUSH = .5;   // m/s and kg for a width in mm; share of the time D / speed, on a wet road where the film gives way first
@@ -29,22 +29,22 @@
       out(l, r) { const n = l.length; for (let i = 0; i < n; i++) { const j = this.at + i & Z - 1; l[i] = this.l[j]; if (r) r[i] = this.r[j]; this.l[j] = this.r[j] = 0; } this.at = this.at + n & Z - 1; }
     }
 
-    class Ground extends Part {
+    class Ground {
       constructor(sr) {
-        super(sr); this.push = Array.from({ length: SIZE }, (_, i) => { const D = LEAST + (i + .5) * (5.5 - LEAST) / SIZE, a = PUSH * D / 1000 / fall(D) * sr, n = Math.ceil(a * 11), F = x => x <= 0 ? 0 : 1 - exp(-x / a) * (1 + x / a + x * x / (2 * a * a)), q = new Float32Array(n);
+        this.sr = sr; this.part = new Part(sr); this.push = Array.from({ length: SIZE }, (_, i) => { const D = LEAST + (i + .5) * (5.5 - LEAST) / SIZE, a = PUSH * D / 1000 / fall(D) * sr, n = Math.ceil(a * 11), F = x => x <= 0 ? 0 : 1 - exp(-x / a) * (1 + x / a + x * x / (2 * a * a)), q = new Float32Array(n);
           for (let k = 0; k < n; k++) q[k] = (F(k + 1) - 2 * F(k) + F(k - 1)) * sr * sr; return q; });                  // the change of the push from sample to sample, for a push that adds up to 1
       }
-      block(l, r, rain, pool) {
+      block(l, r, [rain, pool]) {
         const n = l.length; if (rain > .05) {
-          const L = slope(rain), far = log(1 + HEAR * HEAR / (EAR * EAR)); for (let k = this.due(MANY, n); k > 0; k--) {
+          const L = slope(rain), far = log(1 + HEAR * HEAR / (EAR * EAR)); for (let k = this.part.due(MANY, n); k > 0; k--) {
             if (!draw(L)) continue; const d2 = EAR * EAR * exp(far * random()), d = sqrt(d2), w = weigh(L, MANY, 1 / (PI * far * d2), 1, 0); if (!w) continue; const side = .5 + .5 * sin(2 * PI * random()) * sqrt(1 - EAR * EAR / d2), i = random() * n | 0;
-            const p = w * ROUGH * kilos(D) * v * EAR / (d2 * 2 * PI * C), a = this.push[min(SIZE - 1, (D - LEAST) / (5.5 - LEAST) * SIZE | 0)]; this.add(a, a, i, p * sqrt(2 * (1 - side)), p * sqrt(2 * side));
+            const p = w * ROUGH * kilos(D) * v * EAR / (d2 * 2 * PI * C), a = this.push[min(SIZE - 1, (D - LEAST) / (5.5 - LEAST) * SIZE | 0)]; this.part.add(a, a, i, p * sqrt(2 * (1 - side)), p * sqrt(2 * side));
             if (D > 1.5 && random() < pool * .1) this.bubble(i, .012 * D / d * sqrt(2 * (1 - side)), .012 * D / d * sqrt(2 * side));
           }
         }
-        this.out(l, r);
+        this.part.out(l, r);
       }
-      bubble(i, p, q) { const { sr } = this, f = 3260 / (.6 + 1.2 * random()), w = 2 * PI * f / sr, k = exp(-PI * f / 22 / sr), n = min(Z - 256, 7 * 22 / (PI * f) * sr | 0); let g = 1; for (let j = 0; j < n; j++, g *= k) { const y = sin(w * j) * g, o = this.at + i + j & Z - 1; this.l[o] += y * p; this.r[o] += y * q; } }
+      bubble(i, p, q) { const { sr, part } = this, f = 3260 / (.6 + 1.2 * random()), w = 2 * PI * f / sr, k = exp(-PI * f / 22 / sr), n = min(Z - 256, 7 * 22 / (PI * f) * sr | 0); let g = 1; for (let j = 0; j < n; j++, g *= k) { const y = sin(w * j) * g, o = part.at + i + j & Z - 1; part.l[o] += y * p; part.r[o] += y * q; } }
     }
 
     /* A sheet of a by b metres. bend: speed of sound in it times its thickness, m2/s. m: kg/m2. damp: share of its energy lost in each radian. bow: hertz that its curve adds.
@@ -65,25 +65,26 @@
         return T;
       };
     };
-    class Shell extends Part {
-      constructor(o, sr) { super(sr); this.o = o; this.sheets = [o.roof, o.screen].map(s => s && { s, T: [], make: sheet(sr, s, o.soft, o.room) }); }
+    class Shell {
+      constructor(o, sr) { this.part = new Part(sr); const plate = s => ({ s, T: [], make: sheet(sr, s, o.soft, o.room) }); this.roof = o.roof ? plate(o.roof) : null; this.screen = plate(o.screen); this.rake = o.screen.rake; }
       hit({ s, T, make }, rain, up, along, n) {
         if (T.length < 8) T.push(make());                                       // one a block, so that the audio thread never stalls
-        const L = slope(rain); for (let k = this.due(SOME, n); k > 0; k--) { if (!draw(L)) continue; const w = weigh(L, SOME, 1 / (s.a * s.b), up, along); if (!w) continue; const t = T[random() * T.length | 0], p = w * kilos(D) * v; this.add(t[0], t[1], random() * n | 0, p, p); }
+        const L = slope(rain); for (let k = this.part.due(SOME, n); k > 0; k--) { if (!draw(L)) continue; const w = weigh(L, SOME, 1 / (s.a * s.b), up, along); if (!w) continue; const t = T[random() * T.length | 0], p = w * kilos(D) * v; this.part.add(t[0], t[1], random() * n | 0, p, p); }
       }
-      block(l, r, rain, speed) { const n = l.length, [roof, screen] = this.sheets; if (rain > .05) { if (roof) this.hit(roof, rain, 1, 0, n); const a = screen.s.rake; this.hit(screen, rain, cos(a), abs(speed) * sin(a), n); } this.out(l, r); }
+      block(l, r, [rain, speed]) { const n = l.length, { roof, screen, rake: a } = this; if (rain > .05) { if (roof) this.hit(roof, rain, 1, 0, n); this.hit(screen, rain, cos(a), abs(speed) * sin(a), n); } this.part.out(l, r); }
     }
-    /* loud: game units for a pascal */
-    G.Rain = class {
-      constructor(o, sr) { this.m = o.part === 'ground' ? new Ground(sr) : new Shell(o, sr); this.loud = o.loud; }
-      block(l, r, a, b) { this.m.block(l, r, a, b); for (let i = 0; i < l.length; i++) { l[i] *= this.loud; if (r) r[i] *= this.loud; } }
-    };
+    /* loud: game units for a pascal. shell: the sheets of a car (see cabin.js) to hear the rain from inside it, null for the ground around it */
+    class Rain {
+      constructor(o, sr) { this.ground = o.shell ? null : new Ground(sr); this.shell = o.shell ? new Shell(o.shell, sr) : null; this.loud = o.loud; }
+      block(l, r, q) { this.ground?.block(l, r, q); this.shell?.block(l, r, q); for (let i = 0; i < l.length; i++) { l[i] *= this.loud; if (r) r[i] *= this.loud; } }
+    }
     if (typeof registerProcessor === 'function') registerProcessor('rain', class extends AudioWorkletProcessor {
       static get parameterDescriptors() { return ['rain', 'with', 'run'].map(name => ({ name, defaultValue: 0, automationRate: 'k-rate' })); }
-      constructor(o) { super(); this.m = new G.Rain(o.processorOptions, sampleRate); this.on = true; this.port.onmessage = () => { this.on = false; }; }
-      process(_, [o], p) { if (p.run[0] > .5) this.m.block(o[0], o[1], p.rain[0], p.with[0]); return this.on; }
+      constructor(o) { super(); this.m = new Rain(o.processorOptions, sampleRate); this.on = true; this.port.onmessage = () => { this.on = false; }; }
+      process(_, [o], p) { if (p.run[0] > .5) this.m.block(o[0], o[1], [p.rain[0], p.with[0]]); return this.on; }
     });
+    return Rain;
   }
-  make.text = '(' + make + ')(globalThis)'; root.makeRain = make; make(root);
-  if (typeof module !== 'undefined') module.exports = { Rain: root.Rain };
+  const Rain = make();
+  root.Rain = Rain; root.makeRain = make; if (typeof module !== 'undefined') module.exports = { Rain };
 })(typeof window !== 'undefined' ? window : globalThis);

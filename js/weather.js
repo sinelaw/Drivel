@@ -225,8 +225,8 @@
     constructor(s) {
       const X = this.x = s.ctx, { wind, far } = s.ways, sheets = Cabin.sheets(s.spec.cabin), n = X.createBufferSource(), b = X.createBiquadFilter(), g = X.createGain(); this.s = s;
       n.buffer = s.noise; n.loop = true; n.playbackRate.value = .5; b.type = 'bandpass'; b.frequency.value = 260; b.Q.value = 1.6; g.gain.value = 0; n.connect(b); b.connect(g); g.connect(wind.in); n.start(0, random()); s.nodes.push(n); this.wind = { g: g.gain, f: b.frequency };
-      const rain = (o, to) => { o.loud = LOUDRAIN; return s.model('rain', () => new Rain(o, X.sampleRate), o, ['rain', 'with'], { rain: .1 }, to); }; this.skin = X.createGain(); this.skin.gain.value = 0; this.skin.connect(s.out);
-      this.ground = rain({ part: 'ground' }, far.in); this.shell = rain({ part: 'shell', ...sheets }, this.skin); this.open = s.spec.cabin.gap > .1;
+      const rain = (shell, to) => { const o = { loud: LOUDRAIN, shell }; return s.model('rain', () => new Rain(o, X.sampleRate), o, ['rain', 'with'], { rain: .1 }, to); }; this.skin = X.createGain(); this.skin.gain.value = 0; this.skin.connect(s.out);
+      this.ground = rain(null, far.in); this.shell = rain(sheets, this.skin); this.open = s.spec.cabin.gap > .1;
     }
     update(c, sky, v, inside) {
       const t = this.x.currentTime, S = (p, q, k = .15) => p.setTargetAtTime(q, t, k), p = c.p, air = max(0, c.gust - 3), mm = 28 * p.rain ** 1.4, s = this.s;   // 12 mm an hour in rain, 28 in a storm. Only what can be heard is worked out: outside the drumming is far off, and under a roof it drowns the ground

@@ -10,7 +10,7 @@
    It only listens to the car: revs, throttle, boost and ignition cuts come from physics.js and nothing goes back.
    SI units. The whole file is one function so that audio.js can hand its text to the audio thread. */
 (function (root) {
-  function make(G) {
+  function make() {
     const P0 = 101325, R = 287, g = 1.35, N = 1440, { sqrt, min, max, abs, sin, cos, exp, PI, floor, random } = Math, JET = 3.2e3, disc = d => PI * d * d / 4;
     const bump = x => x <= 0 || x >= 1 ? 0 : min(1, 1.35 * sin(PI * x) ** 2), wrap = d => ((d % 720) + 720) % 720;
 
@@ -142,7 +142,7 @@
         const net = this.mc - this.mv - this.md; this.still += (net - this.still) * 20 * dt; this.puff = net - this.still;   // what the mouth of the intake feels of all this
       }
       /* fill one block, gliding to the new revs. Quiet and loud are brought closer together, as an ear or a small speaker needs, but slowly: turned up during a gear change, the first beat after it would come as a bang */
-      block(l, r, rpm, load, boost, cut, spin = 0) {
+      block(l, r, [rpm, load, boost, cut, spin]) {
         const n = l.length, r0 = this.rpm, e = this.e; rpm = max(150, rpm || 0); if (e.carb && cut > .5) load = cut = 0;   /* an old car's driver lifts to change gear; nothing cuts the spark */
         this.load += (load - this.load) * (1 - exp(-n * this.dt / .045));   // the throttle plate takes a moment to swing; shut in an instant, the air in the intake would hit it like a hammer
         this.boost = boost; this.cut = cut; this.spin = max(0, spin); this.flowSum = this.heatSum = 0; this.rpmNow = rpm; this.tune(); let E = 0; const g0 = this.lift || 0, K1 = this.Kt, U1 = this.Up; if (this.K0 === undefined) { this.K0 = K1; this.U0 = U1; } const K0 = this.K0, U0 = this.U0; this.K0 = K1; this.U0 = U1; const g1 = this.lift = (this.age = min(1, (this.age || 0) + n * this.dt * 2)) ** 3 * this.e.gain / this.level ** .5;   // fades in while the pipes fill
@@ -155,20 +155,19 @@
     const M = 8, H = Float32Array.from({ length: 2 * M }, (_, i) => { const x = i - M + .5; return sin(PI * x) / (PI * x) * cos(PI * x / (2 * M + 1)) ** 2; });
     class Voice {
       constructor(e, sr) { this.m = new Engine(e, sr / 2); this.h = [0, 0].map(() => new Float32Array(64 + 2 * M)); }
-      block(l, r, ...q) {
+      block(l, r, q) {
         const n = l.length / 2, h = this.h; for (const b of h) { if (b.length < n + 2 * M) return; b.copyWithin(0, n, n + 2 * M); }
-        this.m.block(h[0].subarray(2 * M, 2 * M + n), h[1].subarray(2 * M, 2 * M + n), ...q);
+        this.m.block(h[0].subarray(2 * M, 2 * M + n), h[1].subarray(2 * M, 2 * M + n), q);
         [l, r].forEach((o, k) => { if (!o) return; const b = h[k]; for (let i = 0; i < n; i++) { let y = 0; for (let j = 0; j < 2 * M; j++) y += H[j] * b[i + j + 1]; o[2 * i] = b[i + M]; o[2 * i + 1] = y; } });
       }
     }
-    G.Voice = Voice;
     if (typeof registerProcessor === 'function') registerProcessor('engine', class extends AudioWorkletProcessor {
       static get parameterDescriptors() { return ['rpm', 'load', 'boost', 'cut', 'spin', 'run'].map(name => ({ name, defaultValue: 0, automationRate: 'k-rate' })); }
       constructor(o) { super(); this.m = new Voice(o.processorOptions, sampleRate); this.on = true; this.port.onmessage = () => { this.on = false; }; }
-      process(_, [o], p) { if (p.run[0] > .5) this.m.block(o[0], o[1], p.rpm[0], p.load[0], p.boost[0], p.cut[0], p.spin[0]); return this.on; }
+      process(_, [o], p) { if (p.run[0] > .5) this.m.block(o[0], o[1], [p.rpm[0], p.load[0], p.boost[0], p.cut[0], p.spin[0]]); return this.on; }
     });
-    G.Engine = Engine; return Engine;
+    return { Engine, Voice };
   }
-  make.text = '(' + make + ')(globalThis)'; root.makeEngine = make; make(root);
-  if (typeof module !== 'undefined') module.exports = { Engine: root.Engine, Voice: root.Voice };
+  const { Engine, Voice } = make();
+  root.Engine = Engine; root.Voice = Voice; root.makeEngine = make; if (typeof module !== 'undefined') module.exports = { Engine, Voice };
 })(typeof window !== 'undefined' ? window : globalThis);
