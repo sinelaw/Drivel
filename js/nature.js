@@ -103,7 +103,7 @@
   }
 
   const LAKE = { x: 415, y: -325, rx: 165, ry: 130, z: 7.6 };
-  const setLake = q => Object.assign(LAKE, { x: 415, y: -325, rx: 165, ry: 130, z: 7.6, ...q });     // each circuit has its own lake
+  const setLake = q => Object.assign(LAKE, q ?? { x: 415, y: -325, rx: 165, ry: 130, z: 7.6 });     // each circuit has its own lake
   const lakeD = (x, y, noise) => hypot((x - LAKE.x) / LAKE.rx, (y - LAKE.y) / LAKE.ry) * (0.86 + 0.28 * noise(x / 70 + 9, y / 70));
 
   /* mountain height, rising out of the country around the circuit */
@@ -185,7 +185,7 @@
     }
     draw(scene, camera, sky) {
       const r = this.r, alpha = r.getClearAlpha(), look = camera.getWorldDirection(this.dir), k = max(0, SUN.dot(look)), B = this.size(), { w, h } = B; this.lens.value.w = w / h;
-      r.getClearColor(this.old); this.haze.setRGB(lerp(0.60, 0.84, k), lerp(0.66, 0.80, k), lerp(0.74, 0.75, k)); if (sky.haze) this.haze.lerp(sky.haze, sky.mixH);
+      r.getClearColor(this.old); this.haze.setRGB(lerp(0.60, 0.84, k), lerp(0.66, 0.80, k), lerp(0.74, 0.75, k)); const air = sky.haze; if (air) this.haze.lerp(air, sky.mixH);
       r.setClearColor(this.haze, 1); r.setRenderTarget(B.frame); r.render(scene, camera); r.setRenderTarget(null); r.setClearColor(this.old, alpha);
       if (!this.on) { this.copy.run(B.frame.texture, null, 0, 0); return; }
       const v = this.v.copy(SUN).multiplyScalar(1000).add(camera.position).project(camera), front = SUN.dot(look) > 0.05, x = v.x / 2 + 0.5, y = v.y / 2 + 0.5, off = max(abs(v.x), abs(v.y)), S = this.sun.value; S.set(x, y, front ? (1 - smooth(1.0, 1.7, off)) * sky.rays : 0, w / h);

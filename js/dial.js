@@ -40,7 +40,7 @@
      o: x, y (g to the right and forwards), z (g into the seat), all, peak, state 0 to 2: copper when it starts to cost sight, garnet when sight is going. W by W * 0.61 */
   function gees(g, W, o) {
     const H = W * 0.61, r = H * 0.40, cx = r + W * 0.045, cy = H * 0.5, lx = W * 0.625, top = H * 0.12, foot = H * 0.88, at = v => foot - (foot - top) * clampG((v + 1) / 9), hue = [col('ivory'), col('copper'), col('garnet-lit')][o.state]; g.clearRect(0, 0, W, H);
-    g.fillStyle = alpha(col('leather-deep'), 0.5); g.beginPath(); if (g.roundRect) g.roundRect(0, 0, W, H, W * 0.042); else g.rect(0, 0, W, H); g.fill(); ink(g, W * 0.014);
+    g.fillStyle = alpha(col('leather-deep'), 0.5); g.beginPath(); if ('roundRect' in g) g.roundRect(0, 0, W, H, W * 0.042); else g.rect(0, 0, W, H); g.fill(); ink(g, W * 0.014);
     g.strokeStyle = alpha(col('nickel'), 0.75); g.lineWidth = W * 0.007; g.beginPath(); g.arc(cx, cy, r, 0, 7); g.stroke(); g.strokeStyle = alpha(col('nickel'), 0.45); g.beginPath(); g.arc(cx, cy, r / 2, 0, 7); g.moveTo(cx - r, cy); g.lineTo(cx + r, cy); g.moveTo(cx, cy - r); g.lineTo(cx, cy + r); g.stroke();
     const d = Math.hypot(o.x, o.y), k = r / 2 * (d > 2 ? 2 / d : 1); g.fillStyle = d > 2 ? col('garnet-lit') : col('enamel'); g.beginPath(); g.arc(cx + o.x * k, cy - o.y * k, W * 0.024, 0, 7); g.fill();
     g.strokeStyle = col('ivory'); g.beginPath(); g.moveTo(lx, top); g.lineTo(lx, foot); for (let v = -1; v <= 8; v++) { g.moveTo(lx, at(v)); g.lineTo(lx - W * (v % 4 === 0 ? 0.045 : 0.022), at(v)); } g.stroke();

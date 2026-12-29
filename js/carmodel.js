@@ -101,7 +101,7 @@
     const under = new THREE.Mesh(G, new THREE.MeshBasicMaterial({ map: tex, vertexColors: true, transparent: true, depthWrite: false, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -5, polygonOffsetUnits: -5 })); under.frustumCulled = false; under.renderOrder = 2; g.add(under);
     /* The darkness where the body keeps daylight off the ground. It lies on the ground, whatever way up the car is, and fades as the car leaves it. The shadow the sun casts is separate.
        The mesh rides in the car's group, so each point found on the ground is turned back into the car's frame. */
-    const H = s.hgt - .13, up = (s.hgt + .13) / 2 - cg, mid = X(L / 2), gr0 = { z: 0, nx: 0, ny: 0, nz: 1, mu: 1, crr: 0, surf: 0, rib: false, h: 0 }, SLOT = 12;
+    const H = s.hgt - .13, up = (s.hgt + .13) / 2 - cg, mid = X(L / 2), gr0 = { z: 0, nx: 0, ny: 0, nz: 1, mu: 1, crr: 0, surf: 0, rib: false, hole: false, h: 0 }, SLOT = 12;
     const shade = car => {
       const R = car.R, p = car.p, c0 = p[0] + R[0] * mid + R[2] * up, c1 = p[1] + R[3] * mid + R[5] * up, c2 = p[2] + R[6] * mid + R[8] * up; car.ground(c0, c1, SLOT, gr0, c2); const n0 = gr0.nx, n1 = gr0.ny, n2 = gr0.nz, rib = gr0.rib;
       const fn = R[0] * n0 + R[3] * n1 + R[6] * n2, ln = R[1] * n0 + R[4] * n1 + R[7] * n2, un = R[2] * n0 + R[5] * n1 + R[8] * n2, high = gr0.rib ? gr0.h : (c2 - gr0.z) * n2, low = high - (abs(fn) * L + abs(ln) * s.wid + abs(un) * H) / 2;      // the lowest the bodywork reaches

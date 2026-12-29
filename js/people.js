@@ -67,7 +67,7 @@
   /** type Person = { x: Number, y: Number, z: Number, a: Number, c: Number, k: Number, sit: Boolean, shade: Number, t: Number, ph: Number, sp: Number, s: Number, w: Number, on: Boolean, look: Number | Null, size: BufferAttribute | Null, i: Number } */
 
   function make(o) {
-    const { scene, renderer, T, low, land } = o, U = o.U, COVER = Nature.COVER, HEAD = `uniform float wet,dens;varying vec3 vRel;${Nature.AIR}`, END = '\n#include <tonemapping_fragment>\n#include <colorspace_fragment>\n}', FOGGED = 'c*=lightAt(vRel);c*=1.+beam(vRel)*2.2/(.25+dimA.g*2.);c=mix(c,airCol(v,wet),airAmt(vRel,cameraPosition.y,dens));c=veil(c,vRel);';
+    const { scene, T, low, land } = o, renderer /*: Renderer */ = o.renderer, U = o.U, COVER = Nature.COVER, HEAD = `uniform float wet,dens;varying vec3 vRel;${Nature.AIR}`, END = '\n#include <tonemapping_fragment>\n#include <colorspace_fragment>\n}', FOGGED = 'c*=lightAt(vRel);c*=1.+beam(vRel)*2.2/(.25+dimA.g*2.);c=mix(c,airCol(v,wet),airAmt(vRel,cameraPosition.y,dens));c=veil(c,vRel);';
     const D = PeopleData; const CAP = low ? 16 : 34, NEAR = low ? 25 : 32, raw = Uint8Array.from(atob(D.geo), c => c.charCodeAt(0)).buffer, group = new THREE.Group(); scene.add(group);
 
     /* where everyone is: { x, y, z in three.js axes, a: the way they face, c: who, k: which of their poses } */

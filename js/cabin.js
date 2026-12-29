@@ -30,7 +30,7 @@
     steel: { a: 1.15, b: 1.05, bend: 3.7, m: 7, damp: .09, bow: 110, lining: 420 }, bare: { a: 1.15, b: 1.05, bend: 3.7, m: 5.6, damp: .05, bow: 110, lining: 4000 },
     carbon: { a: 1.05, b: .9, bend: 9, m: 3.2, damp: .06, bow: 130, lining: 900 }, canvas: { a: .8, b: .8, bend: .6, m: 1.6, damp: .35, bow: 40, lining: 1500 }
   };
-  const sheets = c => ({ soft: c.soft + c.gap, room: c.room, rake: c.rake * PI / 180, roof: ROOFS[c.roof] || null, screen: { a: c.screen[0], b: c.screen[1], bend: 5.2 * c.glass[1], m: 2.5 * c.glass[1], damp: .06, bow: 20, lining: 6000 } });
+  const sheets = c => ({ soft: c.soft + c.gap, room: c.room, rake: c.rake * PI / 180, roof: ROOFS[`${c.roof}`] || null, screen: { a: c.screen[0], b: c.screen[1], bend: 5.2 * c.glass[1], m: 2.5 * c.glass[1], damp: .06, bow: 20, lining: 6000 } });
   const Cabin = { KINDS: Object.keys(KINDS), curve, filter, sheets };
   root.Cabin = Cabin; if (typeof module !== 'undefined') module.exports = Cabin;
 })(typeof window !== 'undefined' ? window : globalThis);

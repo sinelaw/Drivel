@@ -72,7 +72,7 @@
     set(kind, T, seed) {
       this.T = T; this.type = TYPES[kind] ? kind : 'clear'; this.near = []; this.now = this.type; this.shade = 0; this.toward = 2.2; const place = this.type === 'mixed'; this.base = this.p = place ? FAIR : type(this.type).p;
       if (place) {
-        const i = T && T.net ? floor(T.net.start / T.ds) : 0, h = T ? Math.atan2(T.ty[i], T.tx[i]) : 0; this.seed = seed; this.from = T ? [T.x[i], T.y[i]] : [0, 0]; this.low = T ? T.z[0] : 0; this.map.clear(); this.dry = 0; this.was = this.from; this.since = this.t; this.toward = h + PI + (this.hash(1, 2) - .5) * .7; this.pace = T && T.endless ? 3 : 13;
+        const net = T ? T.net : null, i = T && net ? floor(net.start / T.ds) : 0, h = T ? Math.atan2(T.ty[i], T.tx[i]) : 0; this.seed = seed; this.from = T ? [T.x[i], T.y[i]] : [0, 0]; this.low = T ? T.z[0] : 0; this.map.clear(); this.dry = 0; this.was = this.from; this.since = this.t; this.toward = h + PI + (this.hash(1, 2) - .5) * .7; this.pace = T && T.endless ? 3 : 13;
         const s = Math.atan2(SUNY, SUNX), d = Math.atan2(sin(h - s), cos(h - s)); this.ahead = abs(d) < .56 ? s + (d < 0 ? -.56 : .56) : h + (this.hash(3, 4) - .5) * .3; this.now = 'clear'; this.place(this.from[0], this.from[1], T ? T.z[i] : 0, 0);
       }
       this.blow();

@@ -2,7 +2,7 @@
 (function () {
   const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
   const LOUD = .006;                                                            // of a sliding tyre, for a metre a second of rubber
-  const ENGINE = ['rpm', 'load', 'boost', 'cut', 'spin'], voice = E => ({ cyl: E.cyl, idle: E.idle, redline: E.redline, ...E.sound });
+  const ENGINE = ['rpm', 'load', 'boost', 'cut', 'spin'], voice = E => ({ cyl: E.cyl, idle: E.idle, redline: E.redline, sound: E.sound });
 
   /* The page has one audio context, and hands the models' own source to its audio thread once, by whichever route the page's rules allow */
   let ctx /*: AudioContext<Number> | Null */ = null, loaded /*: Promise<Undefined> | Null */ = null;
@@ -64,7 +64,7 @@
     }
     model(name, make, options, names, time, to) { const m = run(this.ctx, name, make, options, names, time, to); this.models.push(m); return m; }
     /* The sea sounds right at the ear, so nothing muffles it. Made when the car first comes near the sea */
-    soak() { const R = this.ctx.sampleRate; this.sea = this.model('gurgle', () => { const m = new Gurgle(null, R); return (l, r, q) => m.block(l, r, q); }, {}, Gurgle.names, { slam: .004, air: .05 }, this.wet); }
+    soak() { const R = this.ctx.sampleRate, m = run(this.ctx, 'gurgle', () => { const m = new Gurgle(null, R); return (l, r, q) => m.block(l, r, q); }, {}, Gurgle.names, { slam: .004, air: .05 }, this.wet); this.sea = m; this.models.push(m); }
     /* The ear moves into the car, or out of it, and gets used to a third of the difference in loudness */
     enter(inside) {
       if (inside === this.inside) return; this.inside = inside; const A = this.ctx, t = A.currentTime, to = (g, v) => g.gain.setTargetAtTime(v, t, 0.04);
@@ -72,7 +72,7 @@
     }
     /* drowned: how far under water the ear is, 0 to 1. Water shuts out the air's treble, and a closed cabin below the surface much the same */
     update(car, dt, live, loss = 0, inside = false, drowned = 0) {
-      const A = this.ctx, t = A.currentTime, S = (p, v, k = 0.03) => p.setTargetAtTime(v, t, k), v = Math.abs(car.vb[0]), dct = car.spec.engine.sound.retard;
+      const A = this.ctx, t = A.currentTime, S = (p, v, k = 0.03) => p.setTargetAtTime(v, t, k), v = Math.abs(car.vb[0]), dct = car.spec.engine.sound.retard ?? false;
       S(this.out.gain, live ? 0.8 - 0.55 * loss : 0, 0.08); S(this.ears.frequency, 20000 * 0.015 ** Math.min(1, loss + drowned * 0.95), 0.06); if (car.sea && car.p[2] < 15 && !this.sea) this.soak(); S(this.wet.gain, live ? 0.8 - 0.6 * loss : 0, 0.05); for (const m of this.models) m.set('run', live ? 1 : 0); if (!live) { for (const p of this.pack.values()) { p.M.set('run', 0); p.gain.gain.setTargetAtTime(0, t, 0.05); p.on = false; } return; } if (car.hull.dead && car.rpm < 60) this.eng.set('run', 0); this.enter(inside);
       const late = dct && (car.launching || car.shiftT > 0 && car.nextGear > car.gear && car.shiftT < 0.65 * car.spec.shift);   // the torque is cut with the spark, not the throttle
       this.eng.set('rpm', car.rpm); this.eng.set('load', late || car.cut > 0 ? car.air : car.load || 0); this.eng.set('cut', late || car.cut > 0 ? 1 : 0); this.eng.set('boost', car.boost); this.eng.set('spin', car.spin);

@@ -49,7 +49,7 @@
     const S = []; for (let i = 0; i < T.N; i += 9) S.push(i);
     const mount = Nature.mount(noise), wood = (x, y) => fbm(x / 130 + 3, y / 130);
     /* a corkscrew stands on level ground: how far a point is outside the ground it covers */
-    const plots = T.loops.filter(q => q.lean).map(q => { const o = T.RB[q.a].p, t = q.ea, l = [-t[1], t[0]], B = [1e9, -1e9, 1e9, -1e9]; for (let i = q.a; i <= q.b; i++) { const x = T.RB[i].p[0] - o[0], y = T.RB[i].p[1] - o[1], a = x * t[0] + y * t[1], b = x * l[0] + y * l[1]; B[0] = min(B[0], a); B[1] = max(B[1], a); B[2] = min(B[2], b); B[3] = max(B[3], b); } return { z: q.base - 1.2, off: (x, y) => { x -= o[0]; y -= o[1]; const a = x * t[0] + y * t[1], b = x * l[0] + y * l[1]; return hypot(max(0, B[0] - a, a - B[1]), max(0, B[2] - b, b - B[3])); } }; });
+    const plots = T.loops.filter(q => q.lean > 0).map(q => { const o = T.RB[q.a].p, t = q.ea, l = [-t[1], t[0]], B = [1e9, -1e9, 1e9, -1e9]; for (let i = q.a; i <= q.b; i++) { const x = T.RB[i].p[0] - o[0], y = T.RB[i].p[1] - o[1], a = x * t[0] + y * t[1], b = x * l[0] + y * l[1]; B[0] = min(B[0], a); B[1] = max(B[1], a); B[2] = min(B[2], b); B[3] = max(B[3], b); } return { z: q.base - 1.2, off: (x, y) => { x -= o[0]; y -= o[1]; const a = x * t[0] + y * t[1], b = x * l[0] + y * l[1]; return hypot(max(0, B[0] - a, a - B[1]), max(0, B[2] - b, b - B[3])); } }; });
     const land = (x, y) => {
       let b = 1e9, bi = 0, ws = 0, zs = 0;
       for (const i of S) { const d2 = (x - T.x[i]) ** 2 + (y - T.y[i]) ** 2; if (d2 < b) { b = d2; bi = i; } const w = 1 / (d2 * d2 + 1e4); ws += w; zs += w * T.z[i]; }
@@ -182,7 +182,7 @@
 
   /* The big jump: a ramp and a landing between concrete walls, nineteen buses side by side in the gap, and the road round it for slow cars */
   function leap(T, ring, j, W, strip /*: Strip */, pos, inst /*: Inst */, deck, shellM, tubeM) {
-    const N = T.N, B = 6.1, at = (x, d, h) => { const f = j.lip + x / T.ds, i = floor(f), u = f - i, a = pos((i + N) % N, d, T.z[(i + N) % N]), b = pos((i + 1 + N) % N, d, T.z[(i + 1 + N) % N]); return [0, 1, 2].map(k => lerp(a[k], b[k], u) + (k === 2 ? h : 0)); }, base = x => at(x, 0, 0)[2], up = x => ring.lane(x, base(x)), CONC = [0.36, 0.355, 0.335], BLACK = [0.02, 0.02, 0.02], YEL = [0.72, 0.44, 0.02];
+    const N = T.N, B = 6.1, at = (x, d, h) => { const f = j.lip + x / T.ds, i = floor(f), u = f - i, a = pos((i + N) % N, d, T.z[(i + N) % N]), b = pos((i + 1 + N) % N, d, T.z[(i + 1 + N) % N]); return [0, 1, 2].map(k => lerp(a[k], b[k], u) + (k === 2 ? h : 0)); }, base = x => at(x, 0, 0)[2], up = x => ring.lane(x, base(x), false), CONC = [0.36, 0.355, 0.335], BLACK = [0.02, 0.02, 0.02], YEL = [0.72, 0.44, 0.02];
     const flat = deck.clone(); flat.polygonOffset = true; flat.polygonOffsetFactor = -2; flat.polygonOffsetUnits = -2; const posts /*: Thing[] */ = [];
     for (const [x0, x1] of [[-j.up, -0.001], [j.gap + 0.001, j.gap + j.down]]) {
       const rows = round2(x1 - x0), X = r => x0 + (x1 - x0) * r / rows, end = x0 < 0 ? x1 : x0;
@@ -255,7 +255,7 @@
       const COL = [[0.45, 0.03, 0.02], [0.62, 0.61, 0.57], [0.03, 0.09, 0.17], [0.10, 0.11, 0.12], [0.05, 0.15, 0.09], [0.35, 0.37, 0.39], [0.50, 0.27, 0.05]], put /*: [Number[], Number, Number[], Number][] */ = [];
       for (const j of T.jumps) { if (j.big) continue; const n = floor(j.gap / 1.95), rows = floor((2 * T.wl[j.lip]) / 4.75); for (let k = 0; k < n; k++) for (let r = 0; r < rows; r++) { const s = (k + 0.5) * j.gap / n / T.ds, i = (j.lip + floor(s)) % N, u = s - floor(s), d = (r - (rows - 1) / 2) * 4.7 + (noise(k * 7.3, r * 5.1 + j.k) - .5) * .25, a = pos(i, d, T.z[i]), b = pos(i + 1, d, T.z[(i + 1) % N]); put.push([[0, 1, 2].map(c => lerp(a[c], b[c], u)), atan2(T.ty[i], T.tx[i]) + PI / 2 + ((k + r) % 3 ? 0 : PI), COL[(k * 3 + r * 2 + j.k) % 7], (j.h - 0.3) / 1.24]); } }
       const m = new THREE.InstancedMesh(geo, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.28, metalness: 0.15, side: THREE.DoubleSide, envMapIntensity: 0.9 }), put.length), Q = new THREE.Quaternion(), K = new THREE.Color(); put.forEach(([p, y, c, h], i) => { m.setMatrixAt(i, M4.compose(V3(p), Q.setFromAxisAngle(new THREE.Vector3(0, 0, 1), y), new THREE.Vector3(1, 1, h))); m.setColorAt(i, K.setRGB(c[0], c[1], c[2])); }); m.castShadow = m.receiveShadow = true; m.computeBoundingSphere(); W.add(m); }
-    if (ring.big) leap(T, ring, ring.big, W, strip, pos, inst, deck, shellM, tubeM);
+    const big = ring.big; if (big) leap(T, ring, big, W, strip, pos, inst, deck, shellM, tubeM);
     /* catch fence */
     const { c: fc, g: f } = Nature.paper(64, 64); f.strokeStyle = '#d5d8da'; f.lineWidth = 3; f.beginPath(); f.moveTo(0, 0); f.lineTo(64, 64); f.moveTo(64, 0); f.lineTo(0, 64); f.stroke(); const ft = new THREE.CanvasTexture(fc); ft.wrapS = ft.wrapT = THREE.RepeatWrapping; ft.anisotropy = 4; const fence = new THREE.MeshLambertMaterial({ map: ft, transparent: true, depthWrite: false, side: THREE.DoubleSide, opacity: 0.55 }), poles /*: Thing[] */ = [];
     for (const s of [-1, 1]) { strip(N, 2, (r, c) => { const i = r % N, w = (s > 0 ? T.wl[i] : T.wr[i]) + 0.3, z = T.vis(i, 0, s * w); return { p: pos(i, s * w, z + (c ? 4.6 : 1.0)), u: [r * T.ds * 4, c * 14], skip: T.jn[i] === 0 }; }, fence, false).renderOrder = 2; for (let i = 0; i < N; i += 3) if (T.jn[i]) { const w = (s > 0 ? T.wl[i] : T.wr[i]) + 0.34; poles.push({ p: pos(i, s * w, T.vis(i, 0, s * w) + 2.3) }); } }
@@ -265,15 +265,16 @@
   /* Rubber left on the road, and smoke, dust and spray */
   class Marks {
     last /*: (Number[] | Null)[] */ = [none(), none(), none(), none()];
-    constructor(W, n = 1600) { this.n = n; this.k = 0; this.dirty = false; const g = new THREE.BufferGeometry(); this.P = new Float32Array(n * 12); this.C = new Float32Array(n * 16); this.at = [new THREE.BufferAttribute(this.P, 3), new THREE.BufferAttribute(this.C, 4)]; const I = []; for (let i = 0; i < n; i++) I.push(i * 4, i * 4 + 1, i * 4 + 2, i * 4 + 2, i * 4 + 1, i * 4 + 3); g.setAttribute('position', this.at[0]); g.setAttribute('color', this.at[1]); g.setIndex(I); const m = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, depthWrite: false, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 })); m.frustumCulled = false; m.renderOrder = 1; W.add(m); }
-    add(w, x, y, z, dx, dy, width, a, col) {
+    constructor(W) { const n = 1600; this.n = n; this.k = 0; this.dirty = false; const g = new THREE.BufferGeometry(); this.P = new Float32Array(n * 12); this.C = new Float32Array(n * 16); this.at = [new THREE.BufferAttribute(this.P, 3), new THREE.BufferAttribute(this.C, 4)]; const I = []; for (let i = 0; i < n; i++) I.push(i * 4, i * 4 + 1, i * 4 + 2, i * 4 + 2, i * 4 + 1, i * 4 + 3); g.setAttribute('position', this.at[0]); g.setAttribute('color', this.at[1]); g.setIndex(I); const m = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, depthWrite: false, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 })); m.frustumCulled = false; m.renderOrder = 1; W.add(m); }
+    add(w, x, y, z, dx, dy, width, a, col /*: Number[] */) {
       const L = this.last[w]; if (a < 0.03) { this.last[w] = null; return; } const nx = -dy * width / 2, ny = dx * width / 2, cur = [x + nx, y + ny, z, x - nx, y - ny, z, a, x, y]; if (!L) { this.last[w] = cur; return; } if (hypot(x - L[7], y - L[8]) < 0.22) return;
       if (hypot(x - L[7], y - L[8]) < 6) { const k = this.k; this.P.set([L[0], L[1], L[2], L[3], L[4], L[5], cur[0], cur[1], cur[2], cur[3], cur[4], cur[5]], k * 12); for (let j = 0; j < 4; j++) { this.C.set(col, (k * 4 + j) * 4); this.C[(k * 4 + j) * 4 + 3] = j < 2 ? L[6] : a; } this.k = (k + 1) % this.n; this.dirty = true; } this.last[w] = cur;
     }
     flush() { if (this.dirty) { for (const a of this.at) a.needsUpdate = true; this.dirty = false; } }
   }
   class Puffs {
-    constructor(W, n = 220) {
+    constructor(W) {
+      const n = 220;
       this.n = n; this.k = 0; this.L = Array.from({ length: n }, () => ({ t: 9, life: 1, p: [0, 0, -99], v: [0, 0, 0], s: 1, a: 0, c: [1, 1, 1] })); const g = new THREE.BufferGeometry(); this.P = new Float32Array(n * 3); this.D = new Float32Array(n * 2); this.C = new Float32Array(n * 3);
       this.at = [new THREE.BufferAttribute(this.P, 3), new THREE.BufferAttribute(this.D, 2), new THREE.BufferAttribute(this.C, 3)]; g.setAttribute('position', this.at[0]); g.setAttribute('dat', this.at[1]); g.setAttribute('col', this.at[2]);
       this.mat = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, uniforms: { h: { value: 800 } }, vertexShader: 'attribute vec2 dat;attribute vec3 col;varying vec3 c;varying float a;uniform float h;void main(){c=col;a=dat.y;vec4 m=modelViewMatrix*vec4(position,1.);gl_Position=projectionMatrix*m;gl_PointSize=min(dat.x*h/max(-m.z,.6),420.);}', fragmentShader: 'varying vec3 c;varying float a;void main(){vec2 p=gl_PointCoord*2.-1.;float r=dot(p,p);if(r>1.)discard;gl_FragColor=vec4(c,a*(1.-r)*(1.-r));\n#include <tonemapping_fragment>\n#include <colorspace_fragment>\n}' });

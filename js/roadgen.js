@@ -41,7 +41,6 @@
   const some = x => x;
   /** function none<a>() => a | Null */
   const none = () => null;
-  /** function doubles(n: Number) => Float32Array | Float64Array */
   const doubles = n => new Float64Array(n);
   const newLine = () => ({ M: 0, off: [], x: [], y: [], z: [], k: [], seg: [], mu: [], at: [], turns: [], bad: 0 }), columns = l => [l.off, l.x, l.y, l.z, l.k, l.seg, l.mu];
 
@@ -97,7 +96,7 @@
     const vacant = n => { const L /*: (Run | Null)[] */ = []; for (let b = 0; b < n; b++) L.push(null); return L; }; let owner = vacant(cap / BK), done = new Uint8Array(cap / BK);                       // the run a block belongs to; whether its sides are known (1) and its rails (2)
     const take = n => {                                                                                  // n blocks in a row
       let r = 0; for (let b = 0; b < owner.length; b++) { r = owner[b] ? 0 : r + 1; if (r === n) return b - n + 1; }
-      const more = (a, m) => { const b = new Float32Array(m); b.set(a); return b; }, far = (a /*: Float32Array | Float64Array */) => { const b = doubles(cap); for (let i = 0; i < a.length; i++) b[i] = a[i]; return b; }, small = a => { const b = B8(); b.set(a); return b; }; owner = owner.concat(vacant(cap / BK)); cap *= 2;
+      const more = (a, m) => { const b = new Float32Array(m); b.set(a); return b; }, far = a => { const b = doubles(cap); for (let i = 0; i < a.length; i++) b[i] = a[i]; return b; }, small = a => { const b = B8(); b.set(a); return b; }; owner = owner.concat(vacant(cap / BK)); cap *= 2;
       T.x = far(T.x); T.y = far(T.y); T.z = more(T.z, cap); T.k = more(T.k, cap); T.sm = more(T.sm, cap); T.bank = more(T.bank, cap); T.hw = more(T.hw, cap); T.wl = more(T.wl, cap); T.wr = more(T.wr, cap); T.tx = more(T.tx, cap); T.ty = more(T.ty, cap); net.cs = more(net.cs, cap); net.fs = more(net.fs, cap); net.vl = more(net.vl, cap); net.vr = more(net.vr, cap);
       net.bl = small(net.bl); net.br = small(net.br); net.sd = small(net.sd); net.ty8 = small(net.ty8); net.cz = more(net.cz, cap * NC * 2); const d = new Uint8Array(cap / BK); d.set(done); done = d; return take(n);
     };

@@ -6,6 +6,8 @@
    and Baker, 2010) and Bruneton's ocean lighting (2010). So there is no pattern to repeat in the distance. */
 (function (root) {
   const { PI, sqrt, sin, cos, exp, log, round, hypot, max, min } = Math;
+  /** function none<a>() => a | Null */
+  const none = () => null;
   /* size: side of the tile, m. n: longest and shortest wave, as waves per side. s2: how steep, as the mean square slope of a fresh breeze. spread: how far waves stray from the wind.
      The world's origin moves in steps of 1800 m, so every size used below, turned or not, must divide 1800 m, or 360 m if it is turned. */
   const TILES = [{ size: 360, n: [3, 24], s2: .0042, spread: .55, tilt: .6 }, { size: 40, n: [3, 20], s2: .0110, spread: .9, tilt: -.25 }, { size: 9, n: [3, 24], s2: .0080, spread: 1.6, tilt: -.7 }], WIND = .55, G = 9.81;
@@ -48,7 +50,7 @@
       waves[c].forEach((q, i) => w[i].set(q.x, q.y, q.a, 0)); const quad = new THREE.Mesh(plane, m); quad.frustumCulled = false; return { t, m, w, quad };
     });
     let at = null;
-    const X = { w0: { value: tiles[0].t.texture }, w1: { value: tiles[1].t.texture }, w2: { value: tiles[2].t.texture }, force: { value: 1 }, open: { value: new THREE.Vector2(1, 0) }, hull: { value: new THREE.Matrix4() }, dry: { value: new THREE.Vector4(0, 0, 0, 0) }, skirt: { value: new THREE.Vector4(0, 0, 0, 0) }, shape: { value: null }, span: { value: new THREE.Vector4(0, 1, 0, 1) } };
+    const X = { w0: { value: tiles[0].t.texture }, w1: { value: tiles[1].t.texture }, w2: { value: tiles[2].t.texture }, force: { value: 1 }, open: { value: new THREE.Vector2(1, 0) }, hull: { value: new THREE.Matrix4() }, dry: { value: new THREE.Vector4(0, 0, 0, 0) }, skirt: { value: new THREE.Vector4(0, 0, 0, 0) }, shape: { value: none() }, span: { value: new THREE.Vector4(0, 1, 0, 1) } };
     /* hull: from the world to the car's own axes. dry: the cabin, from and to, how far it stays inside the bodywork, and how high in the car its air begins (over 50: nowhere). shape: how wide the body is at each place along it and each height, over the stretch that span gives (from and size, along and up). skirt: tail, nose, half the car's width, and how much foam lies round it */
     const mat = new THREE.ShaderMaterial({ transparent: true, side: THREE.DoubleSide, forceSinglePass: true, uniforms: { ...U, ...X },
       vertexShader: SAMPLE + `attribute float dep;varying float vD;varying vec3 vRel,vW;
@@ -108,7 +110,7 @@ return; }
     };
     /* p: the weather. c: the climate, whose sunK is the sun at the car; the sea works out its own shadows. A light breeze is always left, for no sea is quite still. */
     const blow = (p, c) => { X.open.value.set(c ? c.sunK / (1 - .94 * c.shade) : 1, c ? c.base.broken : 0); X.force.value = min(1.55, max(.5, .82 + (p.wind + p.gust * .5) * .042 - (p.fog > .004 ? .35 : 0))); };
-    return { mat, tick, blow, hull: X.hull.value, dry: X.dry.value, skirt: X.skirt.value, shape: X.shape, span: X.span, t: 0, level: (x, y, dep, t) => swell(x, y, dep, t, X.force.value), dispose() { for (const T of tiles) { T.t.dispose(); T.m.dispose(); } plane.dispose(); mat.dispose(); } };
+    return { mat, tick, blow, hull: X.hull.value, dry: X.dry.value, skirt: X.skirt.value, shape: X.shape, span: X.span, level: (x, y, dep, t) => swell(x, y, dep, t, X.force.value), dispose() { for (const T of tiles) { T.t.dispose(); T.m.dispose(); } plane.dispose(); mat.dispose(); } };
   }
   const Sea = { make, swell: (N = 32) => heave(spectrum(N)[0]) };
   root.Sea = Sea; if (typeof module !== 'undefined') module.exports = Sea;

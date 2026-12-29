@@ -33,7 +33,7 @@
     p = [0, 0, 0]; q = [1, 0, 0, 0]; v = [0, 0, 0]; o = [0, 0, 0]; vb = [0, 0, 0]; acc = [0, 0, 0]; gs = [0, 0, 0]; azb = 0; esc = [0, 0, 0, 0]; steady = [[0, 0]];
     we = 0; boost = 0; spin = 0.05; air = 0; gear = 1; shiftT = 0; nextGear = 1; cut = 0; shiftHold = 0; clutchT = 1; og = 0; twist = 0; upHold = 0; tcCut = 1; steer = 0; te = 0; thr = 0; hit = 0; scrape = 0; time = 0;
     idleI = 0.1; absOn = 0; tcOn = 0; escOn = 0; steerTq = 0; speed = 0; odo = 0; lock = 0; over = 0; launching = false; load = 0; down = 0; lastLow = 0; cx = 0; tc = 0;
-    gg = { z: 0, nx: 0, ny: 0, nz: 1, mu: 1, crr: 0, surf: 0, rib: false, h: 0 }; ug = { z: 0, nx: 0, ny: 0, nz: 1, mu: 1, crr: 0, surf: 0, rib: false, h: 0 };      // what lies under the bodywork, and under the car's middle
+    gg = { z: 0, nx: 0, ny: 0, nz: 1, mu: 1, crr: 0, surf: 0, rib: false, hole: false, h: 0 }; ug = { z: 0, nx: 0, ny: 0, nz: 1, mu: 1, crr: 0, surf: 0, rib: false, hole: false, h: 0 };      // what lies under the bodywork, and under the car's middle
     righting /*: {t: Number, dir: Number, next: Number} | Null */ = null;
     film /*: ((Number, Number) => Number) | Null */ = null;                         // film(x, y): millimetres of water on the road
     sea /*: {t: Number, level: (Number, Number, Number, Number) => Number} | Null */ = null;      // the open water, see float.js
@@ -55,7 +55,7 @@
           R: t.R, width: t.w, Fz0, kt, hub: t.R - Fz0 / kt - s.cg, F0: Fz0 - s.unsprung * G,
           k: f ? s.springF : s.springR, bump: f ? s.bumpF : s.bumpR, reb: f ? s.rebF : s.rebR, rc: f ? s.rcF : s.rcR,
           mu: f ? s.tyre.muF : s.tyre.muR, apk: tan((f ? s.tyre.apkF : s.tyre.apkR) * PI / 180), kpk: s.tyre.kpk,
-          g: { z: 0, nx: 0, ny: 0, nz: 1, mu: 1, crr: 0.012, surf: 0, rib: false, h: 0 },
+          g: { z: 0, nx: 0, ny: 0, nz: 1, mu: 1, crr: 0.012, surf: 0, rib: false, hole: false, h: 0 },
           c: 0, cv: 0, om: 0, ang: 0, kap: 0, alp: 0, Fz: Fz0, Fx: 0, Fy: 0, T: 45, Tc: 40, disc: 60, absF: 1, Fs: 0, slip: 0, delta: 0, vx: 0, vy: 0, tb: 0, Ftq: 0, water: 0, Re: 0, lift: 0, muNow: 0, slide: 0
         };
       });
@@ -72,8 +72,14 @@
       this.reset(0, 0, 0);
     }
 
+    /* where the car is and how it moves, to write down, and to go on from there another time */
+    keep() { return { p: this.p, q: this.q, v: this.v, o: this.o, we: this.we, gear: this.gear, nextGear: this.nextGear, shiftT: this.shiftT, shiftHold: this.shiftHold, upHold: this.upHold, clutchT: this.clutchT, cut: this.cut, thr: this.thr, tcCut: this.tcCut, twist: this.twist, boost: this.boost, spin: this.spin, air: this.air, idleI: this.idleI, steer: this.steer, lock: this.lock, w: this.w.map(({ c, cv, om, ang, T, Tc, disc, kap, alp, Fz, Fs, absF, slip, delta }) => ({ c, cv, om, ang, T, Tc, disc, kap, alp, Fz, Fs, absF, slip, delta })) }; }
+    restore(d) {
+      this.p = [...d.p]; this.q = [...d.q]; this.v = [...d.v]; this.o = [...d.o]; this.we = d.we; this.gear = d.gear; this.nextGear = d.nextGear; this.shiftT = d.shiftT; this.shiftHold = d.shiftHold; this.upHold = d.upHold; this.clutchT = d.clutchT; this.cut = d.cut; this.thr = d.thr; this.tcCut = d.tcCut; this.twist = d.twist; this.boost = d.boost; this.spin = d.spin; this.air = d.air; this.idleI = d.idleI; this.steer = d.steer; this.lock = d.lock;
+      this.w.forEach((w, i) => { const k = d.w[i]; w.c = k.c; w.cv = k.cv; w.om = k.om; w.ang = k.ang; w.T = k.T; w.Tc = k.Tc; w.disc = k.disc; w.kap = k.kap; w.alp = k.alp; w.Fz = k.Fz; w.Fs = k.Fs; w.absF = k.absF; w.slip = k.slip; w.delta = k.delta; });
+    }
     reset(x, y, yaw) {
-      const g = { z: 0, nx: 0, ny: 0, nz: 1, mu: 1, crr: 0, surf: 0, rib: false, h: 0 };
+      const g = { z: 0, nx: 0, ny: 0, nz: 1, mu: 1, crr: 0, surf: 0, rib: false, hole: false, h: 0 };
       this.ground(x, y, 0, g, 0);
       const pitch = g.nx * cos(yaw) + g.ny * sin(yaw), roll = -(-g.nx * sin(yaw) + g.ny * cos(yaw));
       this.p = [x, y, g.z + this.spec.cg + 0.01];
