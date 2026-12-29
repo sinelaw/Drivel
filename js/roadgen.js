@@ -230,7 +230,7 @@
     T.nat = nat; T.noise = noise; T.fbm = fbm; T.hash = hash;
 
     /* ---- where a point is: the run it belongs to, how far along and how far to the left ---- */
-    const hint = new Int32Array(13).fill(-1), loc = {};
+    let hint = new Int32Array(13).fill(-1); const loc = {};
     const nearest = (x, y) => {
       let b = 1e12, i = -1; const p0 = floor(x / CELL), q0 = floor(y / CELL);
       for (let ring = 1; ring < 40 && i < 0; ring = ring < 3 ? ring + 2 : ring * 2) for (let p = p0 - ring; p <= p0 + ring; p++) for (let q = q0 - ring; q <= q0 + ring; q++) { const L = cells.get(key(p, q)); if (L) for (let n = 0; n < L.length; n++) { const j = L[n]; if (T.ty8[j]) continue; const r = (x - T.x[j]) ** 2 + (y - T.y[j]) ** 2; if (r < b) { b = r; i = j; } } }
@@ -300,10 +300,14 @@
     T.sun = (() => { const M = new Map(), S = 32, D = [22, 60, 130, 250, 430, 700, 1050], at = (a, b) => { const k = key(a, b); let v = M.get(k); if (v === undefined) { if (M.size > 60000) M.clear(); const x = a * S, y = b * S, z = nat(x, y, 4); v = 1; for (const d of D) { const up = nat(x + SUNX * d, y + SUNY * d, 4) - z - d * RISE; v = min(v, 1 - smooth(-6, 14 + d * 0.03, up)); if (v <= 0) break; } M.set(k, v); } return v; }; return (x, y) => { const p = x / S, q = y / S, a = floor(p), b = floor(q), f = p - a, g = q - b; return lerp(lerp(at(a, b), at(a + 1, b), f), lerp(at(a, b + 1), at(a + 1, b + 1), f), g); }; })();     // 1 in sunlight, 0 in the shadow of a mountain
 
     /* ---- the way the autopilot goes: along its own lane, choosing a road at each junction. It is made as it is needed, and again when the car goes another way ---- */
-    const line = T.line = { M: 0, off: [], x: [], y: [], z: [], k: [], seg: [], mu: [] }; let tip = null, turns = 1;
+    const newLine = () => ({ M: 0, off: [], x: [], y: [], z: [], k: [], seg: [], mu: [] }); let line = T.line = newLine(), tip = null, turns = 1;
+    /* Every car on the road has a seat of its own: the track remembers there where each of its corners was last found, and the way its driver means to go. The player's is 0, and it is the one in use unless a car is just being seen to. */
+    let seat = 0; const seats = [{ hint, line, tip, turns, pace: null }]; T.seat = k => { if (k === seat) return; const o = seats[seat], n = seats[k] ||= { hint: new Int32Array(13).fill(-1), line: newLine(), tip: null, turns: 1, pace: null }; o.tip = tip; o.turns = turns; o.pace = T.pace; seat = k; hint = n.hint; line = T.line = n.line; tip = n.tip; turns = n.turns; T.pace = n.pace; };
     const put = (x, y, z, mu) => { const m = line.M; if (m && hypot(x - line.x[m - 1], y - line.y[m - 1]) < 1.2) return; line.x.push(x); line.y.push(y); line.z.push(z); line.mu.push(mu); line.off.push(0); line.k.push(0); line.seg.push(4); line.M++; };
     const onLane = (r, i, w) => { const o = (-T.hw[i] * 0.48 + clamp(T.sm[i] * w * 55, -0.9, T.hw[i] * 0.3)) * w; put(T.x[i] - T.ty[i] * o, T.y[i] + T.tx[i] * o, T.z[i] + T.bank[i] * o, r.cls === 2 ? 0.62 : 1); };
-    const choose = (J, from) => { let sum = 0; const O = J.arms.filter(r => r !== from), W = O.map(r => { const N = T.goes(r), w = [3, 1.6, 0.5][r.l.cls] * (N.kind === 'end' ? 0.05 : 1) * (r === from.over ? 1.5 : 1); sum += w; return w; }); let t = hash(turns++, 4242) * sum; for (let n = 0; n < O.length; n++) if ((t -= W[n]) <= 0) return O[n]; return O[O.length - 1]; };
+    /* Everyone goes the way the first of them took, so that a field of cars stays together. When the player comes by again, a new one is chosen. */
+    const choose = (J, from) => { if (from.way && !(seat === 0 && from.old)) { if (seat === 0) from.old = true; return from.way; } from.old = seat === 0; return from.way = pick(J, from); };
+    const pick = (J, from) => { let sum = 0; const O = J.arms.filter(r => r !== from), W = O.map(r => { const N = T.goes(r), w = [3, 1.6, 0.5][r.l.cls] * (N.kind === 'end' ? 0.05 : 1) * (r === from.over ? 1.5 : 1); sum += w; return w; }); let t = hash(turns++, 4242) * sum; for (let n = 0; n < O.length; n++) if ((t -= W[n]) <= 0) return O[n]; return O[O.length - 1]; };
     const extend = to => {
       while (line.M < to) {
         const { r, w } = tip, last = w > 0 ? r.i1 : r.i0, J = w > 0 ? r.JB : r.JA, me = w > 0 ? r.rb : r.ra, stop = J.kind === 'joint' ? 0 : J.kind === 'end' ? 13 : 9; let i = tip.i; for (; (last - i) * w > stop; i += 2 * w) onLane(r, i, w);

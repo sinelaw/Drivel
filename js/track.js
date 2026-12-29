@@ -105,7 +105,9 @@
       const e = x - j.gap, r = 60, fall = 0.135 * e + 0.075 * (e < r ? e * e / 2 / r : e - r / 2), q = j.top - 0.2 - fall - z, k = 2.3 * smooth(0, 50, e); return (q + sqrt(q * q + k * k)) / 2 * (1 - smooth(j.gap + j.down - 40, j.gap + j.down, x));       // eased into the foot of the hill
     };
 
-    const hint = new Int32Array(13), loc = { i: 0, u: 0, d: 0, s: 0 };
+    /* Every car on the road has a seat of its own: the track remembers there where each of its corners was last found. The player's is 0, and it is the one in use unless a car is just being seen to. */
+    let hint = new Int32Array(13); const seats = [hint], loc = { i: 0, u: 0, d: 0, s: 0 };
+    T.seat = k => { hint = seats[k] ||= new Int32Array(13); };
     T.locate = (x, y, slot, out) => {
       let i = hint[slot], moved = 0;
       for (let k = 0; k < 60; k++) {
@@ -280,7 +282,7 @@
   const haste = p => sqrt(share(max(1, p))) * (1 + 0.2 * max(0, over(p) - 1));        // how much faster than the safe speed to take loops and jumps, much as in bends: grip goes with speed squared
   /* Autopilot: follows the racing line and speed profile using the same controls a player has */
   class Driver {
-    constructor(track, car, margin, pace = usual(track)) { this.t = track; this.c = car; this.margin = margin; this.pace = pace; this.v = track.speeds(car, margin, pace); if (track.pace) track.pace.driver = this; this.m = 0; this.i = 0; this.at = { i: 0 }; this.fr = { u: 0, d: 0, h: 0, p: [0, 0, 0], t: [0, 0, 0], n: [0, 0, 0], l: [0, 0, 0] }; }
+    constructor(track, car, margin, pace = usual(track)) { this.t = track; this.c = car; this.margin = margin; this.pace = pace; this.v = track.speeds(car, margin, pace); if (track.pace) track.pace.driver = this; this.m = 0; this.i = 0; this.aside = 0; this.hold = 99; this.at = { i: 0 }; this.fr = { u: 0, d: 0, h: 0, p: [0, 0, 0], t: [0, 0, 0], n: [0, 0, 0], l: [0, 0, 0] }; }
     /* Only the target speeds change. The car gets there with its pedals. */
     setPace(p) { this.pace = p; if (this.t.pace) { Object.assign(this.t.pace, { ease: p, grip: this.c.grip }); this.v.length = 0; this.find(true); } else this.v = this.t.speeds(this.c, this.margin, p); }
     /* On the way to another pace: up in a couple of seconds, down slowly enough that it is no emergency stop. Returns the next step, or null when there. */
@@ -300,13 +302,15 @@
       }
       const o = T.big ? this.round() : null;
       const v = max(3, c.speed), look = 5 + v * 0.36, yaw = c.yaw; let m = this.m, acc = 0; while (acc < look && !T.rib[m * 2 % T.N]) { acc += l.seg[m]; m = (m + 1) % M; }
-      const w = o ? T.aside(m * 2) : 0, dx = l.x[m] + T.ty[m * 2] * w - c.p[0], dy = l.y[m] - T.tx[m * 2] * w - c.p[1], D = hypot(dx, dy), al = atan2(dy, dx) - yaw, a = atan2(sin(al), cos(al));
+      /* aside: metres to the left of the line, to get past another car. hold: no faster than this, behind one. Both are set in rivals.js */
+      const h = this.aside, m1 = h ? (m + 1) % M : m, hx = h && l.x[m1] - l.x[m], hy = h && l.y[m1] - l.y[m], hl = hypot(hx, hy) || 1;
+      const w = o ? T.aside(m * 2) : 0, dx = l.x[m] + T.ty[m * 2] * w - hy / hl * h - c.p[0], dy = l.y[m] - T.tx[m * 2] * w + hx / hl * h - c.p[1], D = hypot(dx, dy), al = atan2(dy, dx) - yaw, a = atan2(sin(al), cos(al));
       const L = c.spec.wheelbase, kd = 2 * sin(a) / D, want = atan(kd * L) + kd * v * v * 0.0011;
       const beta = atan2(c.vb[1], max(3, c.vb[0]));
       const st = (want + 0.055 * (kd * v - c.o[2]) + min(0, 0) + beta * 0.35 * smooth(0.05, 0.12, abs(beta))) / (c.spec.steerLock * PI / 180);
       c.in.steer += clamp(clamp(st, -1, 1) - c.in.steer, -dt * 3.5, dt * 3.5);
       let q = this.m, ah = 0; while (ah < v * 0.13) { ah += l.seg[q]; q = (q + 1) % M; }
-      const e = min(this.v[q], o ? sqrt(c.spec.real.skid[0] * c.grip * 6.4 / 0.0057) : 99, (this.cap || 99) * (1 + 0.25 * over(this.pace))) - c.speed, side = min(1, abs(c.gs[1]) / (c.spec.real.skid[0] * c.grip));
+      const e = min(this.v[q] * (1 - 0.015 * abs(h)), this.hold, o ? sqrt(c.spec.real.skid[0] * c.grip * 6.4 / 0.0057) : 99, (this.cap || 99) * (1 + 0.25 * over(this.pace))) - c.speed, side = min(1, abs(c.gs[1]) / (c.spec.real.skid[0] * c.grip));
       c.in.throttle = clamp(e * 0.6 + 0.25, 0, min(1 - 0.55 * side ** 3, T.loops.length ? 1 : 0.45 + 1.1 * this.pace)); c.in.brake = e < -0.5 ? clamp(-(e + 0.5) * 0.33, 0, 1) : 0; if (c.in.brake > 0) c.in.throttle = 0;
       if (c.gear < 1) c.shift(1);
     }

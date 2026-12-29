@@ -13,8 +13,8 @@
       /* The models run on the audio thread, or on the page where a browser has no audio worklets. name: the processor's, make: gives the same thing as an object, names: its inputs in order, time: seconds each takes to follow */
       this.models = []; const loaded = Sound.module(A), model = this.model = (name, make, options, names, time, to) => {
         const M = { want: {}, stop: null, set(k, v) { this.want[k] = v; } }, N = names.length; this.models.push(M);
-        const page = () => { if (this.gone) return; const v = make(), w = M.want, s = A.createScriptProcessor(2048, 1, 2), l = new Float32Array(128), r = new Float32Array(128), q = new Array(N); s.onaudioprocess = e => { const a = e.outputBuffer.getChannelData(0), b = e.outputBuffer.getChannelData(1); if (!(w.run > .5)) { a.fill(0); b.fill(0); return; } for (let i = 0; i < 2048; i += 128) { for (let j = 0; j < N; j++) q[j] = w[names[j]] || 0; v.block(l, r, ...q); a.set(l, i); b.set(r, i); } }; s.connect(to); M.stop = () => { s.onaudioprocess = null; s.disconnect(); }; };
-        const thread = () => { if (this.gone) return; const w = new AudioWorkletNode(A, name, { numberOfInputs: 0, outputChannelCount: [2], processorOptions: options }), P = {}; for (const k of [...names, 'run']) { P[k] = w.parameters.get(k); P[k].value = M.want[k] || 0; } w.connect(to); w.onprocessorerror = () => { w.disconnect(); page(); }; M.set = (k, v) => { M.want[k] = v; if (k === 'run' || k === 'cut') P[k].value = v; else P[k].setTargetAtTime(v, A.currentTime, time[k] || 0.02); }; M.stop = () => { w.port.postMessage(0); w.disconnect(); }; };
+        const page = () => { if (this.gone || M.gone) return; const v = make(), w = M.want, s = A.createScriptProcessor(2048, 1, 2), l = new Float32Array(128), r = new Float32Array(128), q = new Array(N); s.onaudioprocess = e => { const a = e.outputBuffer.getChannelData(0), b = e.outputBuffer.getChannelData(1); if (!(w.run > .5)) { a.fill(0); b.fill(0); return; } for (let i = 0; i < 2048; i += 128) { for (let j = 0; j < N; j++) q[j] = w[names[j]] || 0; v.block(l, r, ...q); a.set(l, i); b.set(r, i); } }; s.connect(to); M.stop = () => { s.onaudioprocess = null; s.disconnect(); }; };
+        const thread = () => { if (this.gone || M.gone) return; const w = new AudioWorkletNode(A, name, { numberOfInputs: 0, outputChannelCount: [2], processorOptions: options }), P = {}; for (const k of [...names, 'run']) { P[k] = w.parameters.get(k); P[k].value = M.want[k] || 0; } w.connect(to); w.onprocessorerror = () => { w.disconnect(); page(); }; M.set = (k, v) => { M.want[k] = v; if (k === 'run' || k === 'cut') P[k].value = v; else P[k].setTargetAtTime(v, A.currentTime, time[k] || 0.02); }; M.stop = () => { w.port.postMessage(0); w.disconnect(); }; };
         M.ready = loaded.then(thread).catch(page); return M;
       };
       /* What sounds outside the car goes by one of these ways: straight to the ear, or through the shell when the ear is in the car */
@@ -45,7 +45,7 @@
     /* drowned: how far under water the ear is, 0 to 1. Water shuts out the air's treble, and a closed cabin below the surface much the same */
     update(car, dt, live, loss = 0, inside = false, drowned = 0) {
       const A = this.ctx, t = A.currentTime, S = (p, v, k = 0.03) => p.setTargetAtTime(v, t, k), v = Math.abs(car.vb[0]), dct = car.spec.engine.sound.retard;
-      S(this.out.gain, live ? 0.8 - 0.55 * loss : 0, 0.08); S(this.ears.frequency, 20000 * 0.015 ** Math.min(1, loss + drowned * 0.95), 0.06); if (car.sea && car.p[2] < 15 && !this.sea) this.soak(); S(this.wet.gain, live ? 0.8 - 0.6 * loss : 0, 0.05); for (const m of this.models) m.set('run', live ? 1 : 0); if (!live) return; if (car.hull.dead && car.rpm < 60) this.eng.set('run', 0); this.enter(inside);
+      S(this.out.gain, live ? 0.8 - 0.55 * loss : 0, 0.08); S(this.ears.frequency, 20000 * 0.015 ** Math.min(1, loss + drowned * 0.95), 0.06); if (car.sea && car.p[2] < 15 && !this.sea) this.soak(); S(this.wet.gain, live ? 0.8 - 0.6 * loss : 0, 0.05); for (const m of this.models) m.set('run', live ? 1 : 0); if (!live) { if (this.pack) for (const p of this.pack.values()) { p.M.set('run', 0); p.gain.gain.setTargetAtTime(0, t, 0.05); p.on = false; } return; } if (car.hull.dead && car.rpm < 60) this.eng.set('run', 0); this.enter(inside);
       const late = dct && (car.launching || car.shiftT > 0 && car.nextGear > car.gear && car.shiftT < 0.65 * car.spec.shift);   // the torque is cut with the spark, not the throttle
       this.eng.set('rpm', car.rpm); this.eng.set('load', late || car.cut > 0 ? car.air : car.load || 0); this.eng.set('cut', late || car.cut > 0 ? 1 : 0); this.eng.set('boost', car.boost); this.eng.set('spin', car.spin);
       S(this.gWind.gain, clamp((v / 75) ** 2, 0, 1) * 0.19); S(this.fWind.frequency, 350 + v * 9); S(this.gRoad.gain, clamp(v / 50, 0, 1) * 0.12);
@@ -54,8 +54,22 @@
       const P = OffRoad.power(car), snow = (car.grip < 0.5 ? 0.4 : 1) * (1 - 0.8 * Math.min(1, car.hull.sub * 3)); OffRoad.names.forEach((k, i) => this.off.set(k, k === 'v' ? v : P[i] * snow));   // snow muffles what lies under it
       if (this.sea) { const H = Gurgle.hear(car, drowned); Gurgle.names.forEach((k, i) => this.sea.set(k, H[i])); if (car.hull.sub <= 0) this.sea.set('run', 0); }
     }
+    /* The engines of the cars around: the nearest few, from where they are, quieter with distance. The sound takes its time to arrive, which is what bends the note of a car going by.
+       list: { car, d: metres away, x: -1 left to 1 right }, nearest first */
+    others(list, most = 2) {
+      const A = this.ctx, t = A.currentTime, pack = this.pack ||= new Map(), on = new Set();
+      for (const { car, d, x } of list.slice(0, most)) {
+        if (d > 160) break; on.add(car); let p = pack.get(car); const fresh = !p?.on;
+        if (!p) { const E = car.spec.engine, o = Object.assign({ cyl: E.cyl, idle: E.idle, redline: E.redline }, E.sound); p = { gain: A.createGain(), pan: A.createStereoPanner ? A.createStereoPanner() : A.createGain(), late: A.createDelay(1) }; p.gain.gain.value = 0; p.late.connect(p.pan); p.pan.connect(p.gain); p.gain.connect(this.ways.wind.in); p.M = this.model('engine', () => new Voice(o, A.sampleRate), o, ['rpm', 'load', 'boost', 'cut', 'spin'], { rpm: 0.012 }, p.late); this.models.pop(); pack.set(car, p); }
+        if (fresh) { p.late.delayTime.cancelScheduledValues(t); p.late.delayTime.setValueAtTime(d / 343, t); p.M.set('run', 1); p.on = true; } else p.late.delayTime.setTargetAtTime(d / 343, t, 0.05);
+        p.gain.gain.setTargetAtTime(5 / (5 + d) * clamp((160 - d) / 60, 0, 1), t, 0.08); if (p.pan.pan) p.pan.pan.setTargetAtTime(x * 0.8, t, 0.05); p.M.set('rpm', car.rpm); p.M.set('load', car.cut > 0 ? car.air : car.load || 0); p.M.set('cut', car.cut > 0 ? 1 : 0); p.M.set('boost', car.boost); p.M.set('spin', car.spin); if (car.hull.dead && car.rpm < 60) p.M.set('run', 0); else if (car.sea) p.M.set('run', 1);
+      }
+      for (const [car, p] of pack) if (p.on && !on.has(car)) { p.gain.gain.setTargetAtTime(0, t, 0.05); if ((p.rest = (p.rest || 0) + 1) > 20) { p.M.set('run', 0); p.on = false; } } else p.rest = 0;
+    }
+    /* they have left */
+    alone() { for (const p of (this.pack || new Map()).values()) { p.M.stop?.(); p.M.gone = true; p.gain.disconnect(); } this.pack = null; }
     thump(v) { const A = this.ctx, s = A.createBufferSource(), g = A.createGain(), f = A.createBiquadFilter(); s.buffer = this.noise; f.type = 'lowpass'; f.frequency.value = 300 + v * 60; g.gain.setValueAtTime(clamp(v / 9, 0.08, 1.4), A.currentTime); g.gain.exponentialRampToValueAtTime(0.001, A.currentTime + 0.4); s.connect(f); f.connect(g); g.connect(this.ways.road.in); s.start(0, Math.random(), 0.45); }
-    dispose() { this.gone = true; this.out.gain.value = 0; this.models.forEach(m => m.stop && m.stop()); this.nodes.forEach(n => { try { n.stop(); } catch (e) { } }); this.comp.disconnect(); }
+    dispose() { this.gone = true; this.alone(); this.out.gain.value = 0; this.models.forEach(m => m.stop && m.stop()); this.nodes.forEach(n => { try { n.stop(); } catch (e) { } }); this.comp.disconnect(); }
   }
   window.Sound = Sound;
 })();

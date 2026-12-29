@@ -131,20 +131,48 @@
     };
     return api;
   }
-  /* ---- stones: a ball cut by random planes like broken rock, then weathered. Three shapes, one unit across, z up ---- */
+  /* ---- stones: a ball cut by random planes like broken rock, then weathered. One unit across, z up. Four types: rounded boulders, broken blocks, bedded slabs and upright fins, each cut five times over.
+     Every stone is a blend of two shapes of its type, stretched and tilted its own way, so no two are alike. All the shapes lie in one small texture and all stones share one mesh,
+     which the vertex shader bends to shape: one draw for all types together. ---- */
+  const FORMS = 5, TYPES = { boulder: 0, block: 1, slab: 2, fin: 3 };
+  let shapes = null;
   function stones(detail) {
-    let sd = 41; const rnd = () => (sd = sd * 16807 % 2147483647) / 2147483647;
-    return [0, 1, 2].map(k => {
-      const g = new THREE.IcosahedronGeometry(1, detail).attributes.position, at = new Map(), P = [], I = [], cuts = Array.from({ length: 15 }, () => { const a = rnd() * TAU, u = rnd() * 1.7 - .7, q = sqrt(1 - u * u); return [cos(a) * q, sin(a) * q, u, .52 + rnd() * .34]; }), o = [rnd() * 9, rnd() * 9, rnd() * 9], wide = [1.25, .95, 1.1][k], tall = [.72, .95, .55][k];
-      const wave = (v, f, s) => sin(v[0] * f + o[0] + s) * sin(v[1] * f * 1.1 + o[1] + s * 2) + sin(v[2] * f * .9 + o[2] + s * 3) * .6;
-      for (let i = 0; i < g.count; i++) { const v = [g.getX(i), g.getY(i), g.getZ(i)], key = v.map(q => q.toFixed(4)).join(); if (!at.has(key)) { let r = 1; for (const c of cuts) { const d = v[0] * c[0] + v[1] * c[1] + v[2] * c[2]; if (d > .05) { const e = c[3] / d; r = r < e ? r - max(0, .06 - (e - r)) * .25 : e; } } r *= 1 + .030 * wave(v, 4, 0) + .018 * wave(v, 9, 1) + .010 * wave(v, 19, 2); at.set(key, P.length / 3); P.push(v[0] * r * wide * 1.2, v[1] * r * 1.1, max(-.5, v[2] * r * tall * 1.2)); } I.push(at.get(key)); }
-      const n = P.length / 3, G = new THREE.BufferGeometry(), M = new Uint8Array(n * 4); for (let i = 0; i < n; i++) { M[i * 4] = 255; M[i * 4 + 3] = 128; } G.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); G.setAttribute('color', new THREE.BufferAttribute(new Float32Array(n * 3).fill(1), 3)); G.setAttribute('mt', new THREE.BufferAttribute(M, 4, true)); G.setIndex(I); G.computeVertexNormals(); return G;
-    });
+    if (shapes && shapes.detail === detail) return shapes; if (shapes) { shapes.geo.dispose(); shapes.tex.dispose(); } let sd = 41; const rnd = () => (sd = sd * 16807 % 2147483647) / 2147483647, ball = new THREE.IcosahedronGeometry(1, detail).attributes.position, at = new Map(), V = [], I = [];
+    for (let i = 0; i < ball.count; i++) { const v = [ball.getX(i), ball.getY(i), ball.getZ(i)], key = v.map(q => (q + 0).toFixed(4)).join().replace(/-0\.0000/g, '0.0000'); if (!at.has(key)) { at.set(key, V.length); V.push(v); } I.push(at.get(key)); }
+    const n = V.length, rows = FORMS * 4, D = new Float32Array(n * rows * 2 * 4), first = [];
+    for (let k = 0; k < rows; k++) {
+      const type = floor(k / FORMS), cuts = Array.from({ length: [9, 15, 13, 12][type] }, () => { const a = rnd() * TAU, u = type > 1 ? rnd() * .9 - .35 : rnd() * 1.7 - .7, q = sqrt(1 - u * u); return [cos(a) * q, sin(a) * q, u, type ? .50 + rnd() * .34 : .74 + rnd() * .20]; }), o = [rnd() * 9, rnd() * 9, rnd() * 9], soft = type ? .06 : .16, size = [[1.18, 1.02, .86], [1.14, 1.02, .98], [1.42, 1.14, .58], [1.02, .74, 1.34]][type], lean = type === 3 ? .18 + rnd() * .25 : 0, beds = 5 + rnd() * 4, P = [];
+      if (type === 2) cuts.push([.10, .06, .99, .56 + rnd() * .16]); const wave = (v, f, s) => sin(v[0] * f + o[0] + s) * sin(v[1] * f * 1.1 + o[1] + s * 2) + sin(v[2] * f * .9 + o[2] + s * 3) * .6;
+      for (const v of V) { let r = 1; for (const c of cuts) { const d = v[0] * c[0] + v[1] * c[1] + v[2] * c[2]; if (d > .05) { const e = c[3] / d; r = r < e ? r - max(0, soft - (e - r)) * .25 : e; } } r *= 1 + (type ? .030 : .055) * wave(v, type ? 4 : 2.6, 0) + .018 * wave(v, 9, 1) + .010 * wave(v, 19, 2); const z = v[2] * r;
+        if (type === 2) { const b = z * beds + wave(v, 2, 3) * .25, s = sin(floor(b) * 12.9 + o[0]) * .5 + .5; r *= 1 - .13 * s * (1 - abs(v[2])); }   // beds of harder and softer rock
+        P.push((v[0] * r + lean * z) * size[0], v[1] * r * size[1], max(-.5, z * size[2])); }
+      const G = new THREE.BufferGeometry(); G.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); G.setIndex(I); G.computeVertexNormals(); const N = G.attributes.normal.array; for (let i = 0; i < n; i++) { D.set([P[i * 3], P[i * 3 + 1], P[i * 3 + 2], 0], (k * n + i) * 4); D.set([N[i * 3], N[i * 3 + 1], N[i * 3 + 2], 0], ((rows + k) * n + i) * 4); } if (!k) first.push(...P);
+    }
+    const geo = new THREE.BufferGeometry(), M = new Uint8Array(n * 4); for (let i = 0; i < n; i++) { M[i * 4] = 255; M[i * 4 + 3] = 128; } geo.setAttribute('position', new THREE.Float32BufferAttribute(first, 3)); geo.setAttribute('normal', new THREE.Float32BufferAttribute(first, 3)); geo.setAttribute('color', new THREE.BufferAttribute(new Float32Array(n * 3).fill(1), 3)); geo.setAttribute('mt', new THREE.BufferAttribute(M, 4, true)); geo.setIndex(I); geo.boundingSphere = new THREE.Sphere(new THREE.Vector3(), 1.75);
+    const tex = new THREE.DataTexture(D, n, rows * 2, THREE.RGBAFormat, THREE.FloatType); tex.needsUpdate = true; return shapes = { detail, geo, tex, rows };
   }
+  /* A stone's row of three spare numbers travels in the bottom row of its matrix: first shape and blend, second shape and moss, bedding and lichen. */
+  const ROCKV = rows => `uniform highp sampler2D rockT; mat4 rockM(){ mat4 m=instanceMatrix; m[0].w=m[1].w=m[2].w=0.; return m; }
+    vec3 rockAt(float row){ float a=instanceMatrix[0].w,b=instanceMatrix[1].w; return mix(texelFetch(rockT,ivec2(gl_VertexID,int(floor(a)+row)),0).xyz,texelFetch(rockT,ivec2(gl_VertexID,int(floor(b)+row)),0).xyz,fract(a)); }\n    vec3 rockR(){ return vec3(fract(instanceMatrix[1].w),floor(instanceMatrix[2].w)/10.,fract(instanceMatrix[2].w)); }\n#define instanceMatrix rockM()\n`;
   /* the stones' own surface: bare rock with moss and lichen where rain settles */
-  function stone(U) {
-    const m = soil(new THREE.MeshLambertMaterial({ vertexColors: true }), U, 'float mo=smoothstep(.45,.95,normalize(vG).y*.75+texture2D(noi,vP.xz/4.5).r*.55-.12+(texture2D(noi,vP.xz/45.).g-.5)*.9); k=.82+.4*texture2D(noi,vec2(vP.x+vP.z,vP.y)/9.).g; k*=mix(.55,1.,smoothstep(-.35,.35,normalize(vG).y)); diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.085,.105,.035),mo*mossK);'), b = m.onBeforeCompile; m.userData.moss = { value: 1 };
-    m.onBeforeCompile = s => { b(s); s.uniforms.mossK = m.userData.moss; s.fragmentShader = 'uniform float mossK;\n' + s.fragmentShader; s.vertexShader = s.vertexShader.replace('vP=(modelMatrix*vec4(position,1.)).xyz;vG=mat3(modelMatrix)*normal;', 'vP=(modelMatrix*instanceMatrix*vec4(position,1.)).xyz;vG=mat3(modelMatrix)*mat3(instanceMatrix)*normal;'); }; m.customProgramCacheKey = () => 'stone'; return m;
+  function stone(U, low) {
+    const S = stones(low ? 4 : 9), T = { value: S.tex }, m = soil(new THREE.MeshLambertMaterial({ vertexColors: true }), U, `float up=normalize(vG).y,mo=smoothstep(.45,.95,up*.75+texture2D(noi,vP.xz/4.5).r*.55-.12+(texture2D(noi,vP.xz/45.).g-.5)*.9+(vR.x-.5)*.7); k=.82+.4*texture2D(noi,vec2(vP.x+vP.z,vP.y)/9.).g; k*=mix(.55,1.,smoothstep(-.35,.35,up));
+        k*=mix(1.,.62+.76*texture2D(noi,vec2((vP.x+vP.z)*.012,vP.y*.42+vR.x)).b,vR.y); float li=smoothstep(.60,.70,texture2D(noi,(vP.xz+vP.yy*.7)/1.7+vR.x).a)*smoothstep(-.3,.4,up)*vR.z; diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.33,.34,.27),li*.55); diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.085,.105,.035),mo*mossK);`), b = m.onBeforeCompile; m.userData.moss = { value: 1 };
+    m.onBeforeCompile = s => { b(s); s.uniforms.mossK = m.userData.moss; s.uniforms.rockT = T; s.fragmentShader = 'uniform float mossK;varying vec3 vR;\n' + s.fragmentShader;
+      s.vertexShader = 'varying vec3 vR;' + ROCKV(S.rows) + s.vertexShader.replace('#include <beginnormal_vertex>', `vR=rockR(); vec3 objectNormal=normalize(rockAt(${S.rows}.));`).replace('#include <begin_vertex>', 'vec3 transformed=rockAt(0.);')
+        .replace('vP=(modelMatrix*vec4(position,1.)).xyz;vG=mat3(modelMatrix)*normal;', 'mat4 rm=instanceMatrix;mat3 r3=mat3(rm); vP=(modelMatrix*rm*vec4(transformed,1.)).xyz;vG=mat3(modelMatrix)*(r3*(objectNormal/vec3(dot(r3[0],r3[0]),dot(r3[1],r3[1]),dot(r3[2],r3[2]))));'); }; m.customProgramCacheKey = () => 'stone';
+    const d = m.userData.depth = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking }); d.onBeforeCompile = s => { s.uniforms.rockT = T; s.vertexShader = ROCKV(S.rows) + s.vertexShader.replace('#include <begin_vertex>', 'vec3 transformed=rockAt(0.);'); }; d.customProgramCacheKey = () => 'stoneD'; m.addEventListener('dispose', () => d.dispose()); return m;
   }
-  window.Ground = { stones, stone, load, soil, mark, field, get ready() { return loading; } };
+  /* What stone a region is made of: its colour, and how likely each type is. n: slow noise from 0 to 1, a and b: chance. Neighbours come out alike, with a stray among them now and then. */
+  const KINDS = [[[.255, .220, .175], ['slab', 'slab', 'block', 'boulder']], [[.235, .230, .220], ['boulder', 'boulder', 'boulder', 'block', 'slab']], [[.165, .168, .172], ['block', 'block', 'fin', 'boulder']], [[.330, .315, .280], ['fin', 'block', 'slab', 'boulder']]];
+  const geology = (n, a, b) => { const g = KINDS[max(0, min(3, floor((n - .5) * 5 + 2 + (a - .5) * .9)))], v = .82 + b * .36; return { type: g[1][floor(b * 7919 % 1 * g[1].length)], col: g[0].map((c, i) => c * v * (1 + (i - 1) * (a * 31 % 1 - .5) * -.10)) }; };
+  /* A mesh of stones. L: { x, y, z: the ground, size: about its half width in metres, type: a name of TYPES, col, moss: 0 to 1, id: any number from 0 to 1 that belongs to this one } */
+  const E = new THREE.Euler(), Q = new THREE.Quaternion(), M4 = new THREE.Matrix4(), PV = new THREE.Vector3(), SV = new THREE.Vector3(), CV = new THREE.Color();
+  function lay(L, mat, low) {
+    const S = stones(low ? 4 : 9), m = new THREE.InstancedMesh(S.geo, mat, L.length); m.userData.shared = true; m.customDepthMaterial = mat.userData.depth; m.receiveShadow = m.castShadow = true;
+    L.forEach((r, i) => { let s = floor(r.id * 2147483000) + 1; const h = () => (s = s * 16807 % 2147483647) / 2147483647; h(); h(); const type = TYPES[r.type], a = type * FORMS + floor(h() * FORMS), b = type * FORMS + floor(h() * FORMS), tilt = type === 2 ? .22 : .5, z = r.size * (.82 + h() * .4);
+      M4.compose(PV.set(r.x, r.y, r.z + r.size * (.14 - h() * .26)), Q.setFromEuler(E.set((h() - .5) * tilt, (h() - .5) * tilt, h() * TAU)), SV.set(r.size * (.80 + h() * .45), r.size * (.80 + h() * .45), z)); const e = M4.elements; e[3] = a + h() * .99; e[7] = b + r.moss * .99; e[11] = [1, 3, 9, 5][type] + h() * .99; m.setMatrixAt(i, M4); m.setColorAt(i, CV.setRGB(...r.col)); });
+    m.boundingSphere = null; m.computeBoundingSphere(); return m;
+  }
+  window.Ground = { lay, geology, stone, load, soil, mark, field, get ready() { return loading; } };
 })();
