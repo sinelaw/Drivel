@@ -3,10 +3,17 @@
    The same force acts on both cars, the other way round, at the same points, so whatever speed and spin one gains the other loses. Rubbing along
    each other drags as well. Nothing here sets how a car moves: the forces do, through its weight and its inertia, along with those of the tyres. */
 (function (root) {
-  const { min, max, abs, sqrt, hypot, SQRT1_2 } = Math, clamp = (v, a, b) => v < a ? a : v > b ? b : v;
+  const { min, max, abs, sqrt, hypot } = Math, clamp = (v, a, b) => v < a ? a : v > b ? b : v;
   const CRUSH = 1.4e6, RUB = 0.35;                                                 // newtons for a metre of depth, and friction of panel on panel
 
+  /** type Hull = { P: Number[][], F: { I: Number[], n: Number[] }[], r: Number, at: Number[][], n: Number[][], o: Float64Array } */
+  /** type Car = {
+   *   spec: { wid: Number, cg: Number, hgt: Number, len: Number }, nose: Number, tail: Number,
+   *   p: Number[], v: Number[], o: Number[], R: Float64Array, m: Number, I: Number[], shell?: Hull,
+   * } */
+
   /* The solid, in the car's own axes. A ring is eight corners, from how far it reaches ahead, back and to the side, and how much is cut off its corners. */
+  /** function hull(car: Car) => Hull */
   function hull(car) {
     const s = car.spec, hy = s.wid / 2, up = z => z - s.cg, P = [], F = [];
     const ring = (f, b, y, cut, z) => { const at = P.length; for (const [x, w] of [[f, y - cut], [f - cut, y], [b + cut, y], [b, y - cut], [b, cut - y], [b + cut, -y], [f - cut, -y], [f, cut - y]]) P.push([x, w, z]); return at; };
@@ -17,6 +24,7 @@
     return { P, F, r: max(...P.map(p => hypot(...p))), at: P.map(() => [0, 0, 0]), n: F.map(() => [0, 0, 0]), o: new Float64Array(F.length) };
   }
   /* where its corners and faces are now, measured from the point c */
+  /** function turn(h: Hull, car: Car, c: Number[]) => Undefined */
   function turn(h, car, c) {
     const R = car.R, x = car.p[0] - c[0], y = car.p[1] - c[1], z = car.p[2] - c[2];
     h.P.forEach((p, i) => { const q = h.at[i]; q[0] = x + R[0] * p[0] + R[1] * p[1] + R[2] * p[2]; q[1] = y + R[3] * p[0] + R[4] * p[1] + R[5] * p[2]; q[2] = z + R[6] * p[0] + R[7] * p[1] + R[8] * p[2]; });
@@ -26,13 +34,16 @@
   const gap = (h, i, other) => { const n = h.n[i]; let g = 1e9; for (const q of other.at) { const d = n[0] * q[0] + n[1] * q[1] + n[2] * q[2]; if (d < g) g = d; } return g - h.o[i]; };
 
   /* a force f on the car at the point r from its centre, for a time dt */
+  /** function shove(car: Car, r: Number[], f: Number[], dt: Number) => Undefined */
   function shove(car, r, f, dt) {
     const R = car.R, k = dt / car.m, x = r[1] * f[2] - r[2] * f[1], y = r[2] * f[0] - r[0] * f[2], z = r[0] * f[1] - r[1] * f[0]; car.v[0] += f[0] * k; car.v[1] += f[1] * k; car.v[2] += f[2] * k;
     car.o[0] += dt * (R[0] * x + R[3] * y + R[6] * z) / car.I[0]; car.o[1] += dt * (R[1] * x + R[4] * y + R[7] * z) / car.I[1]; car.o[2] += dt * (R[2] * x + R[5] * y + R[8] * z) / car.I[2];
   }
+  /** const speedAt: (Car, Number[]) => Number[] */
   const speedAt = (car, r) => { const R = car.R, o = car.o, a = R[0] * o[0] + R[1] * o[1] + R[2] * o[2], b = R[3] * o[0] + R[4] * o[1] + R[5] * o[2], c = R[6] * o[0] + R[7] * o[1] + R[8] * o[2]; return [car.v[0] + b * r[2] - c * r[1], car.v[1] + c * r[0] - a * r[2], car.v[2] + a * r[1] - b * r[0]]; };
 
   class Pair {
+    /** method constructor(a: Car, b: Car) => Undefined */
     constructor(a, b) { this.a = a; this.b = b; this.ha = a.shell ||= hull(a); this.hb = b.shell ||= hull(b); this.face = -1; this.on = false; this.hit = 0; this.rub = 0; this.where = [0, 0, 0]; }
     /* Push the two apart for a time dt, if they touch. hit: how fast they met, in the moment they do. rub: power lost in rubbing. Returns whether they touch. */
     step(dt) {

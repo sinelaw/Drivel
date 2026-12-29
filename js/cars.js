@@ -9,6 +9,36 @@
    soft: m2 of absorption by seats and carpet, room: m3 of air, mounts: how much of the engine's shake they let through, rake of the windscreen in degrees and its [width, height]. Estimates.
    engine.turbo does drive the car: target boost in bar, shaft speed there in rpm, inertia of its wheels, how many, and the air flow (kg/s) that fills its turbine. */
 (function (root) {
+  /** type Diff = { preload: Number, power: Number, coast: Number } */
+  /** type Tyre = { w: Number, R: Number, rim: Number } */
+  /** type Turbo = { boost: Number, shaft: Number, I: Number, n: Number, flow: Number } */
+  /** type Pipes = {
+   *   prim: Number[], d1: Number, groups: Number[][], sec?: [Number, Number], banks: Number[][], pipe: [Number, Number], box: [Number, Number, Number], tail: [Number, Number],
+   *   turbine?: Number, cross?: Boolean, uneven?: Number, cat?: Number, louvre?: Number[],
+   * } */
+  /** type EngineSound = {
+   *   bore: Number, stroke: Number, cr: Number, order: Number[], at?: Number[], valves: [Number, Number, Number, Number], boost: Number, runner: Number, duct: Number,
+   *   pipes: Pipes, pops: Number, gain: Number, exh: Number, inl: Number, block: Number,
+   *   shaft?: Number, whistle?: Number, charge?: { n: Number, vol: Number, surge: Number, duct: [Number, Number], valve: Number },
+   *   retard?: Boolean, carb?: Number, lope?: Number, crank?: Number, wide?: Number, fan?: { d: Number, ratio: Number, slot: Number, k: Number },
+   * } */
+  /** type Spec = {
+   *   id: String, name: String, basis: String, layout: "FWD" | "RWD" | "AWD", engineName: String, swap?: String, blurb: String,
+   *   mass: Number, front: Number, wheelbase: Number, trackF: Number, trackR: Number, cg: Number, len: Number, wid: Number, hgt: Number,
+   *   kRoll: Number, yawIndex: Number, CdA: Number, ClF: Number, ClR: Number,
+   *   engine: { idle: Number, redline: Number, inertia: Number, drag: [Number, Number], turbo: Turbo | Null, cyl: Number, curve: [Number, Number][], sound: EngineSound },
+   *   gears: Number[], reverse: Number, final: Number, shift: Number, dct?: Boolean, Iin: Number, shaft: [Number, Number], clutch: Number, launch: Number, eff: Number,
+   *   diffF?: Diff, diffR?: Diff, awd?: { base: Number, max: Number },
+   *   tyre: { F: Tyre, Rr: Tyre, muF: Number, muR: Number, kpk: Number, apkF: Number, apkR: Number, long?: Number },
+   *   wheelI: Number, unsprung: Number, springF: Number, springR: Number, arbF: Number, arbR: Number, bumpF: Number, rebF: Number, bumpR: Number, rebR: Number,
+   *   rcF: Number, rcR: Number, anti: Number, travel: Number,
+   *   brake: { torque: Number, bias: Number, discF: Number, discR: Number, fade: Number }, steerLock: Number, steerRatio: Number,
+   *   real: { t100: Number[], t200?: Number[], qm: Number[], top: Number[], stop100: Number[], skid: Number[] },
+   *   cabin: { glass: [Number, Number], skin: [Number, Number, Number], gap: Number, soft: Number, room: Number, mounts: Number, roof: "steel" | "carbon" | "canvas" | "bare" | Null, rake: Number, screen: [Number, Number] },
+   *   look: { hood: Number, cabin: String, colour: Number },
+   *   tuned?: Boolean, selfSteer?: Boolean, aids?: { tc: Boolean, esc: Boolean },
+   * } */
+  /** const CARS: Spec[] */
   const CARS = [
     {
       id: 'mx5', name: 'Light roadster', basis: 'Mazda MX-5 ND 2.0', layout: 'RWD', engineName: '2.0 L V4', swap: 'a 2.0 L V4 instead of its own straight four',
@@ -18,7 +48,7 @@
       cg: 0.46, len: 3.914, wid: 1.735, hgt: 1.235,                  // (S) body size
       kRoll: 0.50, yawIndex: 0.90,
       CdA: 0.63, ClF: -0.02, ClR: -0.04,                             // lift coefficient x area; negative = lift
-      engine: { idle: 800, redline: 7500, inertia: 0.09, drag: [14, 0.0036], turbo: 0, cyl: 4,
+      engine: { idle: 800, redline: 7500, inertia: 0.09, drag: [14, 0.0036], turbo: null, cyl: 4,
         curve: [[0, 90], [1000, 145], [2000, 178], [3000, 196], [4000, 205], [5000, 203], [6000, 197], [7000, 184], [7500, 170], [8200, 120]],
         /* A 90 degree V4 with a 180 degree crank. The banks lean apart, so the pulses come 180, 270, 180 and 90 degrees apart: a loping, uneven beat */
         sound: { bore: 0.090, stroke: 0.078, cr: 13, order: [1, 3, 2, 4], at: [0, 180, 450, 630], valves: [138, 374, 348, 592], boost: 0, runner: 0.34, duct: 0.50,
@@ -66,7 +96,7 @@
       mass: 1479 + 80, front: 0.395,                                 // (S) 1,479 kg DIN; 60.5% rear as tested
       wheelbase: 2.457, trackF: 1.601, trackR: 1.553, cg: 0.44, len: 4.570, wid: 1.852, hgt: 1.279, // (S)
       kRoll: 0.50, yawIndex: 1.02, CdA: 0.72, ClF: 0.16, ClR: 0.40,  // (S) CdA
-      engine: { idle: 950, redline: 9000, inertia: 0.085, drag: [20, 0.0050], turbo: 0, cyl: 6,
+      engine: { idle: 950, redline: 9000, inertia: 0.085, drag: [20, 0.0050], turbo: null, cyl: 6,
         curve: [[0, 150], [1000, 250], [2000, 315], [3000, 362], [4000, 392], [5000, 425], [6250, 450], [7000, 444], [8000, 432], [8500, 421], [9000, 398], [9500, 300]],
         sound: { bore: 0.102, stroke: 0.0815, cr: 13.3, order: [1, 6, 2, 4, 3, 5], valves: [126, 384, 336, 606], boost: 0, runner: 0.30, duct: 0.40, retard: true,
         /* three into one on each side, close to equal, then a short crossover: each side fires every 240 degrees */
@@ -114,7 +144,7 @@
       mass: 1419 + 80, front: 0.42,                                  // (S) 1,419 kg DIN; the split is an estimate
       wheelbase: 2.670, trackF: 1.674, trackR: 1.629, cg: 0.42, len: 4.543, wid: 1.930, hgt: 1.196, // (S)
       kRoll: 0.50, yawIndex: 0.88, CdA: 0.80, ClF: 0.14, ClR: 0.26,
-      engine: { idle: 950, redline: 8700, inertia: 0.13, drag: [32, 0.0066], turbo: 0, cyl: 12,   // a large unblown V12 of the usual kind: about 790 PS at 8,500 and 720 N.m at 6,750 rpm
+      engine: { idle: 950, redline: 8700, inertia: 0.13, drag: [32, 0.0066], turbo: null, cyl: 12,   // a large unblown V12 of the usual kind: about 790 PS at 8,500 and 720 N.m at 6,750 rpm
         curve: [[0, 200], [1000, 420], [2000, 530], [3000, 600], [4000, 645], [5000, 685], [6000, 712], [6750, 720], [7500, 705], [8500, 652], [8700, 635], [9300, 380]],
         /* 60 degrees between the banks, which take turns; three into one twice a side, each trio evenly spaced, then one pipe a side with a crossover */
         sound: { bore: 0.095, stroke: 0.0764, cr: 11.8, order: [1, 12, 5, 8, 3, 10, 6, 7, 2, 11, 4, 9], valves: [128, 384, 336, 604], boost: 0, runner: 0.26, duct: 0.40, retard: true,
@@ -139,7 +169,7 @@
       mass: 1240 + 80, front: 0.55,
       wheelbase: 2.525, trackF: 1.560, trackR: 1.540, cg: 0.46, len: 4.445, wid: 1.800, hgt: 1.265,  // (S) wheelbase and length
       kRoll: 0.50, yawIndex: 0.95, CdA: 0.70, ClF: 0.02, ClR: 0.10,
-      engine: { idle: 850, redline: 7000, inertia: 0.17, drag: [24, 0.0060], turbo: 0, cyl: 8,
+      engine: { idle: 850, redline: 7000, inertia: 0.17, drag: [24, 0.0060], turbo: null, cyl: 8,
         curve: [[0, 160], [1000, 290], [2000, 360], [3000, 415], [4000, 460], [4800, 484], [5500, 482], [6000, 470], [6500, 450], [7000, 420], [7400, 300]],
         /* Cross-plane crank: the V8 as a whole fires evenly but neither side does, and each side has its own mismatched manifold and pipe, so the rumble survives */
         sound: { bore: 0.096, stroke: 0.092, cr: 10.5, order: [1, 8, 7, 2, 6, 5, 4, 3], valves: [128, 380, 340, 596], boost: 0, runner: 0.30, duct: 0.35,
@@ -164,7 +194,7 @@
       mass: 1769 + 80, front: 0.57,                                  // (S) about 3,900 lb, 57/43
       wheelbase: 2.845, trackF: 1.524, trackR: 1.519, cg: 0.54, len: 5.009, wid: 1.915, hgt: 1.336, // (S)
       kRoll: 0.55, yawIndex: 0.98, CdA: 1.10, ClF: 0.22, ClR: 0.10,
-      engine: { idle: 700, redline: 6000, inertia: 0.30, drag: [34, 0.0080], turbo: 0, cyl: 8,
+      engine: { idle: 700, redline: 6000, inertia: 0.30, drag: [34, 0.0080], turbo: null, cyl: 8,
         curve: [[0, 270], [700, 410], [1500, 505], [2500, 565], [3600, 595], [4400, 565], [5200, 503], [5600, 465], [6000, 415], [6500, 270]],
         /* The old big-block recipe. Cross-plane crank and the firing order 1-8-4-3-6-5-7-2, so 8 and 4 fire back to back on one side and 5 and 7 on the other. Cast log
            manifolds, where each cylinder is a different distance from the outlet. Two separate pipes with no crossover, packed silencers with louvred tubes ahead of the back axle and tails of the same width that run over it to the bumper: that length is what
@@ -192,7 +222,7 @@
       mass: 470 + 80, front: 0.44,                                   // (S) 470 kg
       wheelbase: 1.840, trackF: 1.121, trackR: 1.135, cg: 0.48, len: 2.970, wid: 1.320, hgt: 1.325, // (S)
       kRoll: 0.48, yawIndex: 0.95, CdA: 0.62, ClF: 0.03, ClR: 0.03,
-      engine: { idle: 900, redline: 6000, inertia: 0.055, drag: [3.5, 0.0009], turbo: 0, cyl: 2,
+      engine: { idle: 900, redline: 6000, inertia: 0.055, drag: [3.5, 0.0009], turbo: null, cyl: 2,
         curve: [[0, 25], [1000, 42], [2000, 51], [3000, 56], [3600, 57], [4400, 55], [5200, 51.4], [5600, 48], [6000, 43], [6500, 28]],
         /* Air-cooled twin whose pistons rise and fall together, so it fires once every turn: an even putter through one silencer of eight litres, packed to soak up the edge of each blast, and a thin tail that lets it out slowly. It breathes through a filter box,
            and the fan that cools it fills the gaps between the beats */

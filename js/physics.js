@@ -18,7 +18,7 @@
     const B = (lo + hi) / 2;
     return s => { const b = B * s; return sin(C * atan(b - E * (b - atan(b)))); };
   }
-  const MF = shape(1.42, 0.1);
+  const MF = shape(1.42, 0.1), OPEN = { preload: 0, power: 0, coast: 0 };          // OPEN: a differential that never locks
 
   function lookup(curve, x) {
     if (x <= curve[0][0]) return curve[0][1];
@@ -29,25 +29,34 @@
   }
 
   class Car {
+    /* where it is, how it turns and moves, and the state of engine, gearbox and driving aids: reset() sets them for a start */
+    p = [0, 0, 0]; q = [1, 0, 0, 0]; v = [0, 0, 0]; o = [0, 0, 0]; vb = [0, 0, 0]; acc = [0, 0, 0]; gs = [0, 0, 0]; azb = 0; esc = [0, 0, 0, 0]; steady = [[0, 0]];
+    we = 0; boost = 0; spin = 0.05; air = 0; gear = 1; shiftT = 0; nextGear = 1; cut = 0; shiftHold = 0; clutchT = 1; og = 0; twist = 0; upHold = 0; tcCut = 1; steer = 0; te = 0; thr = 0; hit = 0; scrape = 0; time = 0;
+    idleI = 0.1; absOn = 0; tcOn = 0; escOn = 0; steerTq = 0; speed = 0; odo = 0; lock = 0; over = 0; launching = false; load = 0; down = 0; lastLow = 0; cx = 0; tc = 0;
+    gg = { z: 0, nx: 0, ny: 0, nz: 1, mu: 1, crr: 0, surf: 0, rib: false, h: 0 }; ug = { z: 0, nx: 0, ny: 0, nz: 1, mu: 1, crr: 0, surf: 0, rib: false, h: 0 };      // what lies under the bodywork, and under the car's middle
+    righting /*: {t: Number, dir: Number, next: Number} | Null */ = null;
+    film /*: ((Number, Number) => Number) | Null */ = null;                         // film(x, y): millimetres of water on the road
+    sea /*: {t: Number, level: (Number, Number, Number, Number) => Number} | Null */ = null;      // the open water, see float.js
     constructor(spec, ground) {
-      this.spec = spec; this.ground = ground; this.grip = 1; this.wind = [0, 0]; this.film = null; this.sea = null;       // wind: m/s over the ground. film(x, y): millimetres of water on the road. sea: the open water, see float.js
+      this.spec = spec; this.ground = ground; this.grip = 1; this.wind = [0, 0];       // wind: m/s over the ground
       this.aids = { abs: true, tc: true, esc: true, auto: true };
       this.in = { throttle: 0, brake: 0, steer: 0, handbrake: 0, clutch: 0 };
       const s = spec, m = this.m = s.mass, L = s.wheelbase;
-      this.a = L * (1 - s.front); this.b = L * s.front;
+      const a = this.a = L * (1 - s.front), b = this.b = L * s.front;
       this.ms = m - 4 * s.unsprung;
-      const Iz = m * this.a * this.b * s.yawIndex;
+      const Iz = m * a * b * s.yawIndex;
       this.I = [m * s.kRoll * s.kRoll, Iz * 0.95, Iz];
       this.ratios = s.gears.map(g => g * s.final); this.revRatio = -s.reverse * s.final;
       this.w = [0, 1, 2, 3].map(i => {
         const f = i < 2, left = i % 2 === 0, t = f ? s.tyre.F : s.tyre.Rr, k = f ? s.trackF : s.trackR;
         const Fz0 = m * G * (f ? s.front : 1 - s.front) / 2, kt = 230000 + 250000 * (t.w - 0.2);
         return {
-          i, front: f, side: left ? 1 : -1, x: f ? this.a : -this.b, y: (left ? 1 : -1) * k / 2,
+          i, front: f, side: left ? 1 : -1, x: f ? a : -b, y: (left ? 1 : -1) * k / 2,
           R: t.R, width: t.w, Fz0, kt, hub: t.R - Fz0 / kt - s.cg, F0: Fz0 - s.unsprung * G,
           k: f ? s.springF : s.springR, bump: f ? s.bumpF : s.bumpR, reb: f ? s.rebF : s.rebR, rc: f ? s.rcF : s.rcR,
           mu: f ? s.tyre.muF : s.tyre.muR, apk: tan((f ? s.tyre.apkF : s.tyre.apkR) * PI / 180), kpk: s.tyre.kpk,
-          g: { z: 0, nx: 0, ny: 0, nz: 1, mu: 1, crr: 0.012, surf: 0 }
+          g: { z: 0, nx: 0, ny: 0, nz: 1, mu: 1, crr: 0.012, surf: 0, rib: false, h: 0 },
+          c: 0, cv: 0, om: 0, ang: 0, kap: 0, alp: 0, Fz: Fz0, Fx: 0, Fy: 0, T: 45, Tc: 40, disc: 60, absF: 1, Fs: 0, slip: 0, delta: 0, vx: 0, vy: 0, tb: 0, Ftq: 0, water: 0, Re: 0, lift: 0, muNow: 0, slide: 0
         };
       });
       this.fzRef = m * G / 4;
@@ -57,13 +66,15 @@
       this.corners = [];
       for (const x of [this.nose, this.tail]) for (const y of [hy, -hy]) this.corners.push([x, y, zb + (x > 0 ? 0.07 : 0.11)]);      // bumpers sweep up at the ends, as on the drawn bodies
       for (const x of [hx * 0.15, -hx * 0.45]) for (const y of [hy * 0.7, -hy * 0.7]) this.corners.push([x, y, zt]);
-      if (s.engine.turbo) this.steady = s.engine.curve.map(([rpm]) => { this.spin = 0.05; this.boost = 0; for (let i = 0; i < 6000; i++) this.turbo(0.002, rpm, 1, 1120); return [rpm, this.boost]; });   // boost with time to settle at full throttle: the torque curve was measured with it
-      this.hull = new Float(this); this.reset(0, 0, 0);
+      this.hull = new Float(s, { a, b, m, nose: this.nose, tail: this.tail, w: this.w });
+      const fan = s.engine.turbo;
+      if (fan !== null) this.steady = s.engine.curve.map(([rpm]) => { this.spin = 0.05; this.boost = 0; for (let i = 0; i < 6000; i++) this.turbo(0.002, fan, rpm, 1, 1120); return [rpm, this.boost]; });   // boost with time to settle at full throttle: the torque curve was measured with it
+      this.reset(0, 0, 0);
     }
 
     reset(x, y, yaw) {
-      const g = { z: 0, nx: 0, ny: 0, nz: 1, mu: 1, crr: 0, surf: 0 };
-      this.ground(x, y, 0, g);
+      const g = { z: 0, nx: 0, ny: 0, nz: 1, mu: 1, crr: 0, surf: 0, rib: false, h: 0 };
+      this.ground(x, y, 0, g, 0);
       const pitch = g.nx * cos(yaw) + g.ny * sin(yaw), roll = -(-g.nx * sin(yaw) + g.ny * cos(yaw));
       this.p = [x, y, g.z + this.spec.cg + 0.01];
       const cy = cos(yaw / 2), sy = sin(yaw / 2), cp = cos(pitch / 2), sp = sin(pitch / 2), cr = cos(roll / 2), sr = sin(roll / 2);
@@ -131,7 +142,7 @@
       if (rpm < e.idle * 1.3) thr = max(thr, clamp(this.idleI + err * 1.2, 0, 0.6));
       const dead = this.hull.dead; if (dead) thr = 0;                              // full of water: nothing burns, and the pistons soon lock
       const air = this.launching ? 1 : this.cut > 0 || s.dct && this.shiftT > 0 && this.nextGear > this.gear ? max(thr, this.thr) : thr;   // spark and fuel cuts leave the throttle open, so the turbo keeps its air
-      let full = lookup(e.curve, rpm); if (e.turbo) { this.turbo(dt, rpm, air, this.cut > 0 ? 650 : 700 + 420 * max(thr, this.launching ? 1 : 0)); full *= (1 + e.turbo.boost * this.boost) / (1 + e.turbo.boost * lookup(this.steady, rpm)); } this.air = air;
+      let full = lookup(e.curve, rpm); const fan = e.turbo; if (fan !== null) { this.turbo(dt, fan, rpm, air, this.cut > 0 ? 650 : 700 + 420 * max(thr, this.launching ? 1 : 0)); full *= (1 + fan.boost * this.boost) / (1 + fan.boost * lookup(this.steady, rpm)); } this.air = air;
       const drag = dead ? (e.drag[0] * 3 + 25) * min(1, rpm / 60) : (e.drag[0] + e.drag[1] * rpm) * (rpm > 50 ? 1 : 0);
       this.te = thr * (full + drag) - drag; this.load = thr;
       return this.te;
@@ -140,11 +151,11 @@
     /* Turbocharger, as a wheel with real inertia. The exhaust drives the turbine, the compressor takes power to squeeze the intake air, and what is
        left over speeds the shaft up or slows it down: that is the lag. Boost goes with shaft speed squared. A wastegate opens at the target,
        and when the throttle shuts a relief valve does, so the compressor keeps pumping into nothing and that work slows the shaft. spin and boost are 1 at the target. */
-    turbo(dt, rpm, air, T3) {
-      const t = this.spec.engine.turbo, d = this.spec.engine.sound, wm = t.shaft / RPM, B = t.boost, head = this.spin * this.spin * B;
+    turbo(dt, t, rpm, air, T3) {
+      const d = this.spec.engine.sound, wm = t.shaft / RPM, B = t.boost, head = this.spin * this.spin * B;
       const Vd = PI / 4 * d.bore * d.bore * d.stroke * this.spec.engine.cyl, map = min(1 + B * this.boost, 0.25 + air * (0.80 + B)), m = 0.92 * Vd * rpm / 120 * 1.15 * map / t.n;   // air through each turbo, kg/s
       const open = smooth(0.02, 0.25, air), bleed = 1 - 0.85 * smooth(0.97, 1.03, this.spin), f = m / t.flow, er = 1 + min(1.8, 1.1 * f * f) * bleed;
-      const drive = m * 1150 * T3 * 0.70 * (1 - er ** -0.25), blow = PI / 4 * d.charge.valve ** 2 * 0.7 * 236 * (1 + head) * smooth(0.02, 0.3, head), work = (m * open + blow * (1 - open) + 0.006 * this.spin) * 1005 * 300 / 0.72 * ((1 + head) ** 0.286 - 1), w = max(300, this.spin * wm);
+      const drive = m * 1150 * T3 * 0.70 * (1 - er ** -0.25), charge = d.charge, valve = charge === undefined ? 0 : charge.valve, blow = PI / 4 * valve ** 2 * 0.7 * 236 * (1 + head) * smooth(0.02, 0.3, head), work = (m * open + blow * (1 - open) + 0.006 * this.spin) * 1005 * 300 / 0.72 * ((1 + head) ** 0.286 - 1), w = max(300, this.spin * wm);
       this.spin = max(0.02, this.spin + dt * ((drive - work) / w - 1.2e-6 * w) / (t.I * wm));
       const to = this.spin * this.spin * open; this.boost += (to - this.boost) * dt / (to > this.boost ? 0.06 : 0.13);
     }
@@ -204,7 +215,7 @@
 
       let Fx = 0, Fy = 0, Fzb = 0, Mx = 0, My = 0, Mz = 0, stq = 0;
       const arbF = s.arbF * (w[0].c - w[1].c), arbR = s.arbR * (w[2].c - w[3].c);
-      const wet = this.grip;
+      const wet = this.grip, film = this.film, sea = this.sea, shove = this.righting;
 
       for (let i = 0; i < 4; i++) {
         const q = w[i], g = q.g, zh = q.hub + q.c;
@@ -215,7 +226,7 @@
         const hx = vb[0] + o[1] * zh - o[2] * q.y, hy = vb[1] + o[2] * q.x - o[0] * zh, hz = vb[2] + o[0] * q.y - o[1] * q.x + q.cv;
         let Fz = 0;
         if (defl > 0 && n2 > 0.2) Fz = clamp(q.kt * defl - 900 * (hx * n0 + hy * n1 + hz * n2), 0, 60000);
-        q.Fz = Fz; q.water = this.film && g.surf < 2 && !g.rib && Fz > 1 ? this.film(X, Y) : 0;
+        q.Fz = Fz; q.water = film !== null && g.surf < 2 && !g.rib && Fz > 1 ? film(X, Y) : 0;
 
         /* Suspension: spring, bump-dependent damper, anti-roll bar, bump stop */
         const av = abs(q.cv), knee = 0.12, C = q.cv > 0 ? q.bump : q.reb;
@@ -255,7 +266,7 @@
           if (rho > 1e-6) {
             const slide = 1 - 0.08 * smooth(4, 30, abs(rho > 3 ? hypot(vsx, vy) : 0));
             const F = mu * Fz * MF(rho) * slide;
-            Ftx = F * (s.tyre.long || 1.09) * kx / rho; Fty = F * ky / rho;
+            Ftx = F * (s.tyre.long ?? 1.09) * kx / rho; Fty = F * ky / rho;
           }
         } else { q.kap *= 1 - dt * 20; q.alp *= 1 - dt * 20; }
         q.Fx = Ftx; q.Fy = Fty; q.slip = rho; q.muNow = mu;
@@ -298,8 +309,8 @@
 
       /* Bodywork touching the ground: floor corners and roof corners. Metal crumples, so little of the blow comes back */
       this.scrape = 0;
-      const gg = this.gg || (this.gg = { z: 0, nx: 0, ny: 0, nz: 1, mu: 1, crr: 0, surf: 0 });
-      if (R[8] < 0.97 || this.time - (this.lastLow || 0) < 1 || p[2] - w[0].g.z < s.cg) for (let i = 0; i < 8; i++) {
+      const gg = this.gg;
+      if (R[8] < 0.97 || this.time - this.lastLow < 1 || p[2] - w[0].g.z < s.cg) for (let i = 0; i < 8; i++) {
         const c = this.corners[i], X = p[0] + R[0] * c[0] + R[1] * c[1] + R[2] * c[2], Y = p[1] + R[3] * c[0] + R[4] * c[1] + R[5] * c[2], Z = p[2] + R[6] * c[0] + R[7] * c[1] + R[8] * c[2];
         if (Z - p[2] > 0.25 && !w[0].g.rib) continue;
         this.ground(X, Y, 4 + (i & 3), gg, Z);
@@ -316,10 +327,10 @@
 
       /* The sea. Water that has to move along with the car adds to its weight in every way but the pull of gravity */
       let J0 = 0, J1 = 0, J2 = 0, h0 = 0, h1 = 0, h2 = 0;
-      if (this.sea && p[2] < 6) { this.sea.t += dt; if (this.hull.push(dt)) { const { F, A, J } = this.hull; Fx += F[0]; Fy += F[1]; Fzb += F[2]; Mx += F[3]; My += F[4]; Mz += F[5]; J0 = J[0]; J1 = J[1]; J2 = J[2]; h0 = A[0] / (this.m + A[0]); h1 = A[1] / (this.m + A[1]); h2 = A[2] / (this.ms + A[2]); } }
-      else if (this.hull.sub) this.hull.sub = 0;
+      if (sea !== null && p[2] < 6) { sea.t += dt; if (this.hull.push(dt, this, sea)) { const { F, A, J } = this.hull; Fx += F[0]; Fy += F[1]; Fzb += F[2]; Mx += F[3]; My += F[4]; Mz += F[5]; J0 = J[0]; J1 = J[1]; J2 = J[2]; h0 = A[0] / (this.m + A[0]); h1 = A[1] / (this.m + A[1]); h2 = A[2] / (this.ms + A[2]); } }
+      else this.hull.sub = 0;
 
-      if (this.righting) { const [x, y] = this.heave(dt); Mx += x; My += y; }
+      if (shove !== null) { const [x, y] = this.heave(dt, shove); Mx += x; My += y; }
 
       /* Newton-Euler with full 3D rotation */
       const m = this.m, ax = Fx / m * (1 - h0) + h0 * G * R[6], ay = Fy / m * (1 - h1) + h1 * G * R[7], az = Fzb / this.ms * (1 - h2) + h2 * G * R[8];
@@ -339,30 +350,30 @@
 
     /* Which way is up for the car, seen from its own axes: the ground's normal, or straight up where the ground is as good as a wall */
     upright() {
-      const g = this.ug || (this.ug = { z: 0, nx: 0, ny: 0, nz: 1, mu: 1, crr: 0, surf: 0 }), R = this.R; this.ground(this.p[0], this.p[1], 12, g, this.p[2]);
+      const g = this.ug, R = this.R; this.ground(this.p[0], this.p[1], 12, g, this.p[2]);
       const [x, y, z] = g.nz > 0.5 ? [g.nx, g.ny, g.nz] : [0, 0, 1]; return [R[0] * x + R[3] * y + R[6] * z, R[1] * x + R[4] * y + R[7] * z, R[2] * x + R[5] * y + R[8] * z];
     }
 
     /* Call this as time passes, and a car left lying on its roof, side or nose gets pushed back onto its wheels. Returns true when a push begins. */
     rescue(dt) {
-      if (this.hull.sub > 0.15) { this.over = 0; this.righting = null; return false; } if (this.righting) return false;                // nobody heaves at a car in the sea
+      if (this.hull.sub > 0.15) { this.over = 0; this.righting = null; return false; } if (this.righting !== null) return false;                // nobody heaves at a car in the sea
       this.over = hypot(...this.v) < 1.5 && this.upright()[2] < 0.75 ? this.over + dt : 0; if (this.over < 1.2) return false;
       this.over = 0; this.righting = { t: 0, dir: 0, next: 5 }; return true;
     }
 
     /* The push: a turning force from outside, as from people heaving at the sills. It has a limit, and it only turns the car. Weight, the ground and the
        suspension do the rest in step(), so the car rolls over its own edges, stays where it lies, and can fail to come round against a wall. Then it is pushed the other way. */
-    heave(dt) {
-      const h = this.righting, [x, y, z] = this.upright(), o = this.o, W = this.m * G; h.t += dt;
+    heave(dt, h) {
+      const [x, y, z] = this.upright(), o = this.o, W = this.m * G; h.t += dt;
       if (z > 0.97 || z > 0.9 && this.w.filter(w => w.Fz > 0).length > 2 || h.t > 20) { this.righting = null; return [0, 0]; }
-      let roll = atan2(-y, z); if (!h.dir) h.dir = sign(roll) || 1; if (h.t > h.next) { h.next += 5; h.dir = -h.dir; } if (abs(roll) > 2.4) roll = h.dir * abs(roll);
+      let roll = atan2(-y, z); if (h.dir === 0) h.dir = roll < 0 ? -1 : 1; if (h.t > h.next) { h.next += 5; h.dir = -h.dir; } if (abs(roll) > 2.4) roll = h.dir * abs(roll);
       const end = smooth(0.6, 0.85, abs(x)), wx = clamp(roll * 1.6, -1.3, 1.3) * (1 - end), wy = clamp(x * z * 1.6, -1, 1) * (1 - end) + sign(x) * end;        // standing on its nose or tail it is tipped down first
       return [clamp((wx - o[0]) * W * 2.5, -W * this.spec.wid * 0.8, W * this.spec.wid * 0.8), clamp((wy - o[1]) * W * 4, -W * 1.3, W * 1.3)];
     }
 
     driveline(dt) {
       const s = this.spec, w = this.w, inp = this.in, Iw = s.wheelI, e = s.engine;
-      const te = this.engine(dt), Ie = e.inertia, fwd = s.layout === 'FWD', awd = !!s.awd, dct = !!s.dct;
+      const te = this.engine(dt), Ie = e.inertia, fwd = s.layout === 'FWD', awd = s.awd, dct = !!s.dct;
       const A = fwd ? w[0] : w[2], B = fwd ? w[1] : w[3], T = [0, 0, 0, 0], ww = (A.om + B.om) / 2, r = this.ratio(this.gear), rn = this.ratio(this.nextGear);
 
       /* Clutches. c1 holds the gear in use. In a twin-clutch box c2 already has the next gear selected and takes over as c1 lets go,
@@ -392,18 +403,18 @@
       this.twist += (this.og - ww) * dt; let out = s.shaft[0] * this.twist + s.shaft[1] * (this.og - ww);
 
       /* Centre coupling (all-wheel drive): sends torque forward as the rear axle starts to outrun the front */
-      if (awd) {
-        const wf = (w[0].om + w[1].om) / 2, wr = (w[2].om + w[3].om) / 2, cap = s.awd.base + s.awd.max * abs(out) * (inp.handbrake > 0.2 ? 0 : 1);
+      if (awd !== undefined) {
+        const wf = (w[0].om + w[1].om) / 2, wr = (w[2].om + w[3].om) / 2, cap = awd.base + awd.max * abs(out) * (inp.handbrake > 0.2 ? 0 : 1);
         const dw = wr - wf * 0.997;
-        this.cx = clamp((this.cx || 0) + dw * 22000 * dt, -s.awd.base, cap);
-        const x = clamp(this.cx + dw * 500, -s.awd.base, cap); T[0] += x / 2; T[1] += x / 2; out -= x;
+        this.cx = clamp(this.cx + dw * 22000 * dt, -awd.base, cap);
+        const x = clamp(this.cx + dw * 500, -awd.base, cap); T[0] += x / 2; T[1] += x / 2; out -= x;
       }
       const diff = (a, b, ia, ib, inTq, d) => {                                     // limited-slip differential
         const cap = d.preload + (inTq * a.om >= 0 ? d.power : d.coast) * abs(inTq);
         const t = clamp((a.om - b.om) / dt * Iw * 0.35, -cap / 2, cap / 2);
         T[ia] += inTq / 2 - t; T[ib] += inTq / 2 + t;
       };
-      if (fwd) diff(w[0], w[1], 0, 1, out, s.diffF); else { diff(w[2], w[3], 2, 3, out, s.diffR); if (awd) diff(w[0], w[1], 0, 1, 0, s.diffF); }
+      if (fwd) diff(w[0], w[1], 0, 1, out, s.diffF ?? OPEN); else { diff(w[2], w[3], 2, 3, out, s.diffR ?? OPEN); if (awd !== undefined) diff(w[0], w[1], 0, 1, 0, s.diffF ?? OPEN); }
 
       for (let i = 0; i < 4; i++) {
         const q = w[i], bk = s.brake, C = (q.front ? bk.discF : bk.discR) * 480;

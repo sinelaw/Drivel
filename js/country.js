@@ -110,7 +110,7 @@
     /* land and sea: squares that double in size with distance */
     const RES = 256 / T.step, GN = RES + 3, SZ0 = 256, LV = 4, FAR = low ? 4300 : 5600, SPLIT = low ? 0.85 : 1.15, tiles = new Map(); let shown = new Set(), afloat = false;
     const tileIdx = (() => { const I = []; for (let r = 0; r < GN - 1; r++) for (let c = 0; c < GN - 1; c++) { const k = r * GN + c; I.push(k, k + GN, k + 1, k + GN, k + GN + 1, k + 1); } return new THREE.BufferAttribute(new Uint16Array(I), 1); })();
-    const water = Sea.make({ renderer, U, low, HEAD, SUNLIT, FOGGED, END }), sea = water.mat;
+    const water = Sea.make({ renderer, U, low, HEAD, SUNLIT, FOGGED, END, SUN: Nature.SUN }), sea = water.mat;
     function* buildTile(t) {
       const cell = t.size / RES, X = t.x, Y = t.y, Z = new Float32Array(GN * GN), P = new Float32Array(GN * GN * 3), C = new Float32Array(GN * GN * 3), M = new Uint8Array(GN * GN * 4), N = new Float32Array(GN * GN * 3), S = new Array(GN * GN), oct = t.lv > 1 ? 5 : 6; let lo = 1e9, hi = -1e9; if (cell <= 40) yield* T.prepare(X - cell * 2, Y - cell * 2, X + t.size + cell * 2, Y + t.size + cell * 2);
       const near = t.lv === 0, a0 = round(X / cell), b0 = round(Y / cell);
