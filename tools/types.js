@@ -5,7 +5,7 @@
    taken off and the hand-over turned into an export. Every line keeps its number. Nothing in js/ is changed. The copies stay in the system's folder for
    temporary files, where the next run writes over them. */
 const fs = require('fs'), os = require('os'), path = require('path'), { spawnSync } = require('child_process');
-const PASS = ['body', 'contact', 'cars', 'float', 'physics', 'hands', 'together'], names = process.argv.slice(2).map(f => path.basename(f, '.js')), list = names.length ? names : PASS;
+const PASS = ['body', 'contact', 'cars', 'float', 'physics', 'hands', 'sea', 'together'], names = process.argv.slice(2).map(f => path.basename(f, '.js')), list = names.length ? names : PASS;
 const dir = path.join(os.tmpdir(), 'drivel-types'), done = new Set(), source = name => fs.readFileSync(path.join(__dirname, name === 'together' ? '.' : '../js', name + '.js'), 'utf8'); let bad = 0;
 fs.mkdirSync(dir, { recursive: true });
 /* Writes the copy of a file, and of every file it asks for with  root.X || require('./x.js'),  which becomes an import on the line of the wrapping function. */

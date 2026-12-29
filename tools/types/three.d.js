@@ -332,8 +332,8 @@
     toneMapped?: Boolean, vertexColors?: Boolean, forceSinglePass?: Boolean, fog?: Boolean, wireframe?: Boolean
   }) => ShaderMaterial<U>,
 
-  Group: new () => Object3D, Scene: new () => Object3D, Mesh: new (geometry: BufferGeometry, material: M) => Object3D, Points: new (geometry: BufferGeometry, material: M) => Object3D,
-  LineSegments: new (geometry: BufferGeometry, material: M) => Object3D, InstancedMesh: new (geometry: BufferGeometry, material: M, count: Number) => Object3D,
+  Group: new () => Object3D, Scene: new () => Object3D, Mesh: new (geometry?: BufferGeometry, material?: M) => Object3D, Points: new (geometry?: BufferGeometry, material?: M) => Object3D,
+  LineSegments: new (geometry?: BufferGeometry, material?: M) => Object3D, InstancedMesh: new (geometry: BufferGeometry, material: M, count: Number) => Object3D,
   Camera: new () => Object3D, PerspectiveCamera: new (fov?: Number, aspect?: Number, near?: Number, far?: Number) => Object3D,
   OrthographicCamera: new (left?: Number, right?: Number, top?: Number, bottom?: Number, near?: Number, far?: Number) => Object3D,
   CubeCamera: new (near: Number, far: Number, target: RenderTarget) => CubeCamera,

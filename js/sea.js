@@ -22,10 +22,10 @@
     return TILES.map(T => {
       const L = [], used = new Set(); let sum = 0;
       for (let i = 0, tries = 0; i < N && tries < 4000; tries++) {
-        const n = T.n[0] * (T.n[1] / T.n[0]) ** ((i + rnd()) / N), a = WIND + (rnd() + rnd() + rnd() - 1.5) * 1.3 * T.spread, x = round(n * cos(a)), y = round(n * sin(a)), id = x + ',' + y; if ((!x && !y) || used.has(id)) { if (tries % 40 === 39) i++; continue; }
-        used.add(id); const k = hypot(x, y) * 2 * PI / T.size, s = (.55 + rnd() * .9) * (hypot(x, y) / T.n[0]) ** T.tilt; sum += s * s / 2; L.push({ x, y, k, s, w: sqrt(G * k + 7.3e-5 * k ** 3), p: rnd() * 2 * PI }); i++;
+        const n = T.n[0] * (T.n[1] / T.n[0]) ** ((i + rnd()) / N), a = WIND + (rnd() + rnd() + rnd() - 1.5) * 1.3 * T.spread, x = round(n * cos(a)), y = round(n * sin(a)), id = `${x},${y}`; if ((!x && !y) || used.has(id)) { if (tries % 40 === 39) i++; continue; }
+        used.add(id); const k = hypot(x, y) * 2 * PI / T.size, s = (.55 + rnd() * .9) * (hypot(x, y) / T.n[0]) ** T.tilt; sum += s * s / 2; L.push({ x, y, k, s, a: 0, w: sqrt(G * k + 7.3e-5 * k ** 3), p: rnd() * 2 * PI }); i++;
       }
-      const f = sqrt(T.s2 / sum); for (const w of L) w.a = w.s * f / w.k; while (L.length < N) L.push({ x: 1, y: 0, k: 1, a: 0, w: 0, p: 0 }); return L;
+      const f = sqrt(T.s2 / sum); for (const w of L) w.a = w.s * f / w.k; while (L.length < N) L.push({ x: 1, y: 0, k: 1, s: 0, a: 0, w: 0, p: 0 }); return L;
     });
   };
   /* The height of the swell at a place, as the drawing below makes it: the first tile laid over itself in two sizes. x, y: metres east and north. dep: depth of the water, for waves die out near the shore */
@@ -35,9 +35,9 @@
   };
 
   function make(o) {
-    const { renderer, U, low, HEAD, SUNLIT, FOGGED, END } = o, S = low ? 128 : 256, N = low ? 22 : 32;
+    const { renderer, U, low, HEAD, SUNLIT, FOGGED, END, SUN } = o, S = low ? 128 : 256, N = low ? 22 : 32;
     const waves = spectrum(N), swell = heave(waves[0]);
-    const sc = new THREE.Scene(), cam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1), quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2)); quad.frustumCulled = false; sc.add(quad);
+    const cam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1), plane = new THREE.PlaneGeometry(2, 2);
     /* red, green: slope. alpha: slope squared. blue: height of the swell, m, and for the others how tightly a crest is folded */
     const tiles = TILES.map((T, c) => {
       const t = new THREE.WebGLRenderTarget(S, S, { type: THREE.HalfFloatType, depthBuffer: false, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter, magFilter: THREE.LinearFilter, wrapS: THREE.RepeatWrapping, wrapT: THREE.RepeatWrapping }); t.texture.anisotropy = low ? 2 : 8;
@@ -45,16 +45,16 @@
         fragmentShader: `varying vec2 u;uniform vec4 w[${N}];void main(){ vec2 d=vec2(0.),s=vec2(0.); float b=0.; for(int i=0;i<${N};i++){ vec4 q=w[i]; d+=normalize(q.xy)*q.z*sin(dot(q.xy,u)+q.w); }
           vec2 p=u+d*${(2 * PI / T.size * .9).toFixed(6)}; for(int i=0;i<${N};i++){ vec4 q=w[i]; float a=dot(q.xy,p)+q.w; s-=q.xy*q.z*sin(a); b+=q.z*cos(a)${c ? '*length(q.xy)' : ''}; }
           s*=${(2 * PI / T.size).toFixed(6)}; gl_FragColor=vec4(s,b${c ? '*' + (2 * PI / T.size).toFixed(6) : ''},dot(s,s)); }` });
-      waves[c].forEach((q, i) => w[i].set(q.x, q.y, q.a, 0)); return { t, m, w };
+      waves[c].forEach((q, i) => w[i].set(q.x, q.y, q.a, 0)); const quad = new THREE.Mesh(plane, m); quad.frustumCulled = false; return { t, m, w, quad };
     });
     let at = null;
     const X = { w0: { value: tiles[0].t.texture }, w1: { value: tiles[1].t.texture }, w2: { value: tiles[2].t.texture }, force: { value: 1 }, open: { value: new THREE.Vector2(1, 0) }, hull: { value: new THREE.Matrix4() }, dry: { value: new THREE.Vector4(0, 0, 0, 0) }, skirt: { value: new THREE.Vector4(0, 0, 0, 0) }, shape: { value: null }, span: { value: new THREE.Vector4(0, 1, 0, 1) } };
     /* hull: from the world to the car's own axes. dry: the cabin, from and to, how far it stays inside the bodywork, and how high in the car its air begins (over 50: nowhere). shape: how wide the body is at each place along it and each height, over the stretch that span gives (from and size, along and up). skirt: tail, nose, half the car's width, and how much foam lies round it */
-    const mat = new THREE.ShaderMaterial({ transparent: true, side: THREE.DoubleSide, forceSinglePass: true, uniforms: Object.assign({}, U, X),
+    const mat = new THREE.ShaderMaterial({ transparent: true, side: THREE.DoubleSide, forceSinglePass: true, uniforms: { ...U, ...X },
       vertexShader: SAMPLE + `attribute float dep;varying float vD;varying vec3 vRel,vW;
         void main(){ vec4 w=modelMatrix*vec4(position,1.); vD=dep; vW=w.xyz; float D=length(w.xyz-cameraPosition),k=smoothstep(.5,7.,dep)*(1.-smoothstep(140.,380.,D));
           if(k>0.)w.y+=(textureLod(w0,TURN*w.xz/360.,1.).b+textureLod(w0,w.xz/450.+.3,1.).b*1.25)*.7*k*force; vRel=w.xyz-cameraPosition; gl_Position=projectionMatrix*viewMatrix*w; }`,
-      fragmentShader: HEAD + SAMPLE + `uniform samplerCube cube;uniform vec2 open;uniform mat4 hull;uniform vec4 dry,skirt,span;uniform sampler2D shape;const float RISE=${(Nature.SUN.y / hypot(Nature.SUN.x, Nature.SUN.z)).toFixed(4)};varying float vD;varying vec3 vW;
+      fragmentShader: HEAD + SAMPLE + `uniform samplerCube cube;uniform vec2 open;uniform mat4 hull;uniform vec4 dry,skirt,span;uniform sampler2D shape;const float RISE=${(SUN.y / hypot(SUN.x, SUN.z)).toFixed(4)};varying float vD;varying vec3 vW;
         /* The storms and showers on the map, as the water knows them. above: how much of the sun gets past them, and how a storm whips up the water below it. */
         void above(out float lit,out float rough){ lit=1.; rough=1.; vec2 S=normalize(SUN.xz);
           for(int i=0;i<6;i++){ if(float(i)>=lid.y)break; vec4 A=wxA[i],E=wxD[i]; if(E.x<=0.)continue; vec2 o=A.xy-vW.xz; float oo=dot(o,o),RR=A.z*A.z,b=dot(o,S),q=RR*1.1-oo+b*b; if(wxC[i].x<.5)rough+=.5*E.z*smoothstep(1.15,.55,sqrt(oo)/A.z);
@@ -104,11 +104,12 @@ return; }
 
     /* Works out the tiles for this moment. The phase of each wave is kept small here, so that the waves stay smooth after hours. */
     const tick = t => {
-      if (t === at) return; at = t; const was = renderer.getRenderTarget(); for (let c = 0; c < 3; c++) { const T = tiles[c]; waves[c].forEach((q, i) => { T.w[i].w = (q.p - q.w * t) % (2 * PI); }); quad.material = T.m; renderer.setRenderTarget(T.t); renderer.render(sc, cam); } renderer.setRenderTarget(was);
+      if (t === at) return; at = t; const was = renderer.getRenderTarget(); for (let c = 0; c < 3; c++) { const T = tiles[c]; waves[c].forEach((q, i) => { T.w[i].w = (q.p - q.w * t) % (2 * PI); }); renderer.setRenderTarget(T.t); renderer.render(T.quad, cam); } renderer.setRenderTarget(was);
     };
     /* p: the weather. c: the climate, whose sunK is the sun at the car; the sea works out its own shadows. A light breeze is always left, for no sea is quite still. */
     const blow = (p, c) => { X.open.value.set(c ? c.sunK / (1 - .94 * c.shade) : 1, c ? c.base.broken : 0); X.force.value = min(1.55, max(.5, .82 + (p.wind + p.gust * .5) * .042 - (p.fog > .004 ? .35 : 0))); };
-    return { mat, tick, blow, hull: X.hull.value, dry: X.dry.value, skirt: X.skirt.value, shape: X.shape, span: X.span, t: 0, level: (x, y, dep, t) => swell(x, y, dep, t, X.force.value), dispose() { for (const T of tiles) { T.t.dispose(); T.m.dispose(); } quad.geometry.dispose(); mat.dispose(); } };
+    return { mat, tick, blow, hull: X.hull.value, dry: X.dry.value, skirt: X.skirt.value, shape: X.shape, span: X.span, t: 0, level: (x, y, dep, t) => swell(x, y, dep, t, X.force.value), dispose() { for (const T of tiles) { T.t.dispose(); T.m.dispose(); } plane.dispose(); mat.dispose(); } };
   }
-  root.Sea = { make, swell: (N = 32) => heave(spectrum(N)[0]) }; if (typeof module !== 'undefined') module.exports = root.Sea;
+  const Sea = { make, swell: (N = 32) => heave(spectrum(N)[0]) };
+  root.Sea = Sea; if (typeof module !== 'undefined') module.exports = Sea;
 })(typeof window !== 'undefined' ? window : globalThis);
