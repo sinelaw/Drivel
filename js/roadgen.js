@@ -331,8 +331,8 @@
     const L2 = spot();
     const walls = car => {
       let hit = 0; const R = car.R, p = car.p;
-      for (let c = 0; c < 4; c++) {
-        const b = car.corners[c], x = p[0] + R[0] * b[0] + R[1] * b[1] + R[2] * b[2], y = p[1] + R[3] * b[0] + R[4] * b[1] + R[5] * b[2], z = p[2] + R[6] * b[0] + R[7] * b[1] + R[8] * b[2]; locate(x, y, 4 + c, L2); const i = L2.i; if (done[i >> 6] !== 2) detail(i);
+      for (let c = 0; c < (R[8] < 0.8 ? 8 : 4); c++) {
+        const b = car.corners[c], x = p[0] + R[0] * b[0] + R[1] * b[1] + R[2] * b[2], y = p[1] + R[3] * b[0] + R[4] * b[1] + R[5] * b[2], z = p[2] + R[6] * b[0] + R[7] * b[1] + R[8] * b[2]; locate(x, y, 4 + (c & 3), L2); const i = L2.i; if (done[i >> 6] !== 2) detail(i);
         const f = L2.d > 0 ? net.bl[i] : net.br[i], pen = f ? abs(L2.d) - (L2.d > 0 ? T.wl[i] : T.wr[i]) : 0; if (pen <= 0 || pen > 1.3 || f === 1 && z > T.z[i] + 1.1) continue;     // behind the rail, or over it
         hit = max(hit, L2.d > 0 ? car.collide(c, L2.ty, -L2.tx, pen, 0) : car.collide(c, -L2.ty, L2.tx, pen, 0));
       }
