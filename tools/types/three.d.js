@@ -277,9 +277,10 @@
   setScissorTest: (Boolean) => Undefined, getClearColor: (Color) => Color, setClearColor: (c: Color | Number | String, alpha?: Number) => Undefined, getClearAlpha: () => Number, setClearAlpha: (Number) => Undefined,
   clear: (color?: Boolean, depth?: Boolean, stencil?: Boolean) => Undefined, clearDepth: () => Undefined,
   render: (scene: Object3D, camera: Object3D) => Undefined, compile: (scene: Object3D, camera: Object3D, target?: Object3D | Null) => Undefined,
+  compileAsync: (scene: Object3D, camera: Object3D, target?: Object3D | Null) => Promise<Object3D>,
   getRenderTarget: () => RenderTarget | Null, setRenderTarget: (t: RenderTarget | Null, face?: Number, level?: Number) => Undefined,
   readRenderTargetPixels: (t: RenderTarget, x: Number, y: Number, w: Number, h: Number, out: Uint8Array | Uint16Array | Float32Array, face?: Number) => Undefined,
-  dispose: () => Undefined
+  dispose: () => Undefined, forceContextLoss: () => Undefined
 } */
 /** type PMREMGenerator = {
   fromScene: (this: PMREMGenerator, scene: Object3D, sigma?: Number, near?: Number, far?: Number) => RenderTarget,

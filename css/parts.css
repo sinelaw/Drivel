@@ -9,6 +9,9 @@
 .plate:has(:checked){background:var(--enamel);color:var(--ink);box-shadow:none}.plate:has(:checked) span{color:#4d5a52}
 .plate input{position:absolute;opacity:0;width:1px;height:1px}
 .plate svg{display:block;fill:none;stroke:var(--nickel);stroke-width:1.4;stroke-linejoin:round}.plate:has(:checked) svg{stroke:var(--ink);stroke-width:1.8}
+/* picture: something real to pick by, set into its plate. What is drawn stands before a light wall.
+   The wall has the round corners and not the canvas: Chrome can lose the road behind the menu when a canvas in it is rounded */
+.picture{display:block;aspect-ratio:25/13;border-radius:calc(var(--radius-plate) - 2px);background:radial-gradient(ellipse 42% 26% at 50% 76%,color-mix(in srgb,var(--enamel) 45%,transparent),transparent),linear-gradient(transparent 52%,color-mix(in srgb,var(--leather) 22%,transparent) 68%),radial-gradient(ellipse 75% 95% at 50% 40%,var(--nickel),var(--nickel-shade))}
 .chip{display:block;width:26px;height:26px;border-radius:50%;box-shadow:inset 0 0 0 2px var(--nickel),inset 0 0 0 3px #0005,inset 0 5px 7px #ffffff3d,inset 0 -5px 7px #0005}
 
 /* tabs: the sections of a sheet on one engraved line, each with what is picked in it. The open one is marked like a needle on a scale */
