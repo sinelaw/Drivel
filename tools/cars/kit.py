@@ -4,7 +4,8 @@ chosen edge radius. Grilles, lamps and windows are outlines pressed into those s
 Metres: d back from the nose, y out from the centre line, z up from the ground."""
 import numpy as np, base64, json, subprocess, os, struct
 from scipy.interpolate import PchipInterpolator
-from shapely.geometry import Polygon
+import shapely
+from shapely.geometry import Polygon, LineString
 from skimage.measure import marching_cubes
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -17,6 +18,10 @@ def ss(a, b, x): t = np.clip((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t
 def bell(x, c, w): return exp(-((x - c) / w) ** 2)
 def smax(a, b, k): h = np.maximum(k - np.abs(a - b), 0); return np.maximum(a, b) + h * h / (4 * k)
 def smin(a, b, k): return -smax(-a, -b, k)
+def ridge(x, c, up, down=None):
+    """a crease: 1 on the line x = c, falling away over up on the high side and down on the low one. Its top is as sharp as the mesh can show without steps"""
+    t = x - c; q = .007; return exp(-(np.sqrt(t * t + q * q) - q) / np.where(t > 0, up, down or up))
+def flat(P, u, v, w): return ss(0, w, sdp(P, u, v))        # 0 inside an outline, 1 from w outside it: leaves room for lamps and windows
 
 def rnd(pts, r=.02, sym=False):
     """rounded outline; sym outlines touch y = 0 and are mirrored there so the centre stays flat"""
@@ -104,11 +109,12 @@ def frame(a):
 
 class Car:
     id = ''; L = 4.5; over = .9; wb = 2.6; RF = .39; RR = .39; HF = .35; HR = .35; TOP = 1.4; r_ts = .10; r_f = .10; r_r = .08; r_c = .10; r_cw = .10; r_j = .03; r_b = .03; tris = 9000; open = None; frontbox = None; rearbox = None; rearview = False; under = True; beside = 1.10; cabin = True
-    def __init__(s): s.art = []; s.trim = Trim(); s.one = Trim(); s.dF, s.dR = s.over, s.over + s.wb; s.setup()
+    def __init__(s): s.art = []; s.lens = []; s.trim = Trim(); s.one = Trim(); s.dF, s.dR = s.over, s.over + s.wb; s.setup()
     # drawing: v is s, t, f or r
     def fill(s, v, P, c, r=.5, m=0, g=0, clip=None): s.art.append([v, 0, P, 0, c, r, m, g, clip])
     def line(s, v, P, w, c='#060708', r=.7, m=0, g=0, clip=None, curved=True, closed=False): s.art.append([v, 2 if closed else 1, smooth(P, 6, closed) if curved and len(P) > 2 else np.array(P, float), w, c, r, m, g, clip])
     def dot(s, v, c, r, col, ro=.3, m=0, g=0, clip=None, sq=1.): q = np.arange(28) / 28 * 2 * np.pi; s.fill(v, np.c_[c[0] + np.cos(q) * r, c[1] + np.sin(q) * r * sq], col, ro, m, g, clip)
+    def lamp(s, v, P, deep=.045, kind=1): s.lens.append((v, P, deep, kind))
     def arch(s, d, z, amp, lip=.10):
         o = 0
         for dw, R, H, a in ((s.dF, s.RF, s.HF, amp[0]), (s.dR, s.RR, s.HR, amp[1])): r = hyp(d - dw, (z - H)); o = o + a * exp(-(np.maximum(r - R, 0) / lip) ** 1.6) * ss(H - .30, H - .05, z)
@@ -131,7 +137,7 @@ class Car:
         if C: W2 = np.stack(np.broadcast_arrays(C[0], np.maximum(C[1], C[2]) if s.rearview else np.maximum(np.maximum(C[1], C[2]), C[3]), C[3] if s.rearview else C[3] * 0 - .1), -1); W = np.where((c < b)[..., None], W2, W)
         return o, W
     def carve(s, o, d, y, z): return o
-    def bake(s, h=.0125):
+    def bake(s, h=.010):
         D, Y, Z = np.arange(-.04, s.L + .05, h), np.arange(0, 1.12, h), np.arange(.06, s.TOP + .06, h); V = s.field(D[:, None, None], Y[None, :, None], Z[None, None, :]); V = np.broadcast_to(V, (len(D), len(Y), len(Z))).astype(np.float32)
         P, I, N, _ = marching_cubes(V, 0, spacing=(h, h, h)); P = P + [D[0], 0, Z[0]]
         f = '/tmp/_car_%s' % s.id; P.astype('f4').tofile(f + '.p'); N.astype('f4').tofile(f + '.n'); I.astype('u4').tofile(f + '.i'); subprocess.run(['node', os.path.join(HERE, 'simplify.mjs'), f, str(s.tris)], check=True)
@@ -140,12 +146,99 @@ class Car:
         g = grad(P); l = (g ** 2).sum(1); st = np.clip(s.field(*P.T) / np.maximum(l, .2), -.006, .006); P = P - g * st[:, None]; P[mid, 1] = 0; g = grad(P, .003); g[mid, 1] = 0; N = g / np.linalg.norm(g, axis=1, keepdims=True)
         fn = np.cross(P[I[:, 1]] - P[I[:, 0]], P[I[:, 2]] - P[I[:, 0]]); fl = (fn * N[I].mean(1)).sum(1) < 0; 
         if fl.mean() > .5: I = I[:, ::-1]
-        W = s.field(*P.T, full=True)[1]; W = np.clip(W - W.max(1, keepdims=True), -.12, 0); return s.pack(P, N, W, I)
+        W = s.field(*P.T, full=True)[1]; W = np.clip(W - W.max(1, keepdims=True), -.12, 0); return s.pack(*s.glaze(P, N, W, I))
+    def panes(s):
+        """what is cut out of the body: [view, outline, depth, kind]. kinds: 0 window, 1 clear lamp cover, 2 red lamp cover. Whatever is drawn on a window later, such as a pillar, stays body"""
+        out = []
+        for k, (v, kind, P, w, col, *_) in enumerate(s.art):
+            if kind != 0 or col != '#0a0f13' or s.painted(v, P): continue
+            g = Polygon(P).buffer(0)
+            for v2, k2, P2, w2, col2, _r, _m, _g, clip in s.art[k + 1:]:
+                if v2 != v or col2.startswith('rgba') or col2 == col: continue
+                q = Polygon(P2).buffer(0) if k2 == 0 else LineString(np.r_[P2, P2[:1]] if k2 == 2 else P2).buffer(w2 / 2, cap_style='flat')
+                if clip is not None: q = q.intersection(Polygon(clip).buffer(0))
+                if q.intersects(g): g = g.difference(q)
+            for q in getattr(g, 'geoms', [g]):
+                if q.area > 2e-3: out.append((v, q.simplify(.0008), .024, 0))
+        return out + [(v, Polygon(P).buffer(0), deep, kind) for v, P, deep, kind in s.lens]
+    def painted(s, v, P): return False                     # glass that nothing is seen through
+    def glaze(s, P, N, W, I):
+        """Cuts the windows and lamps out of the body along their outlines, sets a pane into each opening, and gives the opening the thickness of the sheet round it."""
+        fn = np.cross(P[I[:, 1]] - P[I[:, 0]], P[I[:, 2]] - P[I[:, 0]]); fl = (fn * N[I].mean(1)).sum(1) < 0; I = I.copy(); I[fl] = I[fl][:, ::-1]
+        V = np.c_[P, N, W]; tri = V[I]; keep = tri; add = []; glass = []; own = dict(s=(0, 2, 0), t=(0, 1, 1), f=(1, 2, 2), r=(1, 2, 2))
+        def split(T, Q, H):
+            """the parts of a triangle inside and outside Q; H: how far each corner is inside its view, which may run out within the triangle"""
+            a, b = ax; p2 = T[:, [a, b]]; A = np.c_[p2, np.ones(3)]; t = Polygon(p2)
+            if np.linalg.cond(A) > 1e9 or t.area < 1e-9: return ([T], []) if Q.contains(shapely.Point(p2.mean(0))) and H.mean() > 0 else ([], [T])
+            c = Q
+            if H.min() < 0:
+                h = [];
+                for i in range(3):
+                    j = (i + 1) % 3
+                    if H[i] >= 0: h.append(p2[i])
+                    if (H[i] >= 0) != (H[j] >= 0): h.append(p2[i] + (p2[j] - p2[i]) * H[i] / (H[i] - H[j]))
+                if len(h) < 3: return [], [T]
+                c = Q.intersection(Polygon(h).buffer(0))
+            M = np.linalg.inv(A)
+            def tris(g):
+                o = []
+                for q in getattr(g, 'geoms', [g]):
+                    if q.geom_type != 'Polygon' or q.area < 2e-9: continue
+                    for u in shapely.constrained_delaunay_triangles(q).geoms:
+                        x = np.array(u.exterior.coords)[:3]; y = (np.c_[x, np.ones(3)] @ M) @ T
+                        if u.area < 1e-10: continue
+                        if (np.cross(y[1, :3] - y[0, :3], y[2, :3] - y[0, :3]) @ y[:, 3:6].mean(0)) < 0: y = y[::-1]
+                        o.append(y)
+                return o
+            return tris(t.intersection(c)), tris(t.difference(c))
+        for v, Q, deep, kind in s.panes():
+            a, b, o = own[v]; ax = (a, b); x0, y0, x1, y1 = Q.bounds; shapely.prepare(Q); c = keep.mean(1); n = keep[:, :, 3:6].mean(1); w = keep[:, :, 6:9]; H = w[:, :, o] - np.max(np.delete(w, o, 2), 2)
+            box = (s.frontbox if v == 'f' else s.rearbox if v == 'r' else None)
+            if box: inside = np.all([(keep[:, :, k] > box[k * 2] - .001) & (keep[:, :, k] < box[k * 2 + 1] + .001) for k in range(3)], 0).all(1); H = np.where(inside[:, None], 1, H)
+            m = (keep[:, :, a].max(1) > x0) & (keep[:, :, a].min(1) < x1) & (keep[:, :, b].max(1) > y0) & (keep[:, :, b].min(1) < y1) & (H.max(1) > 0) & dict(s=n[:, 1] > 0, t=n[:, 2] > 0, f=(n[:, 0] < 0) & (c[:, 0] < s.L / 2), r=(n[:, 0] > 0) & (c[:, 0] > s.L / 2))[v]
+            ins, outs = [], [keep[~m]]
+            for T, h in zip(keep[m], H[m]):
+                i, o2 = split(T, Q, h); ins += i; outs += [np.array(o2)] if o2 else []
+            keep = np.concatenate(outs)
+            if not ins: print(s.id, 'nothing to cut for', v, kind); continue
+            G = np.array(ins); key = np.round(G[:, :, :3] * 1e4).astype(int); idx = {}; E = {}; rep = {}
+            for t in range(len(G)):
+                q = []
+                for k in range(3): kk = tuple(key[t, k]); q.append(idx.setdefault(kk, len(idx))); rep[q[-1]] = G[t, k]
+                for k in range(3):
+                    e = (q[k], q[(k + 1) % 3])
+                    if e[0] != e[1]: E[e] = E.get(e, 0) + 1
+            push = (lambda p, z: np.r_[p[:3] + np.array([1. if v == 'f' else -1., 0, 0]) * z, p[3:]]) if kind else (lambda p, z: np.r_[p[:3] - p[3:6] * z, p[3:]])
+            for (i, j), k in E.items():                                   # the edge of the sheet, all round
+                if (j, i) in E: continue
+                A, B = rep[i], rep[j]
+                if A[1] < 1e-4 and B[1] < 1e-4: continue
+                C, D = push(A, deep), push(B, deep); q = np.array([A, B, D, C]); nn = np.cross(q[1, :3] - q[0, :3], q[3, :3] - q[0, :3]); l = np.linalg.norm(nn)
+                if l < 1e-12: continue
+                q[:, 3:6] = nn / l; q[:, 6:9] = [.1, 0, 0]; add += [q[[0, 1, 2]], q[[0, 2, 3]]]
+            if kind: add += [np.array([np.r_[push(x, deep)[:3], [-1. if v == 'f' else 1., 0, 0], x[6:]] for x in T]) for T in G]   # what is drawn in the lamp lies behind its cover
+            if not kind and s.cabin:                                      # a window follows the cabin's own surface, without the fold where the cabin meets the body
+                def f(q):
+                    C = s.parts(*q.T)[1]; return smax(smax(smax(C[0], C[1], s.r_c), C[2], s.r_cw), C[3], s.r_cw)
+                def slope(q, e=.002): g = np.stack([(f(q + np.eye(3)[k] * e) - f(q - np.eye(3)[k] * e)) / (2 * e) for k in range(3)], 1); return g, np.maximum((g ** 2).sum(1), .2)
+                q = G.reshape(-1, 9); mid = q[:, 1] < 1e-4; g, l = slope(q[:, :3]); q[:, :3] -= g * np.clip(f(q[:, :3]) / l, -.012, .012)[:, None]; q[mid, 1] = 0; g, _ = slope(q[:, :3]); g[mid, 1] = 0; q[:, 3:6] = g / np.linalg.norm(g, axis=1, keepdims=True)
+            sink = .0015 if kind else .007; glass.append((np.array([[push(x, sink) for x in T] for T in G]), kind))
+        def weld(T):
+            F = T.reshape(-1, 9); k = np.c_[np.round(F[:, :3] * 5000), np.round(F[:, 3:6] * 12), np.round(F[:, 6:9] * 100)].astype(int); _, f, inv = np.unique(k, axis=0, return_index=True, return_inverse=True); i = inv.reshape(-1, 3)
+            i = i[(i[:, 0] != i[:, 1]) & (i[:, 1] != i[:, 2]) & (i[:, 0] != i[:, 2])]; return F[f], i
+        F, i = weld(np.concatenate([keep] + ([np.array(add)] if add else []))); s.pane = []
+        for T, kind in glass: g, j = weld(T); s.pane.append((g, j, kind))
+        return F[:, :3], F[:, 3:6], F[:, 6:9], i
     def pack(s, P, N, W, I):
         b = lambda a, t: base64.b64encode(np.ascontiguousarray(a).astype(t).tobytes()).decode(); T = [s.trim, s.one]; q = lambda a, e, t: np.concatenate([np.zeros(e)] + a) if a else np.zeros(e, t)
         def tr(t): return None if not t.P else dict(p=b(np.round(np.concatenate(t.P) * 5000), '<i2'), n=b(np.round(np.concatenate(t.N) * 127), 'i1'), c=b(np.clip(np.round(np.concatenate(t.C)), 0, 255), 'u1'), k=b(np.concatenate(t.K), 'u1'), i=b(np.concatenate(t.I), '<u2'))
         art = [dict(v=v, kind=k, P=[round(x * 1000) for x in np.asarray(P2).ravel().tolist()], w=round(w * 1000, 1), col=c, r=r, m=m, g=g, **(dict(clip=[round(x * 1000) for x in np.asarray(cl).ravel().tolist()]) if cl is not None else {})) for v, k, P2, w, c, r, m, g, cl in s.art]
-        out = dict(L=s.L, over=s.over, p=b(np.round(P * 5000), '<i2'), n=b(np.round(N * 127), 'i1'), w=b(np.round(W * 1000), 'i1'), i=b(I, '<u2'), trim=tr(s.trim), one=tr(s.one), art=art, **s.meta()); print(s.id, 'verts', len(P), 'tris', len(I), 'trim tris', sum(len(i) for t in T for i in t.I), 'KB', len(json.dumps(out)) // 1024, flush=True); return out
+        def panes():
+            if not s.pane: return None
+            o, I2 = 0, []
+            for g, j, k in s.pane: I2.append(j + o); o += len(g)
+            g = np.concatenate([g for g, _, _ in s.pane]); return dict(p=b(np.round(g[:, :3] * 5000), '<i2'), n=b(np.round(g[:, 3:6] * 127), 'i1'), w=b(np.round(g[:, 6:9] * 1000), 'i1'), k=b(np.concatenate([np.full(len(g), k) for g, _, k in s.pane]), 'u1'), i=b(np.concatenate(I2), '<u2'))
+        out = dict(L=s.L, over=s.over, p=b(np.round(P * 5000), '<i2'), n=b(np.round(N * 127), 'i1'), w=b(np.round(W * 1000), 'i1'), i=b(I, '<u2'), trim=tr(s.trim), one=tr(s.one), pane=panes(), art=art, **s.meta()); print(s.id, 'panes', sum(len(j) for _, j, _ in s.pane), 'verts', len(P), 'tris', len(I), 'trim tris', sum(len(i) for t in T for i in t.I), 'KB', len(json.dumps(out)) // 1024, flush=True); return out
     belt = .90; cut = .55; floor = .16; view = None; plate = None; well = None; exhaust = []; cock = 0
     def meta(s): return dict(arch=[s.RF, s.RR], fb=s.frontbox, rb=s.rearbox, open=s.open, floor=s.floor, view=s.view, plate=s.plate_at(), exhaust=s.exhaust, cock=s.cock, cut=s.cut, **({'well': s.well} if s.well else {}))
     def plate_at(s):
