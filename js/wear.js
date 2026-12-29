@@ -133,10 +133,35 @@
   }
 
   /* Asphalt is never one even grey: blotches a hand to a few metres across, faint on a well-kept circuit and strong on an old road */
-  function mottle(mat, amount) {
-    mat.onBeforeCompile = sh => { sh.fragmentShader = sh.fragmentShader.replace('#include <map_fragment>', `#include <map_fragment>
-      { float a = texture2D(map, vMapUv * .041 + .37).g, b = texture2D(map, vMapUv * .0093 + .11).g; diffuseColor.rgb *= 1. + ${amount.toFixed(3)} * ((a - .57) * 1.6 + (b - .57) * 2.4); }`); };
+  function mottle(mat, amount, noi /*: { value: Texture | Null } */, low) {
+    mat.onBeforeCompile = sh => {
+      Object.assign(sh.uniforms, { grit: { value: gravel(low) }, noi }); sh.vertexShader = 'attribute vec2 edge;varying vec2 vE;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvE=edge;');
+      sh.fragmentShader = 'uniform sampler2D grit,noi;varying vec2 vE;vec4 gr;float worn;\n' + sh.fragmentShader.replace('#include <map_fragment>', `#include <map_fragment>
+      { float a = texture2D(map, vMapUv * .041 + .37).g, b = texture2D(map, vMapUv * .0093 + .11).g; diffuseColor.rgb *= 1. + ${amount.toFixed(3)} * ((a - .57) * 1.6 + (b - .57) * 2.4);
+        gr = texture2D(grit, vMapUv * ${(3.4 / GRIT).toFixed(3)}); diffuseColor.rgb *= .62 + .76 * gr.b; worn = 1. - smoothstep(.09, .19, vColor.g); }`)
+        .replace('#include <color_fragment>', `#include <color_fragment>
+      { float e = 10. - vE.x; vec2 gx = dFdx(vMapUv), gy = dFdy(vMapUv); if (e < 1.2) { vec4 n = textureGrad(noi, vMapUv * 1.4, gx * 1.4, gy * 1.4), m = textureGrad(noi, vMapUv * .23, gx * .23, gy * .23); float k = smoothstep(.20, -.06, e - (n.r - .5) * .9 - (m.g - .5) * .8) + .30 * smoothstep(1.2, 0., e) * smoothstep(.40, .75, n.b);
+        diffuseColor.rgb = mix(diffuseColor.rgb, mix(vec3(.25, .22, .17), vec3(.48, .31, .16), vE.y) * (.45 + 1.1 * gr.b), min(k, 1.) * .92); worn *= 1. - min(k, 1.); } }`)
+        .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor*=1.-(.10+.22*worn)*smoothstep(.35,.85,gr.a);')
+        .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\n{ vec2 g=(gr.rg-.502)*1.5; normal=normalize(normal+(viewMatrix*vec4(g.x,0.,g.y,0.)).xyz); }');
+    };
   }
-  const api = { open, material, sheet, mottle, HOLES, felt };
+  /* How far each corner of a road's mesh is from the edge of the tarmac, and whether sand (1) or gravel (0) lies beside it. Kept as 10 less the distance. */
+  function edge(geo, n, at) { const E = new Float32Array(n * 2); for (let k = 0; k < n; k++) { const [e, s] = at(k); E[k * 2] = 10 - e; E[k * 2 + 1] = s; } geo.setAttribute('edge', new THREE.BufferAttribute(E, 2)); }
+  /* the same for tarmac seen from far off, or without an edge of this kind: all middle */
+  function plain(geo) { const p = geo.attributes.position; if (p) geo.setAttribute('edge', new THREE.BufferAttribute(new Uint8Array(p.count * 2), 2)); }
+
+  /* The stones in the tarmac, close up: a repeating picture of rounded chips pressed into bitumen. red, green: slope. blue: how light. alpha: height. From further off its smaller copies fade to plain grey by themselves. */
+  const GRIT = 0.55; let chips /*: Texture | Null */ = null;
+  function gravel(low) {
+    const had = chips; if (had) return had; const S = low ? 256 : 512, H = new Float32Array(S * S), L = new Float32Array(S * S).fill(0.30), D = new Uint8Array(S * S * 4); let q = 4321; const rnd = () => (q = q * 16807 % 2147483647) / 2147483647, M = S - 1;
+    for (let n = 0; n < 5200; n++) {
+      const x = rnd() * S, y = rnd() * S, r = (0.0025 + rnd() ** 2 * 0.0050) / GRIT * S, f = 0.65 + rnd() * 0.35, a = rnd() * PI, c = cos(a), s = sin(a), top = 0.55 + rnd() * 0.45, tone = 0.42 + rnd() * 0.30 + (rnd() < 0.07 ? 0.28 : 0), R = ceil(r / f);
+      for (let j = -R; j <= R; j++) for (let i = -R; i <= R; i++) { const u = i * c + j * s, v = (j * c - i * s) / f, d = (u * u + v * v) / (r * r); if (d >= 1) continue; const h = top * sqrt(1 - d * d), k = (floor(y + j) & M) * S + (floor(x + i) & M); if (h > H[k]) { H[k] = h; L[k] = lerp(0.30, tone, smooth(0.1, 0.5, h)); } }
+    }
+    for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) { const k = y * S + x, at = (i, j) => H[(y + j & M) * S + (x + i & M)], g = S / 512 * 0.9; D[k * 4] = clamp(0.5 - (at(1, 0) - at(-1, 0)) * g * 0.5, 0, 1) * 255; D[k * 4 + 1] = clamp(0.5 - (at(0, 1) - at(0, -1)) * g * 0.5, 0, 1) * 255; D[k * 4 + 2] = L[k] * 255; D[k * 4 + 3] = H[k] * 255; }
+    const t = new THREE.DataTexture(D, S, S); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.generateMipmaps = true; t.anisotropy = low ? 2 : 6; t.needsUpdate = true; chips = t; return t;
+  }
+  const api = { open, material, sheet, mottle, edge, plain, HOLES, felt };
   root.Wear = api; if (typeof module !== 'undefined') module.exports = api;
 })(typeof window !== 'undefined' ? window : globalThis);
