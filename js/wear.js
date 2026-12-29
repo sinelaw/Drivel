@@ -6,9 +6,10 @@
 (function (root) {
   const { sin, cos, min, max, abs, floor, ceil, sqrt, hypot, atan2, PI } = Math;
   const clamp = (v, a, b) => v < a ? a : v > b ? b : v, lerp = (a, b, t) => a + (b - a) * t, smooth = (a, b, v) => { v = clamp((v - a) / (b - a), 0, 1); return v * v * (3 - 2 * v); };
-  const CELL = 32, DS = 2, HW = 4.3, SPAN = 1.6;                                    // SPAN: a pothole's picture covers this many metres each way
+  const CELL = 32, DS = 2, SPAN = 1.6;                                    // SPAN: a pothole's picture covers this many metres each way
 
   /* How worn the road is in each kind of place, 0 to 1: frost in the mountains, heat in the desert */
+  /** const AGE: Dict<Number> */
   const AGE = { hills: 0.62, cliffs: 0.62, cape: 0.5, beach: 0.42, hairpins: 0.72, ledge: 0.85, summit: 1, valley: 0.66, plains: 0.58, desert: 0.8, canyon: 0.9 };
 
   /* ---- the potholes: length, width and depth in metres ---- */
@@ -34,19 +35,19 @@
     const hash = (i, j) => { let h = Math.imul(i + 11, 374761393) + Math.imul(j + 5, 668265263) + Math.imul(seed, 1274126177) | 0; h = Math.imul(h ^ h >>> 13, 1274126177); return ((h ^ h >>> 16) >>> 0) / 4294967296; };
     const wave = (x, j) => { const i = floor(x), t = smooth(0, 1, x - i); return lerp(hash(i, j), hash(i + 1, j), t); };
     /* On the road network a place is known by its road and how far along it is, because the numbers of nodes are used again for other roads. Byroads are narrower and more worn. */
-    const run = s => T.runOf && T.runOf(floor(s / DS)), half = s => T.runOf ? T.hw[floor(s / DS)] : HW, worn = s => T.worn ? T.worn(s) : 1;
+    const run = s => T.runOf(floor(s / DS)), half = s => T.hw[floor(s / DS)], worn = T.worn;
     /* good and bad stretches a few hundred metres long */
     const age = s => { const q = run(s); return clamp((AGE[T.zone(s).k] ?? 0.6) * (q && q.cls ? 1.25 : 1) * (0.25 + 1.15 * (q ? wave((s - q.i0 * DS) / 210, 901 + q.salt | 0) : wave(s / 210, 901))), 0, 1); };
     /* the list for one cell. kind 0: pothole, 1: patch, 2: cracked and sunken, 3: a single crack. l, w: length and width. z: height of its middle */
     const cell = c => {
-      const s0 = c * CELL, R = run(s0), id = R ? R.salt + c - R.i0 * DS / CELL : c; let L = cells.get(id); if (L && L.c === c) return L; if (cells.size > 600) cells.clear();
-      let n = 0; const HW = half(s0 + 1), dirt = R && R.cls === 2, r = () => hash(id | 0, ++n), a = age(min(s0 + CELL / 2, R ? R.i1 * DS - 1 : 1e12)); L = []; L.c = c; L.a0 = age(s0); L.a1 = a * 2 - L.a0; if (R) { L.a1 = max(0, min(1, L.a1)); if (R.kind) return L; }
-      const put = o => { if (abs(o.d) + o.w / 2 > HW - 0.12) return; o.s = s0 + o.l / 2 + 0.05 + r() * (CELL - o.l - 0.1); if (R && (o.s + o.l / 2 > R.i1 * DS - 2 || worn(o.s - o.l / 2) < 1 || worn(o.s + o.l / 2) < 1)) return; for (const q of L) if (o.kind < 3 && q.kind < 3 && abs(q.s - o.s) < (q.l + o.l) / 2 + 0.1 && abs(q.d - o.d) < (q.w + o.w) / 2 + 0.05) return; L.push(o); };
+      const s0 = c * CELL, R = run(s0), id = R ? R.salt + c - R.i0 * DS / CELL : c; const old = cells.get(id); if (old && old.c === c) return old; if (cells.size > 600) cells.clear();
+      let n = 0; const HW = half(s0 + 1), dirt = R ? R.cls === 2 : false, r = () => hash(id | 0, ++n), a = age(min(s0 + CELL / 2, R ? R.i1 * DS - 1 : 1e12)), a0 = age(s0), a1 = a * 2 - a0, list = [], L = { c, a0, a1: R ? clamp(a1, 0, 1) : a1, list }; if (R && R.kind) return L;
+      const put = (kind, v, l, w, d, z, flip = false) => { if (abs(d) + w / 2 > HW - 0.12) return; const o = { kind, v, l, w, d, z, flip, s: s0 + l / 2 + 0.05 + r() * (CELL - l - 0.1) }; if (R && (o.s + o.l / 2 > R.i1 * DS - 2 || worn(o.s - o.l / 2) < 1 || worn(o.s + o.l / 2) < 1)) return; for (const q of list) if (o.kind < 3 && q.kind < 3 && abs(q.s - o.s) < (q.l + o.l) / 2 + 0.1 && abs(q.d - o.d) < (q.w + o.w) / 2 + 0.05) return; list.push(o); };
       const some = x => floor(x + r()), track = () => (r() < 0.5 ? -1 : 1) * (2.1 + (r() < 0.5 ? -0.78 : 0.78) + (r() - 0.5) * 0.9) * HW / 4.3;         // most damage is where wheels run
-      for (let k = dirt ? 0 : some(a * 0.55); k > 0; k--) { const l = 1.4 + r() * 3.2, w = 0.9 + r() * 1.3; put({ kind: 1, v: floor(r() * 4), l, w, d: clamp(track(), -HW + w / 2 + 0.2, HW - w / 2 - 0.2), z: r() < 0.6 ? 0.004 + r() * 0.006 : -0.006 - r() * 0.008 }); }
-      for (let k = some(a * a * (dirt ? 2.2 : 1.5)); k > 0; k--) { const H = HOLES[floor(r() * HOLES.length)]; put({ kind: 0, v: H.k, l: SPAN, w: H.w + 0.3, d: r() < 0.8 ? track() : (r() - 0.5) * 7, z: -H.h, flip: r() < 0.5 }); }
-      for (let k = dirt ? 0 : some(a * 0.9); k > 0; k--) { const l = 1.8 + r() * 2.6, w = 1.1 + r() * 0.9; put({ kind: 2, v: floor(r() * 2), l, w, d: clamp(track(), -HW + w / 2 + 0.15, HW - w / 2 - 0.15), z: -0.006 - r() * 0.012 }); }
-      for (let k = dirt ? 0 : some(a * 2.2); k > 0; k--) { const across = r() < 0.45; put({ kind: 3, v: across ? 1 : 0, l: across ? 0.9 : 5 + r() * 7, w: across ? 3.2 + r() * 0.8 : 0.9, d: across ? (r() < 0.5 ? -1 : 1) * 2.1 : (r() - 0.5) * 7, z: 0 }); }
+      for (let k = dirt ? 0 : some(a * 0.55); k > 0; k--) { const l = 1.4 + r() * 3.2, w = 0.9 + r() * 1.3; put(1, floor(r() * 4), l, w, clamp(track(), -HW + w / 2 + 0.2, HW - w / 2 - 0.2), r() < 0.6 ? 0.004 + r() * 0.006 : -0.006 - r() * 0.008); }
+      for (let k = some(a * a * (dirt ? 2.2 : 1.5)); k > 0; k--) { const H = HOLES[floor(r() * HOLES.length)]; put(0, H.k, SPAN, H.w + 0.3, r() < 0.8 ? track() : (r() - 0.5) * 7, -H.h, r() < 0.5); }
+      for (let k = dirt ? 0 : some(a * 0.9); k > 0; k--) { const l = 1.8 + r() * 2.6, w = 1.1 + r() * 0.9; put(2, floor(r() * 2), l, w, clamp(track(), -HW + w / 2 + 0.15, HW - w / 2 - 0.15), -0.006 - r() * 0.012); }
+      for (let k = dirt ? 0 : some(a * 2.2); k > 0; k--) { const across = r() < 0.45; put(3, across ? 1 : 0, across ? 0.9 : 5 + r() * 7, across ? 3.2 + r() * 0.8 : 0.9, across ? (r() < 0.5 ? -1 : 1) * 2.1 : (r() - 0.5) * 7, 0); }
       cells.set(id, L); return L;
     };
     /* Height the damage adds under a wheel, and its slope along and across the road */
@@ -54,8 +55,8 @@
       o.z = o.s = o.d = 0; o.hole = false; const e = half(s) - abs(d), wo = worn(s); if (e <= 0 || s < 0 || wo <= 0) return o; const L = cell(floor(s / CELL));
       const a = lerp(L.a0, L.a1, s / CELL - floor(s / CELL)) * smooth(0, 0.4, e) * wo;     // uneven asphalt, millimetres high
       const p = s * 2.03 + d * 0.7, q = s * 4.9 - d * 1.9 + 1, t = s * 9.1 + d * 3.1; o.z = a * (0.0042 * sin(p) + 0.0022 * sin(q) + 0.0010 * sin(t)); o.s = a * (0.0085 * cos(p) + 0.0108 * cos(q) + 0.0091 * cos(t)); o.d = a * (0.0029 * cos(p) - 0.0042 * cos(q) + 0.0031 * cos(t));
-      for (let n = 0; n < L.length; n++) {
-        const k = L[n], x = s - k.s, y = d - k.d; if (k.kind === 3 || abs(x) >= k.l / 2) continue;
+      for (let n = 0; n < L.list.length; n++) {
+        const k = L.list[n], x = s - k.s, y = d - k.d; if (k.kind === 3 || abs(x) >= k.l / 2) continue;
         if (k.kind === 0) {
           if (abs(y) >= SPAN / 2) continue; const m = k.flip ? -1 : 1, f = m * x / GS + 40, g = y / GS + 40, i = clamp(floor(f), 0, GX - 2), j = clamp(floor(g), 0, GY - 2), u = f - i, v = g - j, c = j * GX + i, F = felt[k.v], get = A => lerp(lerp(A[c], A[c + 1], u), lerp(A[c + GX], A[c + GX + 1], u), v), z = get(F.Z);
           if (z < -0.002) o.hole = true; o.z += z; o.s += m * get(F.X); o.d += get(F.Y);
@@ -66,7 +67,7 @@
       }
       return o;
     };
-    return { cell, feel, age, half, CELL };
+    return { cell: c => cell(c).list, feel, age, half, CELL };
   }
 
   /* ---- the pictures: 4 x 4 tiles. Two rows of potholes, a row of patches, then two areas of crazed asphalt, a long crack and a crack across ---- */
@@ -96,13 +97,13 @@
       }
       for (let j = 0; j < S; j++) for (let i = 0; i < S; i++) { const k = ((Y0 + j) * A + X0 + i) * 4, sx = (H[j * S + min(S - 1, i + 1)] - H[j * S + max(0, i - 1)]) / (2 * step), sy = (H[min(S - 1, j + 1) * S + i] - H[max(0, j - 1) * S + i]) / (2 * step); nor[k] = clamp(0.5 - sx * 0.5, 0, 1) * 255; nor[k + 1] = clamp(0.5 - sy * 0.5, 0, 1) * 255; }
     }
-    const tex = (D, srgb) => { const t = new THREE.DataTexture(D, A, A); t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.generateMipmaps = true; t.anisotropy = 8; if (srgb) t.colorSpace = THREE.SRGBColorSpace; t.needsUpdate = true; return t; };
+    const tex = (D, srgb = false) => { const t = new THREE.DataTexture(D, A, A); t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.generateMipmaps = true; t.anisotropy = 8; if (srgb) t.colorSpace = THREE.SRGBColorSpace; t.needsUpdate = true; return t; };
     return { map: tex(col, true), normalMap: tex(nor) };
   }
 
   /* The surface the damage is drawn with. Potholes are drawn as hollows: each pixel looks along the line of sight down to the floor or wall of the hole. */
   function material(low) {
-    const m = new THREE.MeshStandardMaterial({ ...atlas(low), vertexColors: true, roughness: 0.95, metalness: 0, envMapIntensity: 0.4, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4 }), N = low ? 5 : 10;
+    const { map, normalMap } = atlas(low), m = new THREE.MeshStandardMaterial({ map, normalMap, vertexColors: true, roughness: 0.95, metalness: 0, envMapIntensity: 0.4, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4 }), N = low ? 5 : 10;
     m.onBeforeCompile = sh => {
       sh.fragmentShader = sh.fragmentShader.replace('#include <map_fragment>', `
         vec2 wuv = vMapUv; mat3 wtb = getTangentFrame(-vViewPosition, normalize(vNormal), vMapUv);
@@ -121,8 +122,11 @@
       const tile = q.kind === 0 ? q.v : q.kind === 1 ? 8 + q.v : q.kind === 2 ? 12 + q.v : 14 + q.v, tx = tile % 4 / 4, ty = (tile >> 2) / 4, grow = q.kind === 1 ? 1 / 0.9 : 1, l = q.l * grow, w = (q.kind === 0 ? SPAN : q.w * grow), a = q.s - l / 2, cuts = [a]; for (let s = floor(a / DS) * DS + DS; s < a + l - 0.01; s += DS) cuts.push(s); cuts.push(a + l);
       const e0 = max(-HW, q.d - w / 2), e1 = min(HW, q.d + w / 2), nc = w > 1.7 ? 3 : 2; cuts.forEach((s, r) => { const u = (s - a) / l; for (let m = 0; m < nc; m++) { const d = lerp(e0, e1, m / (nc - 1)), n = P.length / 3; vert(s, d, tx + (q.flip ? 1 - u : u) / 4, ty + (d - q.d + w / 2) / w / 4); if (r && m) I.push(n - nc - 1, n - nc, n - 1, n - 1, n - nc, n); } });
     }
-    if (!I.length) return null; const g = new THREE.BufferGeometry(), F = (A, n) => new THREE.Float32BufferAttribute(A, n);
     for (let k = 0; k < I.length; k += 3) { const [a, b, c] = [I[k] * 3, I[k + 1] * 3, I[k + 2] * 3]; if ((P[b] - P[a]) * (P[c + 1] - P[a + 1]) - (P[b + 1] - P[a + 1]) * (P[c] - P[a]) < 0) [I[k + 1], I[k + 2]] = [I[k + 2], I[k + 1]]; }        // all facing up
+    return I.length ? skin(o, mat, P, N, C, U, I) : null;
+  }
+  function skin(o, mat, P, N, C, U, I) {
+    const g = new THREE.BufferGeometry(), F = (A, n) => new THREE.Float32BufferAttribute(A, n);
     g.setAttribute('position', F(P, 3)); g.setAttribute('normal', F(N, 3)); g.setAttribute('color', F(C, 3)); g.setAttribute('uv', F(U, 2)); g.setIndex(I); g.computeBoundingSphere();
     const m = new THREE.Mesh(g, mat); m.position.set(o[0], o[1], 0); m.receiveShadow = true; m.renderOrder = 0.6; return m;
   }
