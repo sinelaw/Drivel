@@ -40,7 +40,7 @@ def louvres(c, a, b, n, deep=.034, open=.30):
         d0 = a[0] + step * (k + .02); d1 = d0 + step * (1.0 - open * .35); g = lambda d, h: (lambda e: (lambda y: np.c_[np.full(5, d), y, up(d, y) + h])(e[1] + .001 + (e[2] - e[1] - .002) * W))(a + (b - a) * (d - a[0]) / (b[0] - a[0]))
         rise = lambda t: -.013 + .017 * t; q = [(t, rise(t)) for t in (0, .5, .9)] + [(.98, rise(.95)), (1., rise(.98) - .004), (.97, rise(.9) - .006)]
         c.trim.grid([g(d0 + (d1 - d0) * t, h) for t, h in q], (255, 255, 255), 6); c.trim.grid([g(d0 + (d1 - d0) * t, rise(t) - .007) for t in (0, .97)], (3, 3, 4), 5, flip=True)
-def strip(c, P, r, deep, glow=(255, 26, 20), core=(255, 84, 66)):
+def strip(c, P, r, deep, glow=(205, 6, 22), core=(255, 58, 78)):
     """a brake light strip standing in its housing, deep behind the cover: a red bar with a brighter thread along its front. P: [y, z] points"""
     P = smooth(P, 4, False); f = lambda out: np.c_[c.R0(P[:, 0], P[:, 1]) - deep + out, P]
     c.trim.tube(f(0.), r, glow, 7, 6); c.trim.tube(f(r * .80), r * .42, core, 7, 4)
