@@ -12,7 +12,10 @@
   const SLOW = 1.5, FAST = 5, BACK = 3, TURN = [170, 1000], SMOOTH = 0.045;   // reach per second in a tap, in full swing, and back for each unit of reach; the steering wheel's degrees per second in a tap and in full swing; seconds the hands take to get going
   const USUAL = { tap: 50, wait: 50, fast: 50, back: 50 }, times = v => 4 ** ((v - 50) / 50);                                      // a slider's ends are a quarter and four times the usual
   class Hands {
-    constructor() { this.reach = 0; this.speed = 0; this.held = 0; this.side = 0; this.left = null; this.feel = { ...USUAL }; }
+    left /*: Number | Null */ = null;
+    constructor() { this.reach = 0; this.speed = 0; this.held = 0; this.side = 0; this.feel = { ...USUAL }; }
+    static get USUAL() { return USUAL; }
+    static times(v) { return times(v); }
     /* Seconds a key is held before the hands speed up, and until they are in full swing. */
     get ease() { const t = 0.12 * times(this.feel.wait); return [t, t * 1.6 + 0.1]; }
     /* The angle that corners at the car's limit without any tyre slip, and the most the front tyres can use, both in radians at the road wheels.
@@ -46,5 +49,5 @@
       i.steer += clamp(want - i.steer, -rate, rate); this.left = analog ? null : i.steer;
     }
   }
-  Hands.USUAL = USUAL; Hands.times = times; root.Hands = Hands; if (typeof module !== 'undefined') module.exports = Hands;
+  root.Hands = Hands; if (typeof module !== 'undefined') module.exports = Hands;
 })(typeof window !== 'undefined' ? window : globalThis);
