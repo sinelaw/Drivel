@@ -16,7 +16,7 @@
         this.start = ROW * n + LEAD; this.length = KM[size] * 1000; this.course = T.net.course(field.player.car, this.start + this.length + AFTER); this.end = this.start + this.length;
         for (const q of this.cars) { q.gone = -LEAD - ROW * (q.mine ? n : q.e.seat - 1); q.m = this.index(q.gone + this.start); }
         for (const e of field.all) field.as(e, () => { T.net.follow(this.course); if (e.driver) e.driver.m = 0; });
-        for (const q of this.cars) if (!q.mine) field.put(q.e, 0);
+        for (const q of this.cars) if (!q.mine) field.put(q.e, 0, 0);
       } else field.line();
       for (const q of this.cars) this.where(q);
     }

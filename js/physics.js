@@ -38,7 +38,7 @@
     film /*: ((Number, Number) => Number) | Null */ = null;                         // film(x, y): millimetres of water on the road
     sea /*: {t: Number, level: (Number, Number, Number, Number) => Number} | Null */ = null;      // the open water, see float.js
     constructor(spec, ground) {
-      this.spec = spec; this.ground = ground; this.grip = 1; this.wind = [0, 0];       // wind: m/s over the ground
+      this.spec = spec; this.ground = ground; this.grip = 1; this.wind = [0, 0]; this.rub = 0;       // wind: m/s over the ground. rub: how hard it rubs along another car, 0 to 1
       this.aids = { abs: true, tc: true, esc: true, auto: true };
       this.in = { throttle: 0, brake: 0, steer: 0, handbrake: 0, clutch: 0 };
       const s = spec, m = this.m = s.mass, L = s.wheelbase;

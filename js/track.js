@@ -302,10 +302,11 @@
   const haste = p => sqrt(share(max(1, p))) * (1 + 0.2 * max(0, over(p) - 1));        // how much faster than the safe speed to take loops and jumps, much as in bends: grip goes with speed squared
   /* Autopilot: follows the racing line and speed profile using the same controls a player has */
   class Driver {
+    style /*: { plan: () => Undefined, drive: (Number) => Undefined } | Null */ = null;          // another way to drive than along the line, see drifter.js
     slow /*: Boolean | Null */ = null;                                             // round the big jump (true) or over it, once decided
     constructor(track, car, margin, pace = usual(track)) { this.t = track; this.c = car; this.margin = margin; this.pace = pace; this.v = track.speeds(car, margin, pace); this.m = 0; this.aside = 0; this.hold = 99; this.cap = 99; this.owed = 0; this.at = spot(); this.fr = { u: 0, d: 0, h: 0, p: [0, 0, 0], t: [0, 0, 0], n: [0, 0, 0], l: [0, 0, 0] }; }
     /* Only the target speeds change. The car gets there with its pedals. */
-    setPace(p) { this.pace = p; const plan = this.t.pace; if (plan) { plan.ease = p; plan.grip = this.c.grip; this.v.length = 0; this.find(true); } else this.v = this.t.speeds(this.c, this.margin, p); }
+    setPace(p) { this.pace = p; const plan = this.t.pace; if (plan) { plan.ease = p; plan.grip = this.c.grip; this.v.length = 0; this.find(true); } else this.v = this.t.speeds(this.c, this.margin, p); const s = this.style; if (s) s.plan(); }
     /* On the way to another pace: up in a couple of seconds, down slowly enough that it is no emergency stop. Returns the next step, or null when there. */
     towards(p, dt) { this.owed += dt; const d = clamp(p - this.pace, -0.1 * this.owed, 0.5 * this.owed); if (abs(d) < 0.01 && d !== 0 && this.pace + d !== p) return null; this.owed = 0; return d === 0 ? null : this.pace + d; }
     find(near) {
@@ -314,7 +315,9 @@
       for (let k = near ? -8 : 0; k < r; k++) { const m = ((this.m + k) % l.M + l.M) % l.M, q = (l.x[m] - c.p[0]) ** 2 + (l.y[m] - c.p[1]) ** 2; if (q < b) { b = q; best = m; } }
       this.m = best; return sqrt(b);
     }
-    drive(dt) {
+    drive(dt) { const s = this.style; if (s) s.drive(dt); else this.follow(dt); }
+    /* along the line */
+    follow(dt) {
       const l = this.t.line, c = this.c, M = l.M, T = this.t, ring = T.ring; if (T.loops.length) { T.locate(c.p[0], c.p[1], 9, this.at, c.p[2]); this.m = floor(this.at.i / 2) % M; } else if (this.find(true) > 30) this.find(false);
       for (const q of T.loops) if (this.at.i >= q.a - 14 && this.at.i <= q.b + 3) {              // on a loop "straight on" is along the ribbon, whichever way up it is
         const i = this.at.i, on = ring && T.rib[i] ? ring.ribAt(i, c.p[0], c.p[1], c.p[2], this.fr) : null, t = on ? on.t : [...q.t, 0], l = on ? on.l : [...q.l, 0], d = on ? on.d : this.at.d, R = c.R, dot = a => R[0] * a[0] + R[3] * a[1] + R[6] * a[2], psi = atan2(dot(l), dot(t));

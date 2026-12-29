@@ -1,9 +1,9 @@
 /* The pace slider's effect on the autopilot: slower when low, faster when high, on the road at every pace but the reckless end, also while it is being moved about, on any track. node test/pace.js */
-const { Car } = require('../js/physics.js'), CARS = require('../js/cars.js'), Track = require('../js/track.js'); require('../js/drifter.js'); let bad = 0;
+const { Car } = require('../js/physics.js'), CARS = require('../js/cars.js'), Track = require('../js/track.js'), Drift = require('../js/drifter.js'); let bad = 0;
 const ok = (n, c, x = '') => { if (!c) bad++; console.log(c ? 'ok  ' : 'FAIL', n, x); };
 /* Drives for some seconds. pace: what the slider says at each moment */
 function drive(track, id, secs, pace) {
-  const T = Track.build(track, 3), c = new Car(CARS.find(c => c.id === id), T.ground), L = {}; c.grip = T.def?.grip || 1; c.aids.esc = pace(0) <= Track.WILD; T.place(c, T.net ? T.net.start : T.length - 14, 0); const d = Track.pilot(T, c, 0.92, pace(0)), r = { km: 0, off: 0, wall: 0, spin: 0, slide: 0, rescued: 0, loose: 0 }; let lost = 0, idle = 0, post = c.p.slice(); d.find(false);
+  const T = Track.build(track, 3), c = new Car(CARS.find(c => c.id === id), T.ground), L = {}; c.grip = T.def?.grip || 1; c.aids.esc = pace(0) <= Track.WILD; T.place(c, T.net ? T.net.start : T.length - 14, 0); const d = Drift.pilot(T, c, 0.92, pace(0)), r = { km: 0, off: 0, wall: 0, spin: 0, slide: 0, rescued: 0, loose: 0 }; let lost = 0, idle = 0, post = c.p.slice(); d.find(false);
   for (let i = 0; i < secs * 1000; i++) {
     if (i % 16 === 0) { const p = d.towards(pace(i / 1000), 0.016); if (p !== null) d.setPace(p); } if (i % 5 === 0) d.drive(0.005); c.step(0.001); if (i % 2 === 0) r.wall = Math.max(r.wall, T.walls(c));
     if (i % 10) continue; T.locate(c.p[0], c.p[1], 11, L, c.p[2]); if (T.rib[L.i] && !L.rib) r.loose++;
