@@ -77,7 +77,7 @@
       if (q.des > 0.02) { const s = mix3([0.52, 0.335, 0.17], [0.50, 0.225, 0.105], clamp(q.red * 0.8 + (f - 0.5) * 0.7, 0, 1)); g = mix3(g, s.map(v => v * (0.86 + n * 0.28)), q.des); sand = q.des; }
       let r = coast ? [0.30, 0.265, 0.21] : [0.185, 0.178, 0.170]; r = r.map(v => v * (0.72 + n * 0.55)); if (q.red > 0.02) { const band = 0.72 + 0.45 * N2(z / 4.2 + b * 0.35, 1.5) + 0.2 * N2(z / 1.3, 7.7); r = mix3(r, [0.47 * band, 0.20 * band, 0.105 * band], q.red); red = q.red; }
       const high = z > 300 ? smooth(350, 470, z + (n - 0.5) * 170) * (1 - q.des) : 0; if (high > 0) { snow = high * smooth(0.60, 0.80, nz + (b - 0.5) * 0.1); }
-      let col = mix3(g, r, rock); if (q.shore < 160) { const s = smooth(8.5, 4.2, z + (b - 0.5) * 2) * smooth(0.55, 0.8, nz); if (s > 0) { const wetS = smooth(0.9, 0.1, z); col = mix3(col, mix3([0.56, 0.45, 0.30], [0.27, 0.205, 0.135], wetS), s); rock *= 1 - s; sand = max(sand, s * (1 - wetS)); } }
+      let col = mix3(g, r, rock); if (q.shore < 160) { const s = smooth(8.5, 4.2, z + (b - 0.5) * 2) * smooth(0.55, 0.8, nz); if (s > 0) { const wetS = smooth(0.9, 0.1, z); col = mix3(col, mix3([0.56, 0.45, 0.30], [0.27, 0.205, 0.135], wetS), s); rock *= 1 - s; const bed = smooth(-1, -3, z) * s; if (bed) col = mix3(col, [0.42, 0.36, 0.25].map(v => v * (0.75 + n * 0.5)), bed); sand = max(sand, s * (1 - wetS), bed); } }
       if (snow) { col = mix3(col, [0.80, 0.84, 0.90], snow); rock *= 1 - snow; }
       const e = q.e; if (e < 3 && q.des < 0.5) col = mix3(col, [0.25, 0.22, 0.17], (1 - smooth(1.2, 3, e)) * 0.75), kind = lerp(kind, 1, 1 - smooth(1.4, 3.4, e));                                                                          // gravel shoulder
       const s = 0.56 + 0.44 * sun; c[k] = col[0] * s; c[k + 1] = col[1] * lerp(s, 1, 0.10 * (1 - sun)); c[k + 2] = col[2] * lerp(s, 1, 0.45 * (1 - sun)); const o = k / 3 * 4; m[o] = rock * 255; m[o + 1] = snow * 255; m[o + 2] = sand * 255; m[o + 3] = min(0.97, kind) * 255;
@@ -106,7 +106,8 @@
       const near = t.lv === 0, a0 = round(X / cell), b0 = round(Y / cell);
       for (let r = 0; r < GN; r++) { for (let c = 0; c < GN; c++) { const k = r * GN + c, x = X + (r - 1) * cell, y = Y + (c - 1) * cell; const z = Z[k] = T.land(x, y, cell, oct); if (z < lo) lo = z; if (z > hi) hi = z; S[k] = [Q.shore, Q.e, Q.B, Q.lush, Q.wood, Q.des, Q.red, Q.field]; } if (r % 2) yield; }
       const keep = ['shore', 'e', 'B', 'lush', 'wood', 'des', 'red', 'field'];
-      if (hi > -7) {
+      t.bare = near && hi <= -7;
+      if (hi > -7 || t.of) {
         for (let r = 0; r < GN; r++) {
           for (let c = 0; c < GN; c++) {
             const edge = r === 0 || c === 0 || r === GN - 1 || c === GN - 1, r1 = clamp(r, 1, GN - 2), c1 = clamp(c, 1, GN - 2), k = r * GN + c, q = r1 * GN + c1, x = (r1 - 1) * cell, y = (c1 - 1) * cell, z = Z[q];
@@ -116,17 +117,17 @@
         }
         t.land = mesh(P, C, M, tileIdx, earth, [X, Y], N); t.land.receiveShadow = near; t.land.renderOrder = 0.5; if (near) Ground.mark(t.land);
       }
-      if (lo < 0.6) {
+      if (lo < 0.6 && !t.of) {
         const D = new Float32Array(RES * RES + 2 * RES + 1), SP = new Float32Array(D.length * 3), I = [], n = RES + 1; for (let r = 0; r < n; r++) for (let c = 0; c < n; c++) { const k = r * n + c; SP[k * 3] = r * cell; SP[k * 3 + 1] = c * cell; D[k] = -Z[(r + 1) * GN + c + 1]; }
         if (hi < -7 && !near) { const g = 4; for (let r = 0; r < RES; r += g) for (let c = 0; c < RES; c += g) { const k = r * n + c; I.push(k, k + g * n, k + g, k + g * n, k + g * n + g, k + g); } } else for (let r = 0; r < RES; r++) for (let c = 0; c < RES; c++) { const k = r * n + c; if (max(D[k], D[k + 1], D[k + n], D[k + n + 1]) > -0.7) I.push(k, k + n, k + 1, k + n, k + n + 1, k + 1); }
         const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(SP, 3)); g.setAttribute('dep', new THREE.BufferAttribute(D, 1)); g.setIndex(new THREE.BufferAttribute(new Uint16Array(I), 1)); g.computeBoundingSphere(); t.sea = new THREE.Mesh(g, sea); t.sea.position.set(X, Y, 0); t.sea.renderOrder = 1.5;
       }
-      for (const m of [t.land, t.sea]) if (m) { m.visible = false; place(m); } t.ready = true;
+      for (const m of [t.land, t.sea]) if (m) { m.visible = false; place(m); } t.ready = true; if (t.of) { if (tiles.get(t.k) === t.of) t.of.land = t.land; else { t.land.geometry.index = null; drop(t.land); } }
     }
     const tileAt = (lv, a, b) => { const k = lv + ':' + a + ',' + b; let t = tiles.get(k); if (!t) { const size = SZ0 << lv; t = { k, lv, a, b, size, x: a * size, y: b * size, ready: false }; tiles.set(k, t); } t.seen = tick; return t; };
     const away = t => hypot(max(t.x - cam.x, 0, cam.x - t.x - t.size), max(t.y - cam.y, 0, cam.y - t.y - t.size));
-    const want = [];
-    const visit = (t, show) => { const d = away(t); if (d > FAR) return; if (!t.ready) { want.push([d * 0.4 + (4 - t.lv) * 120 - (rush && d < 60 ? 2000 : 0), t, buildTile]); return; } if (t.lv > 0 && d < t.size * SPLIT) { const K = []; for (let i = 0; i < 4; i++) K.push(tileAt(t.lv - 1, t.a * 2 + (i & 1), t.b * 2 + (i >> 1))); let all = true; for (const c of K) if (!c.ready) { all = false; want.push([away(c) * 0.4 + (4 - c.lv) * 120 - (rush && d < 60 ? 2000 : 0), c, buildTile]); } if (all) { for (const c of K) visit(c, show); return; } } show.add(t); };
+    const want = [], DIVE = 14;                                                          // the sea floor in deep water is only made for an eye that is about to see it
+    const visit = (t, show) => { const d = away(t); if (d > FAR) return; if (!t.ready) { want.push([d * 0.4 + (4 - t.lv) * 120 - (rush && d < 60 ? 2000 : 0), t, buildTile]); return; } if (t.lv > 0 && d < t.size * SPLIT) { const K = []; for (let i = 0; i < 4; i++) K.push(tileAt(t.lv - 1, t.a * 2 + (i & 1), t.b * 2 + (i >> 1))); let all = true; for (const c of K) if (!c.ready) { all = false; want.push([away(c) * 0.4 + (4 - c.lv) * 120 - (rush && d < 60 ? 2000 : 0), c, buildTile]); } if (all) { for (const c of K) visit(c, show); return; } } show.add(t); if (t.bare && !t.land && cam.z < DIVE && d < 170) { const b = t.bed ||= { k: t.k, lv: 0, size: t.size, x: t.x, y: t.y, of: t, ready: false }; if (!b.ready) want.push([d * 0.4 - (cam.z < 3 && d < 60 ? 500 : 0), b, buildTile]); } };
 
     /* ---- the road, in lengths of 128 m ---- */
     const RN = 64, roads = new Set(), NEAR = low ? 300 : 420, ROADFAR = 1750, NC = T.CE.length;
@@ -334,7 +335,7 @@
     const TC = new THREE.Color(), tint = (m, a, b, k, f = 1) => m.color.set(a).lerp(TC.set(b), k).multiplyScalar(f); Weather.ground(out.road, 'croad', true); Weather.ground(worn, 'worn', true); Weather.ground(marking, 'marking', true); Weather.ground(earth, 'earth'); Weather.ground(rockMat, 'stone');                    // the stones borrow the earth's changes
     out.sky = Weather.rig({ renderer, scene, U, low, skyMat, dome, pm, sunL, hemi, sunDir: SUN, haze: HAZE, thick: 1.6, hemi0: 1.2, sun0: 5.0, origin: () => O, cams: [[cc, sky]], env: c => c.texture, seen: c => { U.cube.value = c.texture; },
       wet: (p, w, c) => { water.blow(p, c); lawn.snow(p.snow); const r = out.road; r.roughness = lerp(0.93, 0.24, w); tint(r, 0xdde6f4, 0x8f949a, w); r.envMapIntensity = lerp(0.4, 0.9, w); worn.color.copy(r.color); worn.roughness = lerp(0.93, 0.12, w); worn.envMapIntensity = r.envMapIntensity; worn.normalScale.setScalar(lerp(1, 0.45, w)); for (const m of [earth, rockMat, ...lawn.mats]) tint(m, 0xffffff, 0xd2d8cc, w, 1.35); } });
-    out.boards = () => { }; out.land = (x, y) => ({ z: T.land(x, y) });
+    out.water = water; out.boards = () => { }; out.land = (x, y) => ({ z: T.land(x, y) });
     out.dispose = () => { kit.dispose(); lawn.dispose(); water.dispose(); scene.traverse(o => { if (o.geometry) o.geometry.dispose(); for (const m of [].concat(o.material || [])) { for (const k in m) if (m[k] && m[k].isTexture) m[k].dispose(); m.dispose(); } if (o.isInstancedMesh) o.dispose(); }); for (const g of stones) g.dispose(); for (const g of sheet.geos) g.dispose(); for (const m of [warm.userData.board, worn, leaf, leafShadow, whole, earth, rockMat, skyMat]) m.dispose(); for (const t of [sheet.a, sheet.b]) t.dispose(); U.noi.value.dispose(); out.sky.dispose(); pm.dispose(); if (sunL.shadow.map) sunL.shadow.map.dispose(); };
     /* what a mirror leaves out: see Interior.Mirrors */
     let plain = 0; out.unseen = () => [...lawn.rings, ...whole3, out.sky.rain]; out.flat = on => { kit.flat(on); if (on) { plain = near.value; near.value = -50; } else near.value = plain; };

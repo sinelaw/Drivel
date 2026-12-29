@@ -1,4 +1,4 @@
-/* Synthesised sound: the engine is modelled in engine.js, sliding tyres in squeal.js and loose ground in offroad.js; here are rolling tyres, wind, kerbs, scrapes and impacts, the way in through the car's shell (cabin.js), and the mix. */
+/* Synthesised sound: the engine is modelled in engine.js, sliding tyres in squeal.js, loose ground in offroad.js and the sea in gurgle.js; here are rolling tyres, wind, kerbs, scrapes and impacts, the way in through the car's shell (cabin.js), and the mix. */
 (function () {
   const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
   const LOUD = .006;                                                            // of a sliding tyre, for a metre a second of rubber
@@ -6,7 +6,7 @@
     constructor(spec) {
       const A = this.ctx = Sound.ctx || (Sound.ctx = new (window.AudioContext || window.webkitAudioContext)()); this.spec = spec; this.nodes = [];
       this.out = A.createGain(); this.out.gain.value = 0; const comp = A.createDynamicsCompressor(); this.out.connect(comp); this.ears = A.createBiquadFilter(); this.ears.type = 'lowpass'; this.ears.frequency.value = 20000; comp.connect(this.ears);
-      const lid = A.createWaveShaper(), C = new Float32Array(2049); for (let i = 0; i < 2049; i++) { const v = (i / 1024 - 1) * 2, m = Math.abs(v); C[i] = m < .7 ? v : Math.sign(v) * (.7 + .28 * Math.tanh((m - .7) / .28)); } lid.curve = C; const half = A.createGain(); half.gain.value = .5; this.ears.connect(half); half.connect(lid); lid.connect(A.destination);   // a close thunderclap bends instead of clipping
+      const lid = A.createWaveShaper(), C = new Float32Array(2049); for (let i = 0; i < 2049; i++) { const v = (i / 1024 - 1) * 2, m = Math.abs(v); C[i] = m < .7 ? v : Math.sign(v) * (.7 + .28 * Math.tanh((m - .7) / .28)); } lid.curve = C; const half = this.half = A.createGain(); half.gain.value = .5; this.ears.connect(half); half.connect(lid); lid.connect(A.destination);   // a close thunderclap bends instead of clipping
       this.comp = comp;
       const gain = (to, v = 0) => { const g = A.createGain(); g.gain.value = v; g.connect(to); return g; }, filt = (type, f, q, to) => { const b = A.createBiquadFilter(); b.type = type; b.frequency.value = f; b.Q.value = q; b.connect(to); return b; };
       const loop = (buf, to) => { const s = A.createBufferSource(); s.buffer = buf; s.loop = true; s.connect(to); s.start(); this.nodes.push(s); return s; };
@@ -22,7 +22,9 @@
       const { engine, road, wind } = this.ways; this.settle = Cabin.curve(spec.cabin, 'engine', 500) ** -.35; this.direct = gain(this.out, 1);   // for what is already as heard in the car
       const E = spec.engine, o = Object.assign({ cyl: E.cyl, idle: E.idle, redline: E.redline }, E.sound);
       this.eng = model('engine', () => new Voice(o, A.sampleRate), o, ['rpm', 'load', 'boost', 'cut', 'spin'], { rpm: 0.012 }, engine.in);
-      this.off = model('offroad', () => new OffRoad(null, A.sampleRate), {}, OffRoad.names, {}, this.direct); { const o = { size: Squeal.size(spec), loud: LOUD }; this.sq = model('squeal', () => new Squeal(o, A.sampleRate), o, Squeal.names, {}, road.in); } this.ready = Promise.all(this.models.map(m => m.ready));
+      this.off = model('offroad', () => new OffRoad(null, A.sampleRate), {}, OffRoad.names, {}, this.direct); { const o = { size: Squeal.size(spec), loud: LOUD }; this.sq = model('squeal', () => new Squeal(o, A.sampleRate), o, Squeal.names, {}, road.in); } 
+      this.wet = gain(this.half); this.sea = null; this.soak = () => { this.sea = model('gurgle', () => new Gurgle(null, A.sampleRate), {}, Gurgle.names, { slam: .004, air: .05 }, this.wet); };   // the sea sounds right at the ear, so nothing muffles it. Made when the car first comes near the sea
+      this.ready = Promise.all(this.models.map(m => m.ready));
       const n = A.createBuffer(1, A.sampleRate * 2, A.sampleRate), d = n.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
       this.gWind = gain(wind.in); this.fWind = filt('bandpass', 500, 0.5, this.gWind); loop(n, this.fWind);
       this.gRoad = gain(road.in); this.fRoad = filt('lowpass', 180, 0.7, this.gRoad); loop(n, this.fRoad).playbackRate.value = 0.7;
@@ -32,23 +34,25 @@
     /* once per page: hand the models' own source to the audio thread, by whichever route the page's rules allow */
     static module(A) {
       if (Sound.loaded && Sound.loaded.ctx === A) return Sound.loaded; if (!A.audioWorklet) return Promise.reject(Error('no worklets'));
-      const text = makeEngine.text + ';\n' + makeOffRoad.text + ';\n' + makeRain.text + ';\n' + makeSqueal.text, blob = () => { const u = URL.createObjectURL(new Blob([text], { type: 'text/javascript' })); return A.audioWorklet.addModule(u).finally(() => URL.revokeObjectURL(u)); };
-      const p = Sound.loaded = blob().catch(() => Promise.all(['js/engine.js', 'js/offroad.js', 'js/rain.js', 'js/squeal.js'].map(f => A.audioWorklet.addModule(f)))).catch(() => A.audioWorklet.addModule('data:text/javascript,' + encodeURIComponent(text))); p.ctx = A; return p;
+      const text = makeEngine.text + ';\n' + makeOffRoad.text + ';\n' + makeRain.text + ';\n' + makeSqueal.text + ';\n' + makeGurgle.text, blob = () => { const u = URL.createObjectURL(new Blob([text], { type: 'text/javascript' })); return A.audioWorklet.addModule(u).finally(() => URL.revokeObjectURL(u)); };
+      const p = Sound.loaded = blob().catch(() => Promise.all(['js/engine.js', 'js/offroad.js', 'js/rain.js', 'js/squeal.js', 'js/gurgle.js'].map(f => A.audioWorklet.addModule(f)))).catch(() => A.audioWorklet.addModule('data:text/javascript,' + encodeURIComponent(text))); p.ctx = A; return p;
     }
     /* The ear moves into the car, or out of it, and gets used to a third of the difference in loudness */
     enter(inside) {
       if (inside === this.inside) return; this.inside = inside; const A = this.ctx, t = A.currentTime, to = (g, v) => g.gain.setTargetAtTime(v, t, 0.04);
       for (const k in this.ways) { const w = this.ways[k]; if (inside && !w.shell) { const h = Cabin.filter(this.spec.cabin, k, A.sampleRate), b = A.createBuffer(1, h.length, A.sampleRate), c = A.createConvolver(); b.copyToChannel(h, 0); c.normalize = false; c.buffer = b; w.shell = A.createGain(); w.shell.gain.value = 0; w.in.connect(w.shell); w.shell.connect(c); c.connect(this.out); } to(w.open, inside ? 0 : 1); if (w.shell) to(w.shell, inside ? this.settle : 0); }
     }
-    update(car, dt, live, loss = 0, inside = false) {
+    /* drowned: how far under water the ear is, 0 to 1. Water shuts out the air's treble, and a closed cabin below the surface much the same */
+    update(car, dt, live, loss = 0, inside = false, drowned = 0) {
       const A = this.ctx, t = A.currentTime, S = (p, v, k = 0.03) => p.setTargetAtTime(v, t, k), v = Math.abs(car.vb[0]), dct = car.spec.engine.sound.retard;
-      S(this.out.gain, live ? 0.8 - 0.55 * loss : 0, 0.08); S(this.ears.frequency, 20000 * 0.015 ** loss, 0.1); for (const m of this.models) m.set('run', live ? 1 : 0); if (!live) return; this.enter(inside);
+      S(this.out.gain, live ? 0.8 - 0.55 * loss : 0, 0.08); S(this.ears.frequency, 20000 * 0.015 ** Math.min(1, loss + drowned * 0.95), 0.06); if (car.sea && car.p[2] < 15 && !this.sea) this.soak(); S(this.wet.gain, live ? 0.8 - 0.6 * loss : 0, 0.05); for (const m of this.models) m.set('run', live ? 1 : 0); if (!live) return; if (car.hull.dead && car.rpm < 60) this.eng.set('run', 0); this.enter(inside);
       const late = dct && (car.launching || car.shiftT > 0 && car.nextGear > car.gear && car.shiftT < 0.65 * car.spec.shift);   // the torque is cut with the spark, not the throttle
       this.eng.set('rpm', car.rpm); this.eng.set('load', late || car.cut > 0 ? car.air : car.load || 0); this.eng.set('cut', late || car.cut > 0 ? 1 : 0); this.eng.set('boost', car.boost); this.eng.set('spin', car.spin);
       S(this.gWind.gain, clamp((v / 75) ** 2, 0, 1) * 0.19); S(this.fWind.frequency, 350 + v * 9); S(this.gRoad.gain, clamp(v / 50, 0, 1) * 0.12);
       let kb = 0; for (const w of car.w) { const s = w.g.surf; if (s === 1) kb = clamp(v / 15, 0, 1); }
-      const Q = Squeal.hear(car); Squeal.names.forEach((k, i) => this.sq.set(k, Q[i])); S(this.gGr.gain, Math.max(kb * 0.42 * (0.6 + 0.4 * Math.sin(t * v * 2)), 0.5 * Math.sqrt(car.scrape)), 0.03);
-      const P = OffRoad.power(car), snow = car.grip < 0.5 ? 0.4 : 1; OffRoad.names.forEach((k, i) => this.off.set(k, k === 'v' ? v : P[i] * snow));   // snow muffles what lies under it
+      const Q = Squeal.hear(car); if (car.hull.sub > 0.1) Q.fill(0); Squeal.names.forEach((k, i) => this.sq.set(k, Q[i])); S(this.gGr.gain, Math.max(kb * 0.42 * (0.6 + 0.4 * Math.sin(t * v * 2)), 0.5 * Math.sqrt(car.scrape)), 0.03);
+      const P = OffRoad.power(car), snow = (car.grip < 0.5 ? 0.4 : 1) * (1 - 0.8 * Math.min(1, car.hull.sub * 3)); OffRoad.names.forEach((k, i) => this.off.set(k, k === 'v' ? v : P[i] * snow));   // snow muffles what lies under it
+      if (this.sea) { const H = Gurgle.hear(car, drowned); Gurgle.names.forEach((k, i) => this.sea.set(k, H[i])); if (car.hull.sub <= 0) this.sea.set('run', 0); }
     }
     thump(v) { const A = this.ctx, s = A.createBufferSource(), g = A.createGain(), f = A.createBiquadFilter(); s.buffer = this.noise; f.type = 'lowpass'; f.frequency.value = 300 + v * 60; g.gain.setValueAtTime(clamp(v / 9, 0.08, 1.4), A.currentTime); g.gain.exponentialRampToValueAtTime(0.001, A.currentTime + 0.4); s.connect(f); f.connect(g); g.connect(this.ways.road.in); s.start(0, Math.random(), 0.45); }
     dispose() { this.gone = true; this.out.gain.value = 0; this.models.forEach(m => m.stop && m.stop()); this.nodes.forEach(n => { try { n.stop(); } catch (e) { } }); this.comp.disconnect(); }

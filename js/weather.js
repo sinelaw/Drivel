@@ -131,7 +131,7 @@
   api.dome = (scene, noi) => {
     const m = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.ShaderMaterial({ depthWrite: false, uniforms: { ...A, noi, cube: { value: null }, flash: { value: 0 }, near: { value: 1 }, bolt: { value: new THREE.Vector3(1, 0, 0) } },
       vertexShader: 'varying vec3 d;void main(){d=vec3((position.x+projectionMatrix[2][0])/projectionMatrix[0][0],(position.y+projectionMatrix[2][1])/projectionMatrix[1][1],-1.)*mat3(viewMatrix);gl_Position=vec4(position.xy,.9999999,1.);}',
-      fragmentShader: `varying vec3 d;uniform samplerCube cube;uniform sampler2D noi;uniform float flash,near;uniform vec3 bolt;${Nature.AIR}${CLOUDS} void main(){ vec3 c=textureCube(cube,d).rgb; if(lid.y>.5&&d.y>-.35*length(d))c=clouds(c,normalize(d));
+      fragmentShader: `varying vec3 d;uniform samplerCube cube;uniform sampler2D noi;uniform float flash,near;uniform vec3 bolt;${Nature.AIR}${CLOUDS} void main(){ if(under.x>.5||under.x>.2&&d.y<-.03*length(d)){ gl_FragColor=vec4(seaCol(normalize(d)),1.);\n#include <tonemapping_fragment>\n#include <colorspace_fragment>\nreturn; } vec3 c=textureCube(cube,d).rgb; if(lid.y>.5&&d.y>-.35*length(d))c=clouds(c,normalize(d));
         if(flash>0.){ float s=dot(normalize(d),bolt),l=dot(c,vec3(.3,.5,.2)); c+=flash*vec3(.62,.70,1.)*(.10*near+min(l,.6)*3.2)*(.30*near+1.7*exp((s-1.)*mix(70.,5.,near))); }
         gl_FragColor=vec4(c,1.);\n#include <tonemapping_fragment>\n#include <colorspace_fragment>\n}` })); m.frustumCulled = false; m.renderOrder = 1; scene.add(m); return m;
   };
