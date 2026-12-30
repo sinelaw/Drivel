@@ -248,7 +248,10 @@
     const slope = i => { const r = run(i), a = max(r.i0, i - 1), b = min(r.i1, i + 1); return (T.z[b] - T.z[a]) / ((b - a) * DS); };
     /* Cuttings as broken rock: buttresses and gullies along the wall, and steps of harder and softer beds up it. Nothing within a few metres of the road changes. */
     const outcrop = (x, y) => smooth(0.45, 0.60, noise(x / 44 + 21, y / 44 + 6) * 0.62 + noise(x / 13 + 8, y / 13) * 0.38), craggy = (x, y) => { const w = noise(x / 60 + 5, y / 60) * 14, a = 1 - abs(2 * noise((x + w) / 21 + 3, (y - w) / 21) - 1), b = 1 - abs(2 * noise((x - w) / 47 + 13, (y + w) / 47 + 9) - 1); return [a * .45 + b * .55 - .52, noise(x / 85 + 2, y / 85 + 44), noise(x / 17, y / 17 + 3), outcrop(x, y)]; };
-    const crag = (n, q, cs, b2) => { const k = smooth(0.55, 1.1, cs) * (0.30 + 0.70 * n[3]); if (!k) return q * cs + b2; const p = max(0, q + n[0] * 30 * smooth(1, 16, q) * k), v = p * cs * 1.08 + p * p * 0.012, st = 11 + n[1] * 12, t = v / st + n[2] * .55, f = floor(t), u = t - f, e = (f + smooth(.42, .95, u) - n[2] * .55) * st; return lerp(v, max(0, e), .9 * k * smooth(1, 5, v)); };
+    const crag = (n, q, cs, b2) => {
+      /* gentle at the foot, like a heap of what has come down, and steeper with height, so that a wall never stands right over the road */
+      const foot = 3 + n[1] * 5, hi = max(0, q - 15), w0 = smooth(0.7, 1.2, cs); if (w0) { const run = 0.34 * min(q, foot) + cs * 0.66 * max(0, q - foot) + hi * hi * 0.041; b2 = lerp(b2, run - q * cs, w0); }
+      const base = q * cs + b2; const k = smooth(0.55, 1.1, cs) * (0.30 + 0.70 * n[3]); if (!k) return base; const v = max(0, base + n[0] * 30 * smooth(foot, foot + 16, q) * k * min(1.1, cs)), st = 11 + n[1] * 12, t = v / st + n[2] * .55, f = floor(t), u = t - f, e = (f + smooth(.42, .95, u) - n[2] * .55) * st; return lerp(v, max(0, e), .9 * k * smooth(2, 8, v)); };
     const land = (x, y, cell = 0, oct = 6) => {
       let z = nat(x, y, oct), up = 1e9, lo = -1e9, e = 999, zr = 0, cn = false; Q.e = 999; Q.corner = false; if (cell > 40) return z; const nn = oct > 4 ? craggy(x, y) : null, a = floor(x / CELL), b = floor(y / CELL), wide = min(cell * 1.35, 42), e0 = max(2.2, cell > 8 ? wide : 2.2);
       for (let p = a - 1; p <= a + 1; p++) for (let q = b - 1; q <= b + 1; q++) {
