@@ -266,23 +266,34 @@
     const leafShadow = new THREE.ShaderMaterial({ uniforms: TU, side: THREE.DoubleSide, vertexShader: TV(`normalize(vec3(${SUN.x},0.,${SUN.z}))`) + 'gl_Position=projectionMatrix*viewMatrix*vec4(p,1.);}', fragmentShader: '#include <packing>\nuniform sampler2D map;varying vec2 vU;void main(){if(texture2D(map,vU).a<.4)discard;gl_FragColor=packDepthToRGBA(gl_FragCoord.z);}' });
     const cards = L => {                                                         // L: x, y, z, size and four more numbers for each
       const n = L.length / 8, g = quad(-HALF / TALL, HALF / TALL, 0, 1), A = new Float32Array(n * 4), B = new Float32Array(n * 4); let x0 = 1e12, x1 = -1e12, y0 = 1e12, y1 = -1e12, z0 = 1e9, z1 = -1e9; for (let i = 0; i < n; i++) { const o = i * 8; x0 = min(x0, L[o]); x1 = max(x1, L[o]); y0 = min(y0, L[o + 1]); y1 = max(y1, L[o + 1]); z0 = min(z0, L[o + 2]); z1 = max(z1, L[o + 2] + L[o + 3] * 1.05); }
-      const c = [(x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2]; for (let i = 0; i < n; i++) { const o = i * 8; for (let k = 0; k < 4; k++) { A[i * 4 + k] = L[o + k] - (k < 3 ? c[k] : 0); B[i * 4 + k] = L[o + 4 + k]; } } g.setAttribute('ia', new THREE.InstancedBufferAttribute(A, 4)); g.setAttribute('ib', new THREE.InstancedBufferAttribute(B, 4)); g.instanceCount = n; g.boundingSphere = new THREE.Sphere(new THREE.Vector3(), hypot(x1 - x0, y1 - y0, z1 - z0) / 2 + 4); const m = new THREE.Mesh(g, leaf); m.position.set(c[0], c[1], c[2]); Object.assign(m, { customDepthMaterial: leafShadow }); return m;
+      const c = [(x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2]; for (let i = 0; i < n; i++) { const o = i * 8; for (let k = 0; k < 4; k++) { A[i * 4 + k] = L[o + k] - (k < 3 ? c[k] : 0); B[i * 4 + k] = L[o + 4 + k]; } } const ia = new THREE.InstancedBufferAttribute(A, 4); g.setAttribute('ia', ia); g.setAttribute('ib', new THREE.InstancedBufferAttribute(B, 4)); g.instanceCount = n; g.boundingSphere = new THREE.Sphere(new THREE.Vector3(), hypot(x1 - x0, y1 - y0, z1 - z0) / 2 + 4); const m = new THREE.Mesh(g, leaf); m.position.set(c[0], c[1], c[2]); Object.assign(m, { customDepthMaterial: leafShadow }); return { m, ia };
     };
     /* the plant itself, lit by the same rule as its picture */
     const whole = new THREE.ShaderMaterial({ uniforms: TU, side: THREE.DoubleSide, vertexShader: OWNS + Forest.SPROUT + `attribute vec4 ia,ib,bough;attribute vec3 tint;uniform float time,near;varying vec3 vRel,vN,vC;varying vec4 vB;varying float vH,vG; void main(){ vec3 b=ia.xyz; float a=fract(ib.x)*6.283185,c=cos(a),s=sin(a); mat3 R=mat3(c,0.,-s,0.,1.,0.,s,0.,c); vec3 q=position,qn=normal,F=normalize(vec3(cameraPosition.x-b.x,0.,cameraPosition.z-b.z)); float k0=floor(ib.x); grow(ib,0.); sprout(q,qn,bough,cS); vec4 g=grow(ib,q.y); q.xz*=ib.y*g.w; q.y=0.; vec3 p=b+(R*q+g.xyz)*ia.w+vec3(F.z,0.,-F.x)*position.y*position.y*${SWAY};
         vN=R*qn; vC=tint*ib.z; vB=ib; vH=position.y; vG=1.-smoothstep(near-6.,near,distance(b.xz,cameraPosition.xz)); vRel=p-cameraPosition; gl_Position=projectionMatrix*viewMatrix*vec4(p,1.); }`,
       fragmentShader: HEAD + IGN + Forest.LEAFY + `varying vec3 vN,vC;varying vec4 vB;varying float vH,vG; void main(){ if(ign(gl_FragCoord.xy)>=vG)discard; vec3 N=normalize(vN),al3=vC,v=normalize(vRel); float face=dot(N,-v); ${LEAFLIGHT} gl_FragColor=vec4(c,1.);${END}` });
     const MOST = low ? 40 : 90, whole3 = sheet.geos.map(g0 => { const g = new THREE.InstancedBufferGeometry(); for (const [k, a] of Object.entries(g0.attributes)) g.setAttribute(k, a); const four = () => { const a = new THREE.InstancedBufferAttribute(new Float32Array(MOST * 4), 4); a.usage = THREE.DynamicDrawUsage; return a; }, ia = four(), ib = four(); g.setAttribute('ia', ia); g.setAttribute('ib', ib); g.instanceCount = 0; const m = new THREE.Mesh(g, whole); m.frustumCulled = false; m.visible = false; m.renderOrder = -0.5; scene.add(m); return { m, g, ia, ib }; });
+    const SINGLE = low ? 170 : 230, kit = Forest.kit(renderer, { low, U, single: SINGLE }); scene.add(kit.near);
+    /* what has been broken: see felled() in forest.js. Leaves take their tone in LEAFLIGHT, and bare wood must not */
+    const lying = [Forest.felled(sheet.geos, TU, whole.vertexShader.replace('vec3 p=b+(R*q+g.xyz)*ia.w+vec3', 'vec3 p=(R*q+g.xyz)*ia.w; p+=vec3').replace(/;\s*vN=R\*qn;/, '; p+=b; vN=R*qn;'), whole.fragmentShader.replace('float back=', 'RAW float back='), {}, 40), kit.fall()]; for (const q of lying) scene.add(q.group);
+    const FLIP = [0, 2, 1], SIGN = [1, 1, -1], turned = R => { const m = []; for (let j = 0; j < 3; j++) for (let i = 0; i < 3; i++) m.push(SIGN[i] * SIGN[j] * R[FLIP[i] * 3 + FLIP[j]]); return m; }, UP = [1, 0, 0, 0, 1, 0, 0, 0, 1];          // the physics has z up, the picture y
+    let bare = true; const ruins = () => {
+      const { trunks, flat } = things, rows = [[], []]; if (bare && !trunks.length && !flat.length) return; bare = !trunks.length && !flat.length;
+      const put = (t, p, m, mid, cut, side) => { const wood = t.drawn === 'forest'; rows[wood ? 1 : 0].push({ k: wood ? kit.model(t.b[0]) : floor(t.b[0]), s: t.size, b: t.b, p: [p[0] - O[0], p[2], O[1] - p[1]], m, mid, cut, side: t.sort && t.sort.leaf === 'cactus' ? side * 0.25 : side, r: t.r }); };
+      for (const q of trunks) { const t = q.thing; put(t, q.p, turned(q.R), q.mid, q.cut, 1); put(t, [t.x, t.y, t.z], UP, 0, q.cut, -1); }
+      for (const { t, since, way } of flat) { const u = smooth(0, 0.16, things.t - since), c = cos(way), s = sin(way), w = 1 + u * 0.16; put(t, [t.x, t.y, t.z + t.sunk * u * 0.9], [w, 0, 0, c * u * 0.55, 1 - u * 0.84, -s * u * 0.55, 0, 0, w], 0, 0, 0); }          // pressed to the ground, the way the car went
+      lying.forEach((q, i) => q.fill(rows[i]));
+    };
     const CS = 128, plots = new Map(), PF = low ? 760 : 1150;                                             // plots of land, how big they are and how far they are shown
     /* Every frame, the plants near enough to be drawn whole, nearest first */
     const sight = new THREE.Vector3(), nearPlants = c => {
-      const x = c.position.x + O[0], y = O[1] - c.position.z, R = near.value, N /*: { d: Number, L: Number[], o: Number }[] */ = []; c.getWorldDirection(sight); for (const t of plots.values()) { const L = t.plants; if (!t.task.ready || !t.g.visible || hypot(max(t.x - x, 0, x - t.x - CS), max(t.y - y, 0, y - t.y - CS)) > R) continue; for (let o = 0; o < L.length; o += 8) { const dx = L[o] - x, dy = L[o + 1] - y, d = hypot(dx, dy); if (d < R && (d < 12 || dx * sight.x - dy * sight.z + (L[o + 2] - c.position.y) * sight.y > -L[o + 3])) N.push({ d, L, o }); } }
+      const x = c.position.x + O[0], y = O[1] - c.position.z, R = near.value, N /*: { d: Number, L: Number[], o: Number }[] */ = []; c.getWorldDirection(sight); for (const t of plots.values()) { if (!t.task.ready || !t.g.visible || hypot(max(t.x - x, 0, x - t.x - CS), max(t.y - y, 0, y - t.y - CS)) > R) continue; for (const L of t.plants) for (let o = 0; o < L.length; o += 8) { const dx = L[o] - x, dy = L[o + 1] - y, d = hypot(dx, dy); if (d < R && L[o + 3] && (d < 12 || dx * sight.x - dy * sight.z + (L[o + 2] - c.position.y) * sight.y > -L[o + 3])) N.push({ d, L, o }); } }
       N.sort((a, b) => a.d - b.d); const fill = whole3.map(() => 0); for (const { L, o } of N) { const k = floor(L[o + 4]); if (fill[k] >= MOST) continue; const g = whole3[k], q = fill[k]++ * 4; g.ia.array[q] = L[o] - O[0]; g.ia.array[q + 1] = L[o + 2]; g.ia.array[q + 2] = O[1] - L[o + 1]; g.ia.array[q + 3] = L[o + 3]; for (let j = 0; j < 4; j++) g.ib.array[q + j] = L[o + 4 + j]; }
       whole3.forEach(({ m, g, ia, ib }, k) => { g.instanceCount = fill[k]; m.visible = fill[k] > 0; if (fill[k]) for (const a of [ia, ib]) { a.clearUpdateRanges(); a.addUpdateRange(0, fill[k] * 4); a.needsUpdate = true; } });
     };
 
     const rock = Ground.stone(U, low), rockMat = rock.mat;
-    const SINGLE = low ? 170 : 230, kit = Forest.kit(renderer, { low, U, single: SINGLE }); scene.add(kit.near); const lawn = Ground.field({ renderer, scene, low, U, W, moved: () => built }); scene.onBeforeRender = (r, q, c, g, m) => { kit.tick(c); nearPlants(c); lawn.aim(c); };
+    const lawn = Ground.field({ renderer, scene, low, U, W, moved: () => built }); scene.onBeforeRender = (r, q, c, g, m) => { kit.tick(c); nearPlants(c); lawn.aim(c); };
     /* What grows and lies on one plot. Near roads it is shown as far as the eye goes. Deep in the woods, far from any road, stands of trees do for the distance,
        and the single trees and undergrowth (deep) are only made once the camera comes near. t.more: how many of those there will be. */
     /** type Tree = { x: Number, y: Number, z: Number, size: Number, kind: Number | String, tint?: Number, shade?: Number, deep?: Boolean } */
@@ -312,25 +323,33 @@
       return { L, R, F, more };
     }
     const casters = g => { const L = []; g.traverse(o => { if (o.castShadow) L.push(o); }); return L; };
-    /* a plot of land. g: all that stands on it, plants: what cards() takes, casts: what throws a shadow, deep: the part made only near the camera */
-    const newPlot = (a, b, x, y) => { const t = { a, b, x, y, seen: tick, d: 0, more: 0, count: 0, plants: [], casts: [], rocks: [], wood: none(), deep: none(), g: new THREE.Group(), task: { ready: false, make: () => buildPlot(t), away: FARAWAY } }; return t; };
-    const newDeep = t => { const d = { plants: 0, casts: [], wood: none(), g: none(), task: { ready: false, make: () => buildDeep(d, t), away: FARAWAY } }; return d; };
+    /* a plot of land. g: all that stands on it, plants: what cards() takes, items: what can be run into (smash.js), house: that these are close enough to be, casts: what throws a shadow, deep: the part made only near the camera */
+    const newPlot = (a, b, x, y) => { const t = { a, b, x, y, seen: tick, d: 0, more: 0, count: 0, plants: [], items: [], house: none(), casts: [], rocks: [], wood: none(), deep: none(), g: new THREE.Group(), task: { ready: false, make: () => buildPlot(t), away: FARAWAY } }; return t; };
+    const newDeep = t => { const d = { plants: [], items: [], house: none(), casts: [], wood: none(), g: none(), task: { ready: false, make: () => buildDeep(d, t), away: FARAWAY } }; return d; };
     const newStand = (a, b, x, y) => { const t = { a, b, x, y, seen: tick, count: 0, wood: none(), task: { ready: false, make: () => buildStand(t), away: FARAWAY } }; return t; };
+    /* What stands on a plot, for the physics: it draws nothing itself, but knows how each plant is hidden once it is broken */
+    const things = new Smash.Things(T), standing = (t, wood, L, ia, R) => {
+      const out = []; if (wood) for (const o of wood.rows) { const a = o.a, q = Smash.wood(t.x + a[0], t.y + a[1], a[2], a[3], o.b); if (q) { q.show = on => Nature.hide(o, !on); out.push(q); } }
+      for (let o = 0; o < L.length; o += 8) { const size = L[o + 3], q = Smash.coast(L[o], L[o + 1], L[o + 2], size, L.slice(o + 4, o + 8)); q.show = on => { L[o + 3] = on ? size : 0; if (ia) { ia.setW(o / 8, L[o + 3]); ia.needsUpdate = true; } }; out.push(q); }
+      for (const r of R) if (r.size > 0.12) out.push(Smash.rock(r, t.x + r.x, t.y + r.y)); return out;
+    };
+    /* only what is near the camera can be run into */
+    const REACH = 300, house = (q, d) => { const h = q.house; if (h ? d > REACH + 90 : d < REACH && q.items.length) { if (h) { things.remove(h); q.house = none(); } else q.house = some(things.add(q.items)); } }, unhouse = q => { const h = q.house; if (h) things.remove(h); q.house = none(); };
     function* buildPlot(t) {
-      const { L, R, F, more } = yield* flora(t, false); t.more = more; t.plants = L;
+      const { L, R, F, more } = yield* flora(t, false); t.more = more; t.plants = [L]; let ia = none();
       const G = t.g; if (F.length) { const wood = kit.patch(F); wood.group.position.set(t.x, t.y, 0); G.add(wood.group); t.casts = casters(wood.group); t.wood = some(wood); }
-      if (L.length) { const m = cards(L); t.casts.push(m); G.add(m); }
+      if (L.length) { const c = cards(L); ia = some(c.ia); t.casts.push(c.m); G.add(c.m); }
       if (R.length) { const m = Ground.lay(R, rock, low); m.position.set(t.x, t.y, 0); t.rocks.push(m); G.add(m); }
-      place([G]); t.count = L.length / 8 + F.length; t.task.ready = true;
+      place([G]); t.count = L.length / 8 + F.length; t.items = standing(t, t.wood, L, ia, R); t.task.ready = true;
     }
     const LEAD = SINGLE + 190;                                                                            // from the middle of a plot, so that it is ready some 100 m before anything on it shows
     function* buildDeep(d, t) {
-      const { L, F } = yield* flora(t, true); d.task.ready = true; if (plots.get(`${t.a},${t.b}`) !== t) return; const G = new THREE.Group(); d.g = some(G);
+      const { L, F } = yield* flora(t, true); d.task.ready = true; if (plots.get(`${t.a},${t.b}`) !== t) return; const G = new THREE.Group(); d.g = some(G); let ia = none();
       if (F.length) { const wood = kit.patch(F); wood.group.position.set(t.x, t.y, 0); G.add(wood.group); d.casts = casters(wood.group); d.wood = some(wood); }
-      if (L.length) { const m = cards(L); d.casts.push(m); G.add(m); t.plants = t.plants.concat(L); d.plants = L.length; }
+      if (L.length) { const c = cards(L); ia = some(c.ia); d.casts.push(c.m); G.add(c.m); t.plants = [...t.plants, L]; d.plants = L; } d.items = standing(t, d.wood, L, ia, []);
       G.visible = false; place([G]);
     }
-    const dropDeep = t => { const d = t.deep; if (!d) return; const { wood, g } = d; if (wood) wood.dispose(); if (g) drop(g); if (d.plants) t.plants = t.plants.slice(0, -d.plants); d.task.ready = true; t.deep = none(); };
+    const dropDeep = t => { const d = t.deep; if (!d) return; const { wood, g } = d; if (wood) wood.dispose(); if (g) drop(g); t.plants = t.plants.filter(L => L !== d.plants); unhouse(d); d.task.ready = true; t.deep = none(); };
     /* whole stands of trees on the hills further off */
     const SS = 480, stands = new Map(), SF = low ? 2000 : 2700;
     function* buildStand(t) {
@@ -360,9 +379,9 @@
         if (t.task.ready) {
           t.g.visible = t.seen === tick; for (const m of t.casts) m.castShadow = t.d < 190; for (const m of t.rocks) m.visible = t.d < 420;
           if (t.more && t.d < LEAD && t.seen === tick) { const old = t.deep, d = old ? old : newDeep(t); t.deep = some(d); if (!d.task.ready) want.push({ d: t.d, t: d.task }); } else { const d = t.deep; if (d && t.d > LEAD + 130 && !busy(d.task)) dropDeep(t); }
-          const d = t.deep, g = d ? d.g : none(); if (d && g) { g.visible = t.d < SINGLE + 95 && t.seen === tick; for (const m of d.casts) m.castShadow = t.d < 190; }
+          const d = t.deep, g = d ? d.g : none(); if (d) house(d, t.d); house(t, t.d); if (d && g) { g.visible = t.d < SINGLE + 95 && t.seen === tick; for (const m of d.casts) m.castShadow = t.d < 190; }
         }
-        if (tick - t.seen > 40 && !busy(t.task)) { if (t.task.ready) { dropDeep(t); const { wood } = t; if (wood) wood.dispose(); drop(t.g); } plots.delete(k); }
+        if (tick - t.seen > 40 && !busy(t.task)) { if (t.task.ready) { dropDeep(t); unhouse(t); const { wood } = t; if (wood) wood.dispose(); drop(t.g); } plots.delete(k); }
       }
       const E = SF + SS; for (let a = floor((cam.x - E) / SS); a <= floor((cam.x + E) / SS); a++) for (let b = floor((cam.y - E) / SS); b <= floor((cam.y + E) / SS); b++) { const x = a * SS, y = b * SS, d = hypot(x + SS / 2 - cam.x, y + SS / 2 - cam.y); if (d > SF) continue; const t = found(stands, `${a},${b}`, () => newStand(a, b, x, y)); t.seen = tick; if (!t.task.ready) want.push({ d: d * 0.6 + 250, t: t.task }); }
       for (const [k, t] of stands) { const { wood } = t; if (wood) wood.group.visible = t.seen === tick; if (tick - t.seen > 40 && !busy(t.task)) { if (wood) wood.dispose(); stands.delete(k); } }
@@ -395,11 +414,11 @@
     const TC = new THREE.Color(), tint = (m, a, b, k, f = 1) => m.color.set(a).lerp(TC.set(b), k).multiplyScalar(f); Sky.ground(road, 'croad', true); Sky.ground(worn, 'worn', true); Sky.ground(marking, 'marking', true, true); Sky.ground(earth, 'earth'); Sky.ground(rockMat, 'stone');                    // the stones borrow the earth's changes
     const air = Sky.rig({ renderer, scene, U, low, skyMat, dome, pm, sunL, hemi, sunDir: SUN, haze: HAZE, thick: 1.6, hemi0: 1.2, sun0: 5.0, fog, origin: () => O, cams: [{ eye: cc, scene: sky }], env: c => c.texture, seen: c => { mirror.value = c.texture; },
       wet: (p, w, c) => { water.blow(p, c); lawn.snow(p.snow); const r = road; r.roughness = lerp(0.93, 0.24, w); tint(r, 0xdde6f4, 0x8f949a, w); r.envMapIntensity = lerp(0.4, 0.9, w); worn.color.copy(r.color); worn.roughness = lerp(0.93, 0.12, w); worn.envMapIntensity = r.envMapIntensity; worn.normalScale.setScalar(lerp(1, 0.45, w)); for (const m of [earth, rockMat, ...lawn.mats]) tint(m, 0xffffff, 0xd2d8cc, w, 1.35); } });
-    const dispose = () => { kit.dispose(); lawn.dispose(); water.dispose(); Nature.clear(scene); for (const g of sheet.geos) g.dispose(); for (const m of [board, worn, earth, rockMat]) m.dispose(); for (const m of [leaf, leafShadow, whole]) m.dispose(); skyMat.dispose(); for (const t of [sheet.a, sheet.b]) t.dispose(); U.noi.value.dispose(); air.dispose(); pm.dispose(); const map = sunL.shadow.map; if (map) map.dispose(); };
+    const dispose = () => { for (const q of lying) q.dispose(); kit.dispose(); lawn.dispose(); water.dispose(); Nature.clear(scene); for (const g of sheet.geos) g.dispose(); for (const m of [board, worn, earth, rockMat]) m.dispose(); for (const m of [leaf, leafShadow, whole]) m.dispose(); skyMat.dispose(); for (const t of [sheet.a, sheet.b]) t.dispose(); U.noi.value.dispose(); air.dispose(); pm.dispose(); const map = sunL.shadow.map; if (map) map.dispose(); };
     /* what a mirror leaves out: see Interior.Mirrors */
-    let plain = 0; const unseen = () => [...lawn.rings, ...whole3.map(q => q.m), air.rain], flat = on => { kit.flat(on); if (on) { plain = near.value; near.value = -50; } else near.value = plain; };
+    let plain = 0; const unseen = () => [...lawn.rings, ...whole3.map(q => q.m), ...lying.map(q => q.group), air.rain], flat = on => { kit.flat(on); if (on) { plain = near.value; near.value = -50; } else near.value = plain; };
     const follow = p => Sky.follow(sunL, p, air.dir);
-    return { W, U, land: none(), wood: none(), sky: air, water: some(water), line, trail, boards: _ => { }, paintLine, tick: tickAll, settle, recentre, setExtras, unseen, flat, follow, dispose };
+    return { W, U, land: none(), wood: none(), things: some(things), ruins, sky: air, water: some(water), line, trail, boards: _ => { }, paintLine, tick: tickAll, settle, recentre, setExtras, unseen, flat, follow, dispose };
   }
   const Country = { make };
   window.Country = Country;

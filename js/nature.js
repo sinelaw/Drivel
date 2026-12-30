@@ -97,17 +97,20 @@
   /* Soft edges through multisampling; the canvas's own alpha must stay at 1 */
   const COVER = { alphaToCoverage: true, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.ZeroFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor };
   const quad = (x0, x1, y0, y1) => { const g = new THREE.InstancedBufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute([x0, y0, 0, x1, y0, 0, x1, y1, 0, x0, y1, 0], 3)); g.setIndex([0, 1, 2, 0, 2, 3]); return g; };
-  /* Instances in square cells, so the parts of the world behind the camera cost nothing. L holds { a: [x, y, z, size], b: [4 numbers] } */
+  /* Instances in square cells, so the parts of the world behind the camera cost nothing. L holds { a: [x, y, z, size], b: [4 numbers] }. Each gets a slot, by which hide() finds it again */
   function cells(W, L, size, shape, mat, depth, tall, order = 0) {
     const by = new Map(), out = []; for (const o of L) { const k = `${floor(o.a[0] / size)},${floor(o.a[1] / size)}`, q = by.get(k); if (q) q.push(o); else by.set(k, [o]); }
     for (const Q of by.values()) {
       const g = shape(), A = new Float32Array(Q.length * 4), B = new Float32Array(Q.length * 4); let c = [0, 0, 0]; for (const o of Q) for (let j = 0; j < 3; j++) c[j] += o.a[j] / Q.length; Q.forEach((o, i) => { A.set([o.a[0] - c[0], o.a[1] - c[1], o.a[2] - c[2], o.a[3]], i * 4); for (let j = 0; j < 4; j++) B[i * 4 + j] = o.b[j]; }); let r = 0; for (const o of Q) r = max(r, hypot(o.a[0] - c[0], o.a[1] - c[1], o.a[2] - c[2]) + o.a[3] * tall);
-      g.setAttribute('ia', new THREE.InstancedBufferAttribute(A, 4)); g.setAttribute('ib', new THREE.InstancedBufferAttribute(B, 4)); g.instanceCount = Q.length; g.boundingSphere = new THREE.Sphere(new THREE.Vector3(), r);
+      const ia = new THREE.InstancedBufferAttribute(A, 4); Q.forEach((o, i) => { o.slot = { ia, i, size: o.a[3] }; }); g.setAttribute('ia', ia); g.setAttribute('ib', new THREE.InstancedBufferAttribute(B, 4)); g.instanceCount = Q.length; g.boundingSphere = new THREE.Sphere(new THREE.Vector3(), r);
       const m = new THREE.Mesh(g, mat); m.position.fromArray(c);   // near cells draw first and hide the pixels of far ones
       if (depth) { m.castShadow = true; Object.assign(m, { customDepthMaterial: depth }); } m.renderOrder = order; m.userData.c = new THREE.Vector3(c[0], c[2], -c[1]); m.userData.r = r; W.add(m); out.push(m);
     }
     return out;
   }
+
+  /* Takes one instance out of the picture, or puts it back */
+  const hide = (o, on) => { const s = o.slot; if (!s) return; o.a[3] = on ? 0 : s.size; s.ia.setW(s.i, o.a[3]); s.ia.needsUpdate = true; };
 
   const LAKE = { x: 415, y: -325, rx: 165, ry: 130, z: 7.6 };
   const setLake = q => Object.assign(LAKE, q ?? { x: 415, y: -325, rx: 165, ry: 130, z: 7.6 });     // each circuit has its own lake
@@ -210,6 +213,6 @@
   const picture = (renderer /*: Renderer */, w, h, options) => {
     const t = new THREE.WebGLRenderTarget(w, h, { minFilter: THREE.LinearMipmapLinearFilter, ...options }), was = renderer.getRenderTarget(); renderer.setRenderTarget(t); renderer.setRenderTarget(was); t.texture.generateMipmaps = true; return t;
   };
-  const Nature = { paper, picture, clear, noise, SUN, SKY, AIR, AIRU, COVER, FOGGED, END, cells, LAKE, setLake, lakeD, mount, build, Glare };
+  const Nature = { paper, picture, clear, noise, SUN, SKY, AIR, AIRU, COVER, FOGGED, END, cells, hide, LAKE, setLake, lakeD, mount, build, Glare };
   window.Nature = Nature;
 })();

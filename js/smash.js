@@ -6,7 +6,7 @@
   const { Pair, hull, solid, shove, speedAt } = root.Contact || require('./contact.js'), Stone = root.Stone || require('./stone.js');
   const { min, max, abs, sqrt, hypot, cos, sin, round, PI } = Math, clamp = (v, a, b) => v < a ? a : v > b ? b : v, G = 9.81;
   const HEAVY = 1e12, CRUSH = 2.4e6, ROCKY = 3e6, SLOT = 14;                       // an unmoving body's weight; how hard a car's nose is against a trunk and a rock, in newtons for a metre of depth; the place where the track remembers where the last trunk was found
-  const GREEN = 480;                                                               // kilograms in a cubic metre of tree
+  const GREEN = 1000, FIBRE = 6e5;                                                 // kilograms in a cubic metre of trunk, with the branches that go with it; what the last fibres hold, in pascals
   const MOST = 48, FLAT = 70;                                                      // trunks that lie about, and bushes, before the farthest is cleared away
 
   /* The plants. r: radius of the trunk, wide: of the crown, both for each metre of height. hard: how tough it is against fir wood (dead wood is weak, a cactus is mostly water).
@@ -17,9 +17,10 @@
   const YOUNG = [[10, 2], [11, 0], [12, 6], [13, 9], [15, 4]], UNDER = Array.from({ length: 16 }, (_, k) => k < 3 ? 'leaf' : k === 6 || k === 7 || k === 14 ? 'gold' : k === 8 || k === 9 ? 'needle' : 'leaf');
   const COAST = [sort(.0125, .24, 0.67, 'palm'), sort(.0100, .18, 0.67, 'palm'), sort(.0230, .27, 0.53, 'palm'), sort(.0119, .13, 0.67, 'palm'), sort(.0106, .19, 0.67, 'palm'), sort(.0300, .30, 0.1, 'palm'), sort(.036, .11, 0.05, 'cactus', 1.7), sort(.042, .09, 0.05, 'cactus', 1.7), sort(.034, .12, 0.05, 'cactus', 1.7), null, null, sort(.024, .16, 0.23, 'bare', .6), sort(.024, .14, 0.23, 'bare', .6)];
 
-  /* One thing. x, y, z: its foot. size: height of a plant, or about the half width of a rock. b: the numbers it is drawn by. house: the list it came with, which knows how to show and hide it. at: its place in there. sunk: how much of it is under ground */
+  /* One thing. x, y, z: its foot. size: height of a plant, or about the half width of a rock. b: the numbers it is drawn by. show(on): draws it standing, or not. gone: it is broken. seen: it is drawn. sunk: how much of it is under ground */
   class Thing {
-    constructor(what, x, y, z, size, of) { this.what = what; this.x = x; this.y = y; this.z = z; this.size = size; this.sort = of; this.b = [0, 1, 1, 1]; this.drawn = ''; this.gone = false; this.at = 0; this.sunk = 0; this.stone = null; this.reach = 0; this.house = null; }
+    constructor(what, x, y, z, size, of) { this.what = what; this.x = x; this.y = y; this.z = z; this.size = size; this.sort = of; this.b = [0, 1, 1, 1]; this.drawn = ''; this.gone = false; this.seen = true; this.sunk = 0; this.stone = null; this.reach = 0; this.show = _ => { }; }
+    stand(on) { this.gone = !on; if (this.seen !== on) { this.seen = on; this.show(on); } }
     get r() { const s = this.sort; return s ? s.r * this.size * this.b[1] : 0; }
     /* The push that breaks it, in newtons. Measured on fir trees that rocks were rolled into, a trunk of D centimetres takes about 39 D^2.31 joules to break (Dorren and Berger, 2006): 20 cm stops a small car
        at 30 km/h, 35 cm at 60. Those joules go into the nose of the car as it is crushed against the trunk, so the push that it has reached by then tells when */
@@ -47,7 +48,7 @@
   /* A tree that has broken off. Its own axis z runs along the trunk, from the break at the height cut. It is moved by gravity, the ground, the air and the cars, and by nothing else.
      p, q, v, o as a car's. asleep: it has come to rest. seen: where it was at earlier moments, for turning back time */
   class Trunk {
-    R = [1, 0, 0, 0, 1, 0, 0, 0, 1]; v = [0, 0, 0]; o = [0, 0, 0]; q = [1, 0, 0, 0]; asleep = false; calm = 0; owed = 0; drop = 0; landed = false; seen = [];
+    R = [1, 0, 0, 0, 1, 0, 0, 0, 1]; v = [0, 0, 0]; o = [0, 0, 0]; q = [1, 0, 0, 0]; asleep = false; calm = 0; owed = 0; drop = 0; landed = false; seen = []; held = true;
     constructor(t) {
       const s = t.sort, L = t.size * .93, cut = min(t.sunk + .22, L * .4), r = t.r, len = L - cut; this.thing = t; this.r = r; this.cut = cut; this.len = len; this.mid = cut + len * .38;
       this.m = max(1.5, GREEN * s.heavy * PI * r * r * len * .5); const I = this.m * len * len * .075; this.I = [I, I, max(this.m * (s.wide * t.size * .4) ** 2, I * .02)]; this.p = [t.x, t.y, t.z + this.mid];
@@ -61,13 +62,15 @@
     along(h) { const R = this.R, p = this.p, z = h - this.mid; return [p[0] + R[2] * z, p[1] + R[5] * z, p[2] + R[8] * z]; }
     /* One step. ground(x, y): its height there. Returns how fast the trunk hits the ground, in the moment it first does */
     step(dt, ground) {
-      const { p, v, o, m, R } = this; let bang = 0; v[2] -= G * dt;
+      const { p, v, o, m, R, r } = this; let bang = 0; v[2] -= G * dt;
       for (const f of this.feet) {
-        const c = f.c, r = [R[0] * c[0] + R[1] * c[1] + R[2] * c[2], R[3] * c[0] + R[4] * c[1] + R[5] * c[2], R[6] * c[0] + R[7] * c[1] + R[8] * c[2]], z = p[2] + r[2] - f.r; if (z > p[2] + 1) continue; const pen = ground(p[0] + r[0], p[1] + r[1]) - z; if (pen <= 0) continue;
-        const u = speedAt(this, r), N = m * (f.soft ? clamp(pen * 6 - u[2] * 1.3, 0, 5) : clamp(min(pen, .5) * 340 - u[2] * (u[2] < 0 ? 16 : 5), 0, 400)), side = hypot(u[0], u[1]), rub = side > 1e-5 ? min((f.soft ? .8 : .6) * N, side * m * .12 / dt) / side : 0;
-        if (!f.soft && c[2] > 0 && -u[2] > bang) bang = -u[2]; shove(this, r, [-u[0] * rub, -u[1] * rub, N], dt);
+        const c = f.c, a = [R[0] * c[0] + R[1] * c[1] + R[2] * c[2], R[3] * c[0] + R[4] * c[1] + R[5] * c[2], R[6] * c[0] + R[7] * c[1] + R[8] * c[2]], z = p[2] + a[2] - f.r; if (z > p[2] + 1) continue; const pen = ground(p[0] + a[0], p[1] + a[1]) - z; if (pen <= 0) continue;
+        const u = speedAt(this, a), N = m * (f.soft ? clamp(pen * 6 - u[2] * 1.3, 0, 5) : clamp(min(pen, .5) * 340 - u[2] * (u[2] < 0 ? 16 : 5), 0, 400)), side = hypot(u[0], u[1]), rub = side > 1e-5 ? min((f.soft ? .8 : .6) * N, side * m * .12 / dt) / side : 0;
+        if (!f.soft && c[2] > 0 && -u[2] > bang) bang = -u[2]; shove(this, a, [-u[0] * rub, -u[1] * rub, N], dt);
       }
       { const c = [R[2] * this.len * .25, R[5] * this.len * .25, R[8] * this.len * .25], u = speedAt(this, c), s = hypot(u[0], u[1], u[2]), k = min(this.air * s, m * .2 / dt); shove(this, c, [-u[0] * k, -u[1] * k, -u[2] * k], dt); }
+      /* The last fibres of the break still drag it back while they tear, until its foot is too far from the stump. That is what makes it topple instead of flying off */
+      if (this.held) { const t = this.thing, h = this.cut - this.mid, c = [R[2] * h, R[5] * h, R[8] * h], u = speedAt(this, c), s = hypot(u[0], u[1], u[2]); if (hypot(p[0] + c[0] - t.x, p[1] + c[1] - t.y, p[2] + c[2] - t.z - this.cut) > .25 + r * 3) this.held = false; else if (s > 1e-4) { const k = min(FIBRE * t.sort.hard * PI * r * r, m * .15 * s / dt) / s; shove(this, c, [-u[0] * k, -u[1] * k, -u[2] * k], dt); } }
       const I = this.I, a = o[0], b = o[1]; o[0] += dt * (I[1] - I[2]) / I[0] * b * o[2]; o[1] += dt * (I[2] - I[0]) / I[1] * a * o[2]; o[2] *= 1 - dt * 2;
       for (let k = 0; k < 3; k++) { v[k] = clamp(v[k], -90, 90); o[k] = clamp(o[k], -25, 25); p[k] += v[k] * dt; }
       const Q = this.q, h = dt / 2, [w, x, y, z] = Q; Q[0] -= h * (x * o[0] + y * o[1] + z * o[2]); Q[1] += h * (w * o[0] + y * o[2] - z * o[1]); Q[2] += h * (w * o[1] + z * o[0] - x * o[2]); Q[3] += h * (w * o[2] + x * o[1] - y * o[0]); const l = 1 / hypot(Q[0], Q[1], Q[2], Q[3]); for (let k = 0; k < 4; k++) Q[k] *= l; this.turn();
@@ -88,12 +91,12 @@
     /* ground(x, y): height of the land. tell: what has happened since the last picture, for debris.js. t: seconds, which run back when time does */
     constructor(T) {
       const feel = { z: 0, nx: 0, ny: 0, nz: 1, mu: 1, crr: 0, surf: 0, rib: false, hole: false, rock: false, h: 0 }; this.ground = (x, y) => T.ground(x, y, SLOT, feel, 0).z;
-      this.houses = new Set(); this.broken = new Set(); this.trunks = []; this.flat = []; this.past = []; this.tell = []; this.around = new Map(); this.t = 0; this.n = 0; this.news = 0; this.taped = false; this.shot = 0;
+      this.houses = new Set(); this.broken = new Set(); this.trunks = []; this.flat = []; this.past = []; this.tell = []; this.around = new Map(); this.t = 0; this.n = 0; this.news = 0; this.taped = false; this.shot = 0; this.tight = false;
     }
-    /* L: things of one plot. show(thing, on): draws it standing, or not. Returns what remove() wants */
-    add(L, show) {
-      let x0 = 1e12, x1 = -1e12, y0 = 1e12, y1 = -1e12; const h = { L, show, box: [0, 0, 0, 0] }; L.forEach((t, i) => { t.house = h; t.at = i; x0 = min(x0, t.x); x1 = max(x1, t.x); y0 = min(y0, t.y); y1 = max(y1, t.y); if (this.broken.size && this.broken.has(t.key)) { t.gone = true; show(t, false); } });
-      h.box = [x0 - 5, x1 + 5, y0 - 5, y1 + 5]; this.houses.add(h); this.news++; return h;
+    /* L: things of one plot. What was broken before is broken still. Returns what remove() wants */
+    add(L) {
+      let x0 = 1e12, x1 = -1e12, y0 = 1e12, y1 = -1e12; for (const t of L) { x0 = min(x0, t.x); x1 = max(x1, t.x); y0 = min(y0, t.y); y1 = max(y1, t.y); if (this.broken.size || t.gone || !t.seen) t.stand(!this.broken.has(t.key)); }
+      const h = { L, box: [x0 - 5, x1 + 5, y0 - 5, y1 + 5] }; this.houses.add(h); this.news++; return h;
     }
     remove(h) { this.houses.delete(h); this.news++; }
     /* the things that stand within r metres */
@@ -120,9 +123,9 @@
       }
       /* Nothing touches most of them, and then a step of 4 ms will do */
       if (this.n % 4 === 0) for (const k of this.trunks) { if (k.asleep) continue; const bang = k.step(dt * 4, this.ground); if (bang) this.tell.push({ what: 'land', t: k.thing, p: k.along(k.mid + k.len * .3), v: [...k.v], hard: bang, trunk: k }); }
-      if (this.taped && this.t - this.shot > .033) { this.shot = this.t; for (const k of this.trunks) if (!k.asleep) k.seen.push({ t: this.t, p: [...k.p], q: [...k.q], v: [...k.v], o: [...k.o] }); }
+      if (this.taped && this.t - this.shot > .033) { this.shot = this.t; for (const k of this.trunks) if (!k.asleep) k.seen.push({ t: this.t, p: [...k.p], q: [...k.q], v: [...k.v], o: [...k.o], held: k.held }); }
     }
-    take(t, more) { t.gone = true; this.broken.add(t.key); const h = t.house; if (h) h.show(t, false); this.past.push({ t: this.t, thing: t, ...more }); if (this.past.length > 400) this.past.shift(); }
+    take(t, more) { t.stand(false); this.broken.add(t.key); this.past.push({ t: this.t, thing: t, ...more }); if (this.past.length > 400) this.past.shift(); }
     /* It breaks. What the car was pushing against is now only as heavy as the trunk, and gives way */
     fell(c, t, pair) {
       const k = new Trunk(t), near = this.around.get(c); this.trunks.push(k); this.take(t, { trunk: k, flat: null }); if (this.trunks.length > MOST) this.clear(this.trunks, k => k.p, c);
@@ -148,16 +151,23 @@
       if (!n || n[2] < .25) return false; g.h = best; g.nx = n[0]; g.ny = n[1]; g.nz = n[2]; g.mu = .8; g.crr = .015; return true;          // a face that is as good as upright stops the body, not the tyre
     }
 
-    /* For the autopilot off the road: how many metres to the left of its line, from point m on, it should keep so as to pass clear of trunks and rocks. now: where it keeps at the moment */
+    /* For the autopilot off the road: how many metres to the left of its line, from point m on, it should keep so as to pass clear of trunks and rocks. now: where it keeps at the moment. tight: there is no clear way */
     way(c, l, m, now) {
-      const p = c.p, S = this.near(p[0], p[1], 26).filter(t => t.what === 'tree' ? t.r > .03 : t.what === 'rock' && t.size > .28), half = c.spec.wid / 2 + .45, P /*: Number[][] */ = []; for (const k of this.trunks) for (const u of [0, .25, .5, .75]) if (k.r > .1) { const q = k.along(k.cut + k.len * u); if (hypot(q[0] - p[0], q[1] - p[1]) < 26) P.push([q[0], q[1], k.r + .3]); } for (const t of S) P.push([t.x, t.y, t.what === 'rock' ? t.size * 1.15 : t.r]);
-      if (!P.length) return 0; let best = 0, least = 1e9; const start = max(0, m - 1); for (let k = 0; k <= 16; k++) { const o = (k % 2 ? 1 : -1) * Math.ceil(k / 2) * .9; let cost = abs(o) + abs(o - now) * .6; for (let j = start, s = 0; j < min(l.M - 1, start + 7) && s < 24; j++) { const x0 = l.x[j], y0 = l.y[j], x1 = l.x[j + 1], y1 = l.y[j + 1], d = hypot(x1 - x0, y1 - y0) || 1, tx = (x1 - x0) / d, ty = (y1 - y0) / d; for (const [x, y, r] of P) { const a = x - x0, b = y - y0, u = a * tx + b * ty; if (u < -1 || u > d + 1) continue; const off = abs(b * tx - a * ty - o) - r - half; if (off < 0) cost += 40 * (1 - s / 30) + 10 * min(1, -off); } s += d; } if (cost < least) { least = cost; best = o; } } return best;
+      const p = c.p, S = this.near(p[0], p[1], 26).filter(t => t.what === 'tree' ? t.r > .03 : t.what === 'rock' && t.size > .28), half = c.spec.wid / 2 + .45, P /*: Number[][] */ = []; for (const k of this.trunks) for (const u of [0, .25, .5, .75]) if (k.r > .1) { const q = k.along(k.cut + k.len * u); if (hypot(q[0] - p[0], q[1] - p[1]) < 26) P.push([q[0], q[1], k.r + .3]); } for (const t of S) P.push([t.x, t.y, t.what === 'rock' ? t.size * 1.3 : t.r]);
+      this.tight = false; if (!P.length) return 0; let best = 0, least = 1e9; const start = max(0, m - 1), lx = l.x[start + 1] - l.x[start], ly = l.y[start + 1] - l.y[start], at = ((p[1] - l.y[start]) * lx - (p[0] - l.x[start]) * ly) / (hypot(lx, ly) || 1);        // at: where the car is now
+      for (let k = 0; k <= 20; k++) {
+        const o = (k % 2 ? 1 : -1) * Math.ceil(k / 2) * .8; let cost = abs(o) * .8 + abs(o - now) * .7;
+        for (let j = start, s = -4; j < min(l.M - 1, start + 8) && s < 26; j++) {
+          const x0 = l.x[j], y0 = l.y[j], d = hypot(l.x[j + 1] - x0, l.y[j + 1] - y0) || 1, tx = (l.x[j + 1] - x0) / d, ty = (l.y[j + 1] - y0) / d;
+          for (const [x, y, r] of P) { const a = x - x0, b = y - y0, u = a * tx + b * ty; if (u < -1 || u > d + 1 || (x - p[0]) * tx + (y - p[1]) * ty < -1) continue; const off = abs(b * tx - a * ty - at - (o - at) * clamp((s + u) / 9, 0, 1)) - r - half; if (off < 0) cost += 40 * (1 - s / 36) + 30 * min(1, -off); else if (off < .6) cost += (.6 - off) * 6; } s += d;          // it takes some 9 m to get over there
+        } if (cost < least) { least = cost; best = o; }
+      } this.tight = least > 35; return best;
     }
 
     /* Turning back time to the moment t: what broke since then stands again, and trunks lie, or fall, as they did */
     undo(t) {
-      while (this.past.length && this.past[this.past.length - 1].t > t) { const e = this.past.pop(); if (!e) break; const { thing: q, trunk, flat } = e; q.gone = false; this.broken.delete(q.key); if (q.house) for (const h of this.houses) { const s = h === q.house ? q : h.L.find(o => o.gone && o.key === q.key); if (s) { s.gone = false; h.show(s, true); } } this.trunks = this.trunks.filter(k => k !== trunk); this.flat = this.flat.filter(f => f !== flat); for (const n of this.around.values()) if (trunk) n.logs.delete(trunk); this.news++; }
-      for (const k of this.trunks) { const S = k.seen; let back = false; while (S.length > 1 && S[S.length - 1].t > t) { S.pop(); back = true; } const s = S[S.length - 1]; if (!back || !s) continue; k.p = [...s.p]; k.q = [...s.q]; k.v = [...s.v]; k.o = [...s.o]; k.asleep = false; k.calm = 0; k.landed = k.R[8] < .5; k.turn(); } this.t = min(this.t, t); this.shot = this.t; this.tell.length = 0;
+      while (this.past.length && this.past[this.past.length - 1].t > t) { const e = this.past.pop(); if (!e) break; const { thing: q, trunk, flat } = e; this.broken.delete(q.key); q.stand(true); for (const h of this.houses) for (const o of h.L) if (o.gone && o.key === q.key) o.stand(true); this.trunks = this.trunks.filter(k => k !== trunk); this.flat = this.flat.filter(f => f !== flat); for (const n of this.around.values()) if (trunk) n.logs.delete(trunk); this.news++; }
+      for (const k of this.trunks) { const S = k.seen; let back = false; while (S.length > 1 && S[S.length - 1].t > t) { S.pop(); back = true; } const s = S[S.length - 1]; if (!back || !s) continue; k.p = [...s.p]; k.q = [...s.q]; k.v = [...s.v]; k.o = [...s.o]; k.asleep = false; k.calm = 0; k.held = s.held; k.landed = k.R[8] < .5; k.turn(); } this.t = min(this.t, t); this.shot = this.t; this.tell.length = 0;
     }
   }
   const api = { Things, Trunk, Thing, wood, coast, rock };
