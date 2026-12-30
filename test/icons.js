@@ -1,0 +1,25 @@
+/* The icons: each is drawn and stays inside its frame, everything that needs one has one, and the words of the driving buttons come up under the pointer. Pictures in shots/. node test/icons.js */
+const { chromium } = require('playwright'), http = require('http'), fs = require('fs'), path = require('path');
+const root = path.join(__dirname, '..'), types = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css' };
+const srv = http.createServer((q, r) => { const f = path.join(root, q.url === '/' ? 'index.html' : q.url.split('?')[0]); fs.readFile(f, (e, d) => { r.writeHead(e ? 404 : 200, { 'content-type': types[path.extname(f)] || 'text/plain' }); r.end(d); }); });
+let bad = 0; const ok = (n, c, x) => { if (!c) bad++; console.log(c ? 'ok  ' : 'FAIL', n, x ?? ''); };
+(async () => {
+  await new Promise(r => srv.listen(0, r)); fs.mkdirSync('shots', { recursive: true }); const b = await chromium.launch();
+  const open = async (w, h, touch) => { const c = await b.newContext({ viewport: { width: w, height: h }, hasTouch: touch, isMobile: touch, deviceScaleFactor: 2 }), p = await c.newPage(); p.on('pageerror', e => { bad++; console.log('PAGEERROR', e.message); }); if (!process.env.FONTS) await p.route('**/fonts.g*/**', r => r.abort()); await p.addInitScript(() => { window.__manual = true; }); await p.goto(`http://localhost:${srv.address().port}/`); await p.waitForFunction(() => window.sim && !document.getElementById('drive').disabled, null, { timeout: 90000, polling: 200 }); await p.waitForSelector('#load', { state: 'detached' }); return p; };
+  const words = p => p.evaluate(() => [...document.querySelectorAll('#tools span')].filter(e => getComputedStyle(e).opacity === '1').map(e => e.textContent).join()), press = (p, js) => p.evaluate(js);
+  for (const [w, h, touch] of [[1280, 800, false], [390, 844, true], [844, 390, true], [320, 568, true]]) {
+    const p = await open(w, h, touch), at = `${w}x${h}`, shot = n => p.screenshot({ path: `shots/icons-${at}-${n}.jpg`, type: 'jpeg', quality: 88 });
+    if (w === 1280) {
+      const out = await p.evaluate(() => { const s = document.createElementNS('http://www.w3.org/2000/svg', 'svg'), bad = []; s.setAttribute('viewBox', '0 0 24 24'); document.body.append(s); for (const [n, d] of Object.entries(Icons.SET)) { const q = document.createElementNS('http://www.w3.org/2000/svg', 'path'); q.setAttribute('d', d); s.append(q); const r = q.getBBox(); if (r.x < .9 || r.y < .9 || r.x + r.width > 23.1 || r.y + r.height > 23.1 || max(r.width, r.height) < 12) bad.push(`${n} ${[r.x, r.y, r.x + r.width, r.y + r.height].map(v => v.toFixed(1))}`); } function max(a, b) { return a > b ? a : b; } s.remove(); return bad; }); ok('every icon fills its frame and stays inside', !out.length, out.join('; '));
+      ok('every kind of weather has its icon', await p.evaluate(() => Object.keys(Weather.TYPES).every(k => Icons.SET[k])));
+    }
+    ok(`${at}: tabs, modes and weathers have icons`, await p.evaluate(() => [...document.querySelectorAll('#tabs button,#drives>.plate,#weathers .plate')].every(e => e.querySelector('.icon'))));
+    for (const t of ['track', 'race', 'weather', 'setup']) { await p.click(`#tabs [data-tab=${t}]`); if (t === 'weather') ok(`${at}: a weather's icon is clear of its name`, await p.evaluate(() => [...document.querySelectorAll('#weathers .plate')].every(e => { const g = document.createRange(); g.selectNodeContents(e.querySelector('b')); return g.getBoundingClientRect().right <= e.querySelector('.icon').getBoundingClientRect().left; }))); await shot(t); if (touch && t === 'setup') { await p.evaluate(() => { document.getElementById('keys').open = true; document.querySelector('#ktouch [data-icon=camera]').scrollIntoView({ block: 'center' }); }); await shot('legend'); } }
+    await press(p, () => { sim.start(false); for (let i = 0; i < 90; i++) sim.quick(1 / 60); sim.render(1 / 60); document.getElementById('msg').classList.remove('on'); });
+    ok(`${at}: no words at first`, await words(p) === ''); const size = await p.evaluate(() => [...document.querySelectorAll('#tools button:not([hidden])')].map(e => { const r = e.getBoundingClientRect(); return [r.width, r.height, r.left, innerWidth - r.right]; })); ok(`${at}: three buttons, large enough to press`, size.length === 3 && size.every(s => s[0] >= 44 && s[1] >= 44 && s[2] >= 0 && s[3] >= 0)); await p.waitForTimeout(400); await shot('drive');
+    if (!touch) for (const [id, n] of [['bcam', 'Camera'], ['breset', 'Reset'], ['bpause', 'Pause']]) { await p.hover('#' + id); ok(`the pointer on ${n} shows its word`, await words(p) === n, await words(p)); if (id === 'breset') await shot('word'); }
+    else ok(`${at}: the buttons still have names for screen readers`, await p.getByRole('button', { name: 'Reset', exact: true }).count() === 1 && await p.getByRole('button', { name: 'Pause', exact: true }).count() === 1);
+    await p.click('#bpause'); ok(`${at}: Pause pauses`, await p.evaluate(() => sim.mode) === 'pause'); await p.context().close();
+  }
+  await b.close(); srv.close(); console.log(bad ? bad + ' failed' : 'all passed'); process.exit(bad ? 1 : 0);
+})();

@@ -42,6 +42,8 @@ jobs:
         run: node test/loading.js
       - name: Starts, drives and takes touch controls
         run: node test/touch.js
+      - name: Icons, and the words that go with them
+        run: node test/icons.js
       - name: Goes on with an endless drive after the page was closed
         run: node test/resume.js
       - name: A fall into the sea

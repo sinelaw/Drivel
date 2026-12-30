@@ -34,9 +34,16 @@
 .quiet{color:var(--ivory);background:none;box-shadow:inset 0 0 0 1px var(--nickel-shade)}.quiet:hover{background:var(--leather-raised)}
 .start:disabled,.quiet:disabled{background:var(--leather-raised);color:var(--sage);box-shadow:none;cursor:default}
 .round{display:grid;place-items:center;width:56px;height:56px;padding:0;border:0;border-radius:50%;text-align:center;font:400 13px/1.05 var(--font-text);color:var(--ivory);background:color-mix(in srgb,var(--leather-deep) 46%,transparent);box-shadow:inset 0 0 0 1.5px color-mix(in srgb,var(--nickel) 75%,transparent),inset 0 0 0 4px #0003;text-shadow:0 1px 2px #000a}
-.round.on,.round:active{background:var(--enamel);color:var(--ink);text-shadow:none}.round svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round}
+.round.on,.round:active{background:var(--enamel);color:var(--ink);text-shadow:none}
 .strip{display:flex;border-radius:var(--radius-plate);background:color-mix(in srgb,var(--leather-deep) 46%,transparent);box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--nickel) 38%,transparent)}
 .strip button{min-height:44px;padding:0 var(--space-3);border:0;background:none;color:var(--ivory);font:400 15px/1 var(--font-text);cursor:pointer;text-shadow:0 1px 2px #000a}.strip button+button{box-shadow:-1px 0 0 color-mix(in srgb,var(--nickel) 30%,transparent)}.strip button:hover{background:#ffffff14}
+
+/* icon: thin lines in the colour of the words beside it */
+.icon{flex:none;width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round}
+/* a strip of icons: each has its word under it, seen under the pointer, on focus or while a finger is down */
+.strip .icon{display:block;margin:auto;filter:drop-shadow(0 1px 2px #000a)}.strip button:has(.icon){position:relative;width:48px;padding:0}
+.strip .icon+span{position:absolute;z-index:1;top:calc(100% + var(--space-2));left:50%;transform:translateX(-50%);padding:var(--space-1) var(--space-2);border-radius:var(--radius-plate);background:color-mix(in srgb,var(--leather-deep) 66%,transparent);white-space:nowrap;line-height:1.2;pointer-events:none;opacity:0}
+.strip button:focus-visible .icon+span,.strip button:active .icon+span{opacity:1}@media(hover:hover){.strip button:hover .icon+span{opacity:1}}
 
 /* steering: a turned knob on an engraved rail. --r turns the knob with the wheels */
 .rail{position:relative;height:104px}

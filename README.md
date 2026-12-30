@@ -25,6 +25,7 @@ The page loads its fonts from the internet.
 - `test/`: driving and browser checks, for example `node test/validate.js mx5`. The browser ones need `npm install`, and save pictures in `shots/`.
 - `tools/`: the scripts that made the models and textures. Some still use fixed `/tmp` paths, which you need to change before running them.
 - `js/menu.js`: the menu and the player's choices. `js/main.js` runs the game itself.
+- `js/icons.js`: the icon set. An element with `data-icon` gets its icon, and a driving button shows its word under the pointer. `node test/icons.js` checks and pictures them.
 - `js/figure.js` holds the spectators' proportions, joints and movements, and `js/people.js` puts them round the track. `node tools/people/studio.js` draws them, tries other proportions and poses beside the present ones, and saves the changes; it is not part of the game. `node test/people.js` checks them against measured people.
 - `js/guide.js`: directions. It finds the way to a place by road, then over open land as far as the car can climb, and draws the line on the road. `js/pointer.js` works out which place a click in the picture means, and shows its menu. `node test/guide.js` drives to places on every track.
 - `js/atlas.js`: the large map. `js/airdrop.js` puts the car in the air above a place on it, and the physics does the rest. `node test/airdrop.js` drops every car, and `node test/atlas.js` tries the map in a browser.
