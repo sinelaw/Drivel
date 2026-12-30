@@ -47,8 +47,8 @@
   js/sea.js 15862 7021
   js/dive.js 17689 6996
   js/country.js 79015 28056
-  js/figure.js 26649 9422
-  js/people.js 17307 7249
+  js/figure.js 26660 9437
+  js/people.js 16816 7053
   js/cardata.js 2666384 1346224
   js/trim.js 31202 11111
   js/interior.js 126849 42491
@@ -63,8 +63,7 @@
   js/audio.js 15134 5489
   js/dial.js 7903 2870
   js/menu.js 8890 3632
-  js/workshop.js 14512 5572
-  js/main.js 73515 26024
+  js/main.js 73049 25879
 </script>
 <script>
 /* Fetches the game's files, shows how much has really arrived, and picks up where it stopped when the connection drops. */
@@ -147,7 +146,6 @@
   <fieldset id="tracks" data-in="track"><legend>Track</legend></fieldset>
   <p id="tnote" data-in="track"></p>
   <button id="anew" data-in="track" class="quiet" hidden>Start somewhere new</button>
-  <button id="spectators" data-in="track" class="quiet">Spectator workshop</button>
   <fieldset id="drives" data-in="race"><legend>Mode</legend>
     <label class="plate"><input type="radio" name="drives" id="drives-rove" value="rove"><b>Roving</b></label>
     <label class="plate"><input type="radio" name="drives" id="drives-race" value="race"><b>Racing</b></label>
@@ -183,18 +181,6 @@
     <dl id="kkeys"><dt>W A S D or arrows</dt><dd>Drive. Tap to steer a little, hold to turn hard. Hold brake when stopped to reverse</dd><dt>Space</dt><dd>Handbrake</dd><dt>Q, E</dt><dd>Shift down, up (manual gears)</dd><dt>C</dt><dd>Camera: chase, driver, bonnet, trackside</dd><dt>T</dt><dd>Tyre telemetry</dd><dt>L</dt><dd>Suggested line</dd><dt>O</dt><dd>Autopilot</dd><dt>Comma, full stop</dt><dd>Autopilot slower, faster. The red part is too fast for the bends</dd><dt>R</dt><dd>Reset: back to the road</dd><dt>Backspace</dt><dd>In a race, turns back time by 2 seconds. Hold it to go farther</dd><dt>P or Esc</dt><dd>Pause. From there you can also leave a race</dd><dt>Brake + throttle at a stop</dt><dd>Launch control: release the brake to go</dd><dt>Gamepad</dt><dd>Left stick, triggers, bumpers to shift, left face button to rewind a race</dd></dl>
   </details>
 </main>
-<!-- the spectator workshop: a person on the left, or on top, and what can be changed about them beside it -->
-<section id="crowd" role="dialog" aria-modal="true" aria-labelledby="ctitle" hidden>
-  <div id="croom"><div id="cstage" tabindex="0" role="img" aria-label="The spectator. Drag sideways to turn round"></div><p id="cnote" hidden>This browser has no more 3D graphics to give, so the spectator can't be shown.</p>
-    <div id="cpick"><button id="cprev" class="round" aria-label="Previous spectator"><svg viewBox="0 0 22 22"><path d="M14 4l-7 7 7 7"/></svg></button><p id="cwho" aria-live="polite"></p><button id="cnext" class="round" aria-label="Next spectator"><svg viewBox="0 0 22 22"><path d="M8 4l7 7-7 7"/></svg></button></div></div>
-  <div id="cside"><header><h2 id="ctitle">Spectators</h2><button id="cdone" class="start">Done</button></header>
-    <nav id="ctabs" class="tabs" aria-label="Workshop sections"><button data-tab="body">Body<span>Proportions</span></button><button data-tab="move">Movement<span>From one pose to another</span></button></nav>
-    <div id="cpanel">
-      <div id="cbody"><label class="switch"><span id="cevery"></span><input type="checkbox" id="ceveryone"></label><div id="cshares"></div><button id="cusual" class="quiet">Back to normal</button></div>
-      <div id="cmove" hidden><div id="cmoves" role="radiogroup" aria-label="Movement"></div><label class="switch">Play the movement<input type="checkbox" id="cplay" checked></label><div id="cpace"></div>
-        <div id="cends" role="radiogroup" aria-label="Which of the two poses"></div><div id="cparts" role="radiogroup" aria-label="Part of the body"></div><label id="calike-row" class="switch">Left and right alike<input type="checkbox" id="calike" checked></label><div id="cangles"></div><button id="cback" class="quiet">Back to normal</button></div>
-    </div></div>
-</section>
 <p id="leaving" role="status" hidden>Press back again to leave the game</p>
 </body>
 </html>
