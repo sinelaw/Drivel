@@ -13,7 +13,7 @@
      heavy: its weight against that of living wood. leaf: what flies off it. */
   /** type Sort = { r: Number, wide: Number, hard: Number, heavy: Number, leaf: String } */
   const sort = (r, wide, hard, leaf, heavy = 1) => ({ r, wide, hard, heavy, leaf });
-  const TREES = [sort(.0125, .20, 1, 'needle'), sort(.0125, .14, 1, 'needle'), sort(.0125, .22, 1, 'needle'), sort(.0125, .185, 0.87, 'needle'), sort(.0122, .17, 1.07, 'needle'), sort(.0122, .20, 1.07, 'needle'), sort(.0125, .145, 1, 'gold'), sort(.0095, .20, 1, 'gold'), sort(.0125, .185, 1.13, 'leaf'), sort(.0125, .135, 1.13, 'leaf'), sort(.0135, .22, 1.13, 'leaf'), sort(.0140, .215, 1, 'needle'), sort(.0140, .205, 1, 'needle'), sort(.0145, .08, 0.3, 'bare', .7)];
+  const TREES = [sort(.0078, .20, 1, 'needle'), sort(.0078, .14, 1, 'needle'), sort(.0078, .22, 1, 'needle'), sort(.0078, .185, 0.87, 'needle'), sort(.0078, .17, 1.07, 'needle'), sort(.0078, .20, 1.07, 'needle'), sort(.0084, .145, 1, 'gold'), sort(.0064, .20, 1, 'gold'), sort(.0084, .185, 1.13, 'leaf'), sort(.0084, .135, 1.13, 'leaf'), sort(.0092, .22, 1.13, 'leaf'), sort(.0140, .215, 1, 'needle'), sort(.0140, .205, 1, 'needle'), sort(.0145, .08, 0.3, 'bare', .7)];
   const YOUNG = [[10, 2], [11, 0], [12, 6], [13, 9], [15, 4]], UNDER = Array.from({ length: 16 }, (_, k) => k < 3 ? 'leaf' : k === 6 || k === 7 || k === 14 ? 'gold' : k === 8 || k === 9 ? 'needle' : 'leaf');
   const COAST = [sort(.0125, .24, 0.67, 'palm'), sort(.0100, .18, 0.67, 'palm'), sort(.0230, .27, 0.53, 'palm'), sort(.0119, .13, 0.67, 'palm'), sort(.0106, .19, 0.67, 'palm'), sort(.0300, .30, 0.1, 'palm'), sort(.036, .11, 0.05, 'cactus', 1.7), sort(.042, .09, 0.05, 'cactus', 1.7), sort(.034, .12, 0.05, 'cactus', 1.7), null, null, sort(.024, .16, 0.23, 'bare', .6), sort(.024, .14, 0.23, 'bare', .6)];
 
@@ -22,8 +22,9 @@
     constructor(what, x, y, z, size, of) { this.what = what; this.x = x; this.y = y; this.z = z; this.size = size; this.sort = of; this.b = [0, 1, 1, 1]; this.drawn = ''; this.gone = false; this.seen = true; this.sunk = 0; this.stone = null; this.reach = 0; this.show = _ => { }; }
     stand(on) { this.gone = !on; if (this.seen !== on) { this.seen = on; this.show(on); } }
     get r() { const s = this.sort; return s ? s.r * this.size * this.b[1] : 0; }
-    /* The push that breaks it, in newtons. Measured on fir trees that rocks were rolled into, a trunk of D centimetres takes about 39 D^2.31 joules to break (Dorren and Berger, 2006): 20 cm stops a small car
-       at 30 km/h, 35 cm at 60. Those joules go into the nose of the car as it is crushed against the trunk, so the push that it has reached by then tells when */
+    /* The push that breaks it, in newtons. Fir trees that rolling rocks broke took up to 38.7 D^2.31 joules, for a trunk of D centimetres (Dorren and Berger, Tree Physiology 26, 2006). Those joules go into
+       the nose of the car as it is crushed against the trunk, so the push that it has reached by then tells when. Cars that were towed into wooden poles say the same: at 45 to 49 km/h, poles of 23 and 30 cm
+       broke and one of 24 cm held (Atlantic City, 2003), and here trunks like those break at 38 to 52 km/h. The work it takes to tear the wood alone is far less. */
     get strength() { const s = this.sort; return s ? sqrt(3 * CRUSH * 38.7 * (200 * this.r) ** 2.31 * s.hard) : 0; }
     get key() { return `${round(this.x * 20)},${round(this.y * 20)}`; }
   }
