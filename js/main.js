@@ -166,10 +166,43 @@ function play(renderer) {
   function pointAt(x, y) {
     if (mode !== 'drive' || winding) return; if (spot.open) { spot.close(); return; } const land = world.land, sea = world.water ? 0 : null, own = model.group;
     const hit = eye.look(scene, camera, x, y, innerWidth, innerHeight, () => { const d = dive, off = [...world.unseen(), own, world.line, world.trail.mesh, ...(d ? d.meshes : [])].filter(o => o.visible); for (const o of off) o.visible = false; return () => { for (const o of off) o.visible = true; }; }, sea); if (!hit) { spot.show(x, y, 'Sky', 'Click on the land to get directions.', []); return; }
-    const to = Guide.describe(T, { x: hit.x + T.O[0], y: T.O[1] - hit.z, z: hit.y }, land ? (x, y) => land(x, y) : null), busy = !!guide, r = race, racing = !!r && r.phase !== 'done'; if (!busy) wanted = some(to);
-    spot.show(x, y, to.name, [to.near ? 'Near ' + to.near : '', `${far(hypot(to.x - car.p[0], to.y - car.p[1]))} away`, to.z > 1 && T.endless ? `${height(to.z)} high` : ''].filter(q => q).join(', ') + (racing ? '. No directions during a race.' : ''), [{ text: 'Directions', main: true, off: racing, act: () => leadTo(to, false) }, { text: 'Drive me there', off: racing, act: () => leadTo(to, true) }, ...(busy ? [{ text: 'End directions', act: endGuide }] : [])]);
+    const to = Guide.describe(T, { x: hit.x + T.O[0], y: T.O[1] - hit.z, z: hit.y }, land ? (x, y) => land(x, y) : null), r = race, racing = !!r && r.phase !== 'done'; if (!guide) wanted = some(to);
+    spot.show(x, y, to.name, about(to) + (racing ? '. No directions during a race.' : ''), ways(to, racing));
   }
+  const about = to => [to.near ? 'Near ' + to.near : '', `${far(hypot(to.x - car.p[0], to.y - car.p[1]))} away`, to.z > 1 && T.endless ? `${height(to.z)} high` : ''].filter(q => q).join(', ');
+  const ways = (to, racing) => [{ text: 'Directions', main: true, off: racing, act: () => { closeMap(); leadTo(to, false); } }, { text: 'Drive me there', off: racing, act: () => { closeMap(); leadTo(to, true); } }, ...(guide ? [{ text: 'End directions', act: () => { endGuide(); atlas.touch(); } }] : [])];
   Pointer.clicks($('view'), pointAt); $('wend').addEventListener('pointerdown', e => e.preventDefault()); $('wend').onclick = () => { endGuide(); $('view').focus({ preventScroll: true }); };
+
+  /* ---- the large map, which opens with a click on the small one. atlas.js draws it, and airdrop.js puts the car down at a place on it. Time stands still while it is open ----
+     pick: the place that was pointed at on it */
+  const atlas = new Atlas($('atlas')), sure = $('sure'); let mapOpen = false, pick = none();
+  const marked = () => { const r = race, c = r ? r.course : null, g = guide, to = g ? g.to : null; return { car, others: views.map(o => o.car.p), route: led(), at: g ? g.m : 0, course: r && c ? { line: c, from: r.index(r.start), to: r.index(r.end) } : null, to, pick }; };
+  function openMap() { if (mode !== 'drive' || winding || mapOpen) return; spot.close(); mapOpen = true; pick = null; keys.clear(); fresh.clear(); lifted.clear(); letGo(); backing = false; const S = sound; if (S) S.update(car, 0, false, 0, false, 0); $('large').hidden = false; atlas.open(T, world, car.p[0], car.p[1]); measure(); $('mclose').focus({ preventScroll: true }); }
+  function closeMap() { if (!mapOpen) return; mapOpen = false; spot.close(); if (sure.open) sure.close(); pick = null; atlas.close(); $('large').hidden = true; sheetAt = null; frames = 0; $('view').focus({ preventScroll: true }); }
+  /* the scale under the map, and which way it can still go */
+  const measure = () => { const q = Atlas.scale(atlas.grain * 120, opt.mph); $('mbar').style.width = `${(q.m / atlas.grain).toFixed(1)}px`; $('mscale').textContent = q.text; $('mnear').disabled = atlas.finest; $('mfar').disabled = atlas.widest; };
+  const zoomMap = d => { if (sure.open) return; spot.close(); pick = null; if (atlas.zoom(d)) measure(); };
+  function mapTick() { if (pick && !spot.open && !sure.open) { pick = null; atlas.touch(); } atlas.tick(10, marked); }
+  function pointOnMap(px, py) {
+    if (spot.open) { spot.close(); return; } const b = $('atlas').getBoundingClientRect(), [x, y] = atlas.from(px - b.left, py - b.top), land = world.land, r = race, racing = !!r && r.phase !== 'done';
+    const to = Guide.describe(T, { x, y, z: land ? land(x, y).z : 0 }, land ? (x, y) => land(x, y) : null, min(220, atlas.grain * 18)); pick = some(to); atlas.touch();
+    spot.show(px, py, to.name, about(to) + (racing ? '. Not during a race.' : ''), [...ways(to, racing), { text: 'Drop me here', off: racing, act: () => askDrop(to) }]);
+  }
+  /* The question before an airdrop, with what the driver should know about the place */
+  function askDrop(to) {
+    const at = Airdrop.landing(T, car, to), name = to.name + (to.near ? ` near ${to.near}` : ''); pick = some({ ...to, x: at.x, y: at.y }); atlas.touch();
+    $('swhere').textContent = `${name}, ${far(hypot(at.x - car.p[0], at.y - car.p[1]))} from here. Your car is let go ${opt.mph ? '11 ft' : '3.5 m'} above the ${at.kind === 'sea' ? 'water' : 'ground'} and falls the rest of the way.`;
+    const warn = at.kind === 'sea' ? 'This is open water. The car will float for a while and then sink.' : at.short > 25 ? `Cars can only land on the track here, so you come down at its nearest point, ${far(at.short)} from the place you chose.` : at.slope > Airdrop.STEEP ? 'It is very steep there. The car may slide or roll over.' : ''; $('swarn').textContent = warn; $('swarn').hidden = !warn;
+    $('syes').onclick = () => { sure.close(); closeMap(); airdrop(at); }; sure.showModal(); $('syes').focus();
+  }
+  $('sno').onclick = () => sure.close();
+  function airdrop(at) {
+    const g = guide, to = g ? g.to : null, was = pilot, field = others, net = T.net; endGuide(); if (race) callOff(); body.wake(); Airdrop.drop(T, car, at); if (pilot && at.kind !== 'road') { pilot = false; applyAids(); } parked = !pilot;          // the autopilot only knows roads. A player's car stands on its brakes until they drive on
+    car.in.throttle = car.in.brake = car.in.steer = car.in.handbrake = 0; T.locate(car.p[0], car.p[1], 11, L, car.p[2]); newLap(true); lap.valid = false; lap.prev = L.s; acc = 0; fall = loose = down = stuck = astray = idle = 0; fainted = struck = false; drift.run = 0; trip.wet = 0; trip.sunk = false; camInit = false; marks.last.fill(null); driver.find(false);
+    if (net) { world.recentre(car.p); world.settle(v3of(car.p), low ? 1800 : 2500); } if (field) field.join(); if (to && hypot(to.x - at.x, to.y - at.y) > 60) leadTo(to, pilot); say(was && !pilot ? 'Airdrop! You have control' : 'Airdrop!', 1.6); remember();
+  }
+  Pointer.clicks($('map'), openMap); Pointer.clicks($('atlas'), pointOnMap); $('mclose').onclick = closeMap; $('mnear').onclick = () => zoomMap(-1); $('mfar').onclick = () => zoomMap(1);
+  $('large').addEventListener('wheel', e => { if (abs(e.deltaY) > 20) zoomMap(e.deltaY > 0 ? 1 : -1); }, { passive: true });
 
   /* another circuit. The last one is thrown away first, so a phone never holds two. */
   function build(seed = newSeed(), going = false) {
@@ -193,13 +226,13 @@ function play(renderer) {
     const fresh = mode === 'menu'; keys.clear(); mode = 'drive'; pilot = auto; if (low) pictures.drop(); document.body.classList.remove('menu'); $('hud').hidden = false; $('touch').hidden = !touch.ui; $('tup').hidden = $('tdown').hidden = opt.auto; $('tele').hidden = !opt.tele; car.in.throttle = car.in.brake = 0; if (auto) { driver.find(false); }
     awake(true); frames = slow = 0; applyAids(); if (opt.sound && !sound) try { sound = new Sound(car.spec); } catch (e) { sound = null; } const S = sound; if (S) S.ctx.resume(); $('view').focus(); if (onGrid()) say(auto ? 'Autopilot is racing. Take over when you like.' : 'Wait for the lights', 3); else if (fresh) say(auto ? touch.ui ? 'Autopilot is driving. Steer or use the pedals to take over.' : 'Autopilot is driving. Press O to take over.' : touch.ui ? 'Slide your left thumb to steer' : T.endless ? 'W or ↑ to go. The roads never end.' : 'W or ↑ to go. Your lap starts at the line.', 3.5);
   }
-  function pause() { if (mode !== 'drive') return; backing = false; unwind(); mode = 'pause'; awake(false); $('grey').hidden = $('dark').hidden = true; shownLoss = -1; letGo(); document.body.classList.add('menu'); $('hud').hidden = $('touch').hidden = true; invite(); remember(); const S = sound; if (S) S.update(car, 0, false, 0, false, 0); showLine(); spot.close(); syncMenu(); $('drive').focus(); }
+  function pause() { if (mode !== 'drive') return; closeMap(); backing = false; unwind(); mode = 'pause'; awake(false); $('grey').hidden = $('dark').hidden = true; shownLoss = -1; letGo(); document.body.classList.add('menu'); $('hud').hidden = $('touch').hidden = true; invite(); remember(); const S = sound; if (S) S.update(car, 0, false, 0, false, 0); showLine(); spot.close(); syncMenu(); $('drive').focus(); }
   /* The back button pauses the drive instead of leaving. From the menu, a first press only warns and the next one leaves.
      It works by keeping two extra steps in the page's history. Browsers only respect steps added after a touch or a key, so they are topped up then. */
   { const depth = () => history.state?.guard | 0; let t = 0;
     const arm = () => { for (let d = depth(); d < 2; d++) history.pushState({ guard: d + 1 }, ''); $('leaving').hidden = true; };
     for (const n of ['click', 'pointerup', 'touchend', 'keydown']) addEventListener(n, arm, true);
-    addEventListener('popstate', () => { if (mode === 'drive') { pause(); return; } if (depth()) { history.back(); return; } $('leaving').hidden = false; clearTimeout(t); t = setTimeout(() => { $('leaving').hidden = true; }, 4000); }); }
+    addEventListener('popstate', () => { if (mode === 'drive') { if (mapOpen) closeMap(); else pause(); return; } if (depth()) { history.back(); return; } $('leaving').hidden = false; clearTimeout(t); t = setTimeout(() => { $('leaving').hidden = true; }, 4000); }); }
   /* keep the screen on while driving, where the browser allows it */
   let lock = none(); const awake = on => { if (!on) { const had = lock; if (had) had.then(l => { if (l) l.release(); }).catch(() => { }); lock = null; } else if (!lock) try { { const w = navigator.wakeLock; if (w) lock = some(w.request('screen').then(l => some(l)).catch(() => none())); } } catch (e) { } };
   let msgT = 0; const say = (t, s = 2) => { $('msg').textContent = t; $('msg').classList.add('on'); msgT = s; };
@@ -213,10 +246,11 @@ function play(renderer) {
   /* input */
   const nextCamera = () => { opt.cam = (opt.cam + 1) % 4; saveKept('opt', opt); camInit = false; say(['Chase', 'Driver', 'Bonnet', 'Trackside'][opt.cam], 0.9); };
   /** const once: Dict<() => Undefined> */
-  const once = { KeyC: nextCamera, KeyT: () => { opt.tele = !opt.tele; $('tele').hidden = !opt.tele; saveKept('opt', opt); }, KeyL: () => { opt.line = !opt.line; applyAids(); saveKept('opt', opt); }, KeyO: () => { pilot = !pilot; drift.run = drift.total = 0; applyAids(); if (pilot) driver.find(false); car.in.throttle = car.in.brake = 0; say(pilot ? 'Autopilot on' : 'You have control', 1.2); }, Comma: () => nudge(-0.1), Period: () => nudge(0.1), KeyR: () => reset(false), KeyP: pause, Escape: () => { if (spot.open) spot.close(); else pause(); }, KeyQ: () => man(-1), KeyE: () => man(1) };
+  const once = { KeyC: nextCamera, KeyT: () => { opt.tele = !opt.tele; $('tele').hidden = !opt.tele; saveKept('opt', opt); }, KeyL: () => { opt.line = !opt.line; applyAids(); saveKept('opt', opt); }, KeyO: () => { pilot = !pilot; drift.run = drift.total = 0; applyAids(); if (pilot) driver.find(false); car.in.throttle = car.in.brake = 0; say(pilot ? 'Autopilot on' : 'You have control', 1.2); }, Comma: () => nudge(-0.1), Period: () => nudge(0.1), KeyR: () => reset(false), KeyM: () => openMap(), KeyP: pause, Escape: () => { if (spot.open) spot.close(); else pause(); }, KeyQ: () => man(-1), KeyE: () => man(1) };
   const nudge = d => { if (pilot) setPace(pace() + d); };
   const man = d => { if (!car.aids.auto) car.shift(car.gear + d); };
-  addEventListener('keydown', e => { if (e.ctrlKey || e.metaKey || e.altKey) return; if (mode !== 'drive') { if (mode === 'pause' && (e.code === 'KeyP' || e.code === 'Escape')) start(pilot); return; } if (/^(Arrow|Space|Backspace)/.test(e.code)) e.preventDefault(); if (e.code === 'Backspace') { if (!e.repeat) { backing = true; rewind(); } return; } const act = once[e.code]; if (!e.repeat && act) act(); if (!e.repeat) fresh.add(e.code); lifted.delete(e.code); keys.add(e.code); });
+  const mapKey = e => { if (e.code === 'Escape' && spot.open) spot.close(); else if (e.code === 'Escape' || e.code === 'KeyM' && !e.repeat) closeMap(); else if (e.key === '+' || e.key === '=') zoomMap(-1); else if (e.key === '-') zoomMap(1); };
+  addEventListener('keydown', e => { if (e.ctrlKey || e.metaKey || e.altKey) return; if (mode !== 'drive') { if (mode === 'pause' && (e.code === 'KeyP' || e.code === 'Escape')) start(pilot); return; } if (mapOpen) { if (!sure.open) mapKey(e); return; } if (/^(Arrow|Space|Backspace)/.test(e.code)) e.preventDefault(); if (e.code === 'Backspace') { if (!e.repeat) { backing = true; rewind(); } return; } const act = once[e.code]; if (!e.repeat && act) act(); if (!e.repeat) fresh.add(e.code); lifted.delete(e.code); keys.add(e.code); });
   /* A tap that is over before the next picture still counts, for one picture. */
   addEventListener('keyup', e => { if (e.code === 'Backspace') backing = false; if (fresh.has(e.code)) lifted.add(e.code); else keys.delete(e.code); }); addEventListener('blur', () => { backing = false; keys.clear(); fresh.clear(); lifted.clear(); letGo(); }); document.addEventListener('visibilitychange', () => { if (document.hidden) pause(); });
   /* Buttons act when the finger lands: browsers drop the click event while another finger is held down. */
@@ -382,9 +416,8 @@ function play(renderer) {
   const sheet = document.createElement('canvas'), MK = 0.17, MS = 640; let sheetAt /*: Sheet | Null */ = null;
   /** function drawSheet() => Sheet | Null */
   function drawSheet() {
-    const net = T.net, r0 = race; if (!net) return null; const at = { x: car.p[0], y: car.p[1], n: net.runs.size }, o = [at.x, at.y], g = pen(sheet), far = MS / 2 / MK; sheet.width = sheet.height = MS; g.lineJoin = g.lineCap = 'round'; const P = [[], [], []];
-    for (const r of net.runs) { if (r.kind || r.box[0] > o[0] + far || r.box[2] < o[0] - far || r.box[1] > o[1] + far || r.box[3] < o[1] - far) continue; P[r.cls].push(r); }
-    for (const back of [1, 0]) for (const c of [2, 1, 0]) { g.beginPath(); for (const r of P[c]) for (let i = r.i0, first = true; ; i = min(r.i1, i + 6)) { const x = MS / 2 + (T.x[i] - o[0]) * MK, y = MS / 2 - (T.y[i] - o[1]) * MK; if (first) g.moveTo(x, y); else g.lineTo(x, y); first = false; if (i === r.i1) break; } g.setLineDash(!back && c === 2 ? [7, 6] : []); g.lineWidth = [5, 3.4, 2.6][c] + (back ? 5 : 0); g.strokeStyle = back ? '#0006' : C(c === 0 ? 'ivory' : c === 1 ? 'sage' : 'copper'); g.stroke(); }
+    const net = T.net, r0 = race; if (!net) return null; const at = { x: car.p[0], y: car.p[1], n: net.runs.size }, o = [at.x, at.y], g = pen(sheet); sheet.width = sheet.height = MS;
+    Atlas.roads(g, T, at.x, at.y, MS, MK, [5, 3.4, 2.6], 5, [7, 6]);
     /* the course of a race, or the way to a place */
     const c = r0 && r0.course, w = led(), trace = (l, a, b, colour) => { g.setLineDash([]); g.beginPath(); for (let m = a; m <= b; m++) g.lineTo(MS / 2 + (l.x[m] - o[0]) * MK, MS / 2 - (l.y[m] - o[1]) * MK); g.lineWidth = 5; g.strokeStyle = colour; g.stroke(); }; if (r0 && c) trace(c, r0.index(r0.start), r0.index(r0.end), C('garnet-lit')); else if (w && !w.loop) trace(w.line, 0, w.end, WAY);
     return at;
@@ -430,6 +463,7 @@ function play(renderer) {
   const unseen = () => { const h = puffs.mat.uniforms.h, was = h.value, crowd = people, sea = dive, off = [...world.unseen(), ...(crowd ? [crowd.group] : []), ...(sea ? sea.meshes : [])].filter(o => o.visible); for (const o of off) o.visible = false; world.flat(true); h.value = 200; return () => { for (const o of off) o.visible = true; world.flat(false); h.value = was; }; };
   const ahead = new THREE.Vector3(); let prev = 0, slow = 0, frames = 0, took = 0, first = 0, tried = false, beat = false, gone = none();
   function render(dt) {
+    if (mapOpen) { mapTick(); return; }
     const S = sound, sea = dive, crowd = people;
     if (T.endless && world.recentre(car.p)) camInit = camInit && opt.cam !== 3;
     if (mode === 'drive') { advance(dt); if (!winding) effects(dt); } pose(); cameraTick(dt); if (mode !== 'drive') { pictures.tick(dt, orbit); climate.tick(dt, car.p); } skyTick(dt); if (sea) sink(sea, dt);
@@ -447,7 +481,7 @@ function play(renderer) {
   const trouble = (what, where) => { if (told) return; told = true; const note = document.createElement('div'); note.id = 'trouble'; note.setAttribute('role', 'alert'); const at = where.match(/[\w.-]+\.js[^\s:]*:\d+:\d+/), b = document.createElement('button'); b.textContent = 'Reload the game'; b.onclick = () => location.reload(); note.append(document.createTextNode(`The game stopped because of an error. Please send a screenshot of this: ${what}${at ? ` (${at[0].replace(/\?[^:]*/, '')})` : ''}`), b); document.body.append(note); };
   function frame(t) {
     requestAnimationFrame(frame); if (gone) return; const raw = (t - prev) / 1000, dt = min(0.05, raw); if (raw < 0.0005) return; prev = t; try { render(dt); fails = 0; } catch (e) { if (++fails > 2) { console.error(e); if (e instanceof Error) trouble(e.message, e.stack); else trouble(`${e}`, ''); }; return; }      // the menu runs at the full rate too: its camera never stops turning, and skipped pictures show
-    if (mode !== 'drive' || ++frames < 30) return; took += (min(raw, 0.1) - took) * (frames === 30 ? 1 : 0.04); slow = clamp(slow + (raw > 0.024 ? 1 : -0.6), 0, 60); if (slow < 60 || tried) return;
+    if (mode !== 'drive' || mapOpen || ++frames < 30) return; took += (min(raw, 0.1) - took) * (frames === 30 ? 1 : 0.04); slow = clamp(slow + (raw > 0.024 ? 1 : -0.6), 0, 60); if (slow < 60 || tried) return;
     /* Too slow: give something up. If giving up everything did not help, the picture is not what holds the frames back (a phone saving power stops at 30 a second), so take it all back. */
     slow = frames = 0; if (level === 0) first = took; if (level < lowest) level++; else { tried = true; if (first && took > first * 0.92) level = 0; } saveKept('level', level); applyFx();
   }
@@ -478,8 +512,8 @@ function play(renderer) {
   $('view').addEventListener('webglcontextrestored', () => { const g = gone, d = g ? g.d : null; gone = null; Forest.forget(); People.forget(); if (d && d.seed) build(d.seed, true); else build(newSeed(), !!d); if (d) restore(d); else invite(); });
   /* the first start: the track and the car are there already */
   applyFx(); try { begin(!!again); moveIn(!!again); if (again) restore(again); } catch (e) { if (!again) throw e; lost(e); }
-  $('drive').disabled = $('watch').disabled = false; invite(); addEventListener('resize', resize); if (typeof __manual === 'undefined') requestAnimationFrame(frame);
-  const sim = { get guide() { return guide; }, nav: dt => { if (led()) leadOn(dt); showWay(dt); }, leadTo, pointAt, get others() { return others; }, get race() { return race; }, setRace, rewind, get winding() { return winding; }, get still() { return still; }, get views() { return views; }, pictures, get dive() { return dive; }, climate, plan, keep, remember, weather(k) { opt.weather = k; climate.change(k); world.sky.set(climate); forecast(); plan(); }, get driver() { return driver; }, get world() { return world; }, build, restore, render, ghost, get people() { return people; }, count() { const i = renderer.info; i.autoReset = false; i.reset(); glare.draw(scene, camera, world.sky); i.autoReset = true; return [i.render.calls, i.render.triangles]; }, get gl() { return glare; }, get W() { return world.W; }, get sc() { return scene; }, look(...a) { camera.clearViewOffset(); camera.up.set(0, 1, 0); camera.position.copy(v3(a[0], a[1], a[2])); camera.lookAt(v3(a[3], a[4], a[5])); camera.fov = a[6] || 50; camera.updateProjectionMatrix(); world.tick(camera.position, 0, footprint()); const p = people; if (p) p.tick(camera, v3of(car.p), .2); glare.draw(scene, camera, world.sky); }, quick: dt => { advance(dt); effects(dt); cameraTick(dt); }, start, opt, once, keys, loadTrack, soaked, drift, reset, get cam() { return camera; }, get car() { return car; }, get model() { return model; }, get lap() { return lap; }, get T() { return T; }, get mode() { return mode; }, get info() { return renderer.info.render; }, turn(v) { orbit = v; }, pilot(v) { pilot = v; atWheel(); if (v) driver.find(false); }, body, place(s) { body.wake(); T.place(car, s); camInit = false; driver.find(false); } };
+  $('drive').disabled = $('watch').disabled = false; invite(); addEventListener('resize', () => { resize(); if (mapOpen) { spot.close(); atlas.fit(); measure(); } }); if (typeof __manual === 'undefined') requestAnimationFrame(frame);
+  const sim = { get guide() { return guide; }, nav: dt => { if (led()) leadOn(dt); showWay(dt); }, leadTo, pointAt, atlas, openMap, closeMap, pointOnMap, get mapOpen() { return mapOpen; }, get others() { return others; }, get race() { return race; }, setRace, rewind, get winding() { return winding; }, get still() { return still; }, get views() { return views; }, pictures, get dive() { return dive; }, climate, plan, keep, remember, weather(k) { opt.weather = k; climate.change(k); world.sky.set(climate); forecast(); plan(); }, get driver() { return driver; }, get world() { return world; }, build, restore, render, ghost, get people() { return people; }, count() { const i = renderer.info; i.autoReset = false; i.reset(); glare.draw(scene, camera, world.sky); i.autoReset = true; return [i.render.calls, i.render.triangles]; }, get gl() { return glare; }, get W() { return world.W; }, get sc() { return scene; }, look(...a) { camera.clearViewOffset(); camera.up.set(0, 1, 0); camera.position.copy(v3(a[0], a[1], a[2])); camera.lookAt(v3(a[3], a[4], a[5])); camera.fov = a[6] || 50; camera.updateProjectionMatrix(); world.tick(camera.position, 0, footprint()); const p = people; if (p) p.tick(camera, v3of(car.p), .2); glare.draw(scene, camera, world.sky); }, quick: dt => { advance(dt); effects(dt); cameraTick(dt); }, start, opt, once, keys, loadTrack, soaked, drift, reset, get cam() { return camera; }, get car() { return car; }, get model() { return model; }, get lap() { return lap; }, get T() { return T; }, get mode() { return mode; }, get info() { return renderer.info.render; }, turn(v) { orbit = v; }, pilot(v) { pilot = v; atWheel(); if (v) driver.find(false); }, body, place(s) { body.wake(); T.place(car, s); camInit = false; driver.find(false); } };
   Object.assign(window, { sim }); return { keep: () => mode !== 'menu' ? some(keep()) : none(), restore };
 }
 
