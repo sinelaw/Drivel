@@ -269,7 +269,7 @@
     const goes = r => r.end ? sure(r.l.a, r.l.b) : r.l.dir ? sure(r.l.a, r.l.b + 1) : sure(r.l.a + 1, r.l.b);                 // the site a road leads to
 
     /* ---- where a point is: the run it belongs to, how far along and how far to the left ---- */
-    let hint = new Int32Array(13).fill(-1); const loc = spot();
+    let hint = new Int32Array(15).fill(-1); const loc = spot();
     const nearest = (x, y) => {
       let b = 1e12, i = -1; const p0 = floor(x / CELL), q0 = floor(y / CELL);
       for (let ring = 1; ring < 40 && i < 0; ring = ring < 3 ? ring + 2 : ring * 2) for (let p = p0 - ring; p <= p0 + ring; p++) for (let q = q0 - ring; q <= q0 + ring; q++) { const L = cells.get(key(p, q)); if (L) for (let n = 0; n < L.length; n++) { const j = L[n]; if (net.ty8[j]) continue; const r = (x - T.x[j]) ** 2 + (y - T.y[j]) ** 2; if (r < b) { b = r; i = j; } } }
@@ -347,7 +347,7 @@
     /* Every car on the road has a seat of its own: the track remembers there where each of its corners was last found, and the way its driver means to go. The player's is 0, and it is the one in use unless a car is just being seen to. */
     let bound /*: Choice[] */ = [], went /*: Choice[] */ = [];          // the turnings this one has been told to take, and those its line takes
     let seat = 0, route /*: Line | Null */ = null, planning /*: { turns: Turn[], ends: Boolean } | Null */ = null; const newSeat = (hint, line) => { let tip /*: Tip | Null */ = null, route /*: Line | Null */ = null; const bound /*: Choice[] */ = [], went /*: Choice[] */ = []; return { hint, line, tip, turns: 1, route, pace: none(), bound, went }; }, seats = [newSeat(hint, line)];
-    const sit = k => { if (k === seat) return; const o = seats[seat], n = seats[k] ||= newSeat(new Int32Array(13).fill(-1), newLine()); o.line = line; o.route = route; o.tip = tip; o.turns = turns; o.bound = bound; o.went = went; o.pace = T.pace; seat = k; bound = n.bound; went = n.went; hint = n.hint; line = T.line = n.line; tip = n.tip; turns = n.turns; route = n.route; T.pace = n.pace; };
+    const sit = k => { if (k === seat) return; const o = seats[seat], n = seats[k] ||= newSeat(new Int32Array(15).fill(-1), newLine()); o.line = line; o.route = route; o.tip = tip; o.turns = turns; o.bound = bound; o.went = went; o.pace = T.pace; seat = k; bound = n.bound; went = n.went; hint = n.hint; line = T.line = n.line; tip = n.tip; turns = n.turns; route = n.route; T.pace = n.pace; };
     const put = (x, y, z, mu) => { const m = line.M; if (m && hypot(x - line.x[m - 1], y - line.y[m - 1]) < 1.2) return; line.x.push(x); line.y.push(y); line.z.push(z); line.mu.push(mu); line.off.push(0); line.k.push(0); line.seg.push(4); line.M++; };
     const onLane = (r, i, w) => { const o = (-T.hw[i] * 0.48 + clamp(T.sm[i] * w * 55, -0.9, T.hw[i] * 0.3)) * w; put(T.x[i] - T.ty[i] * o, T.y[i] + T.tx[i] * o, T.z[i] + T.bank[i] * o, r.cls === 2 ? 0.62 : 1); };
     /* Everyone goes the way the first of them took, so that a field of cars stays together. When the player comes by again, a new one is chosen. */

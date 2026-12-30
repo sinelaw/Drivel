@@ -445,8 +445,8 @@
     }
 
     /* Hit a wall: solve one contact impulse with friction at a body corner. n points back towards the track. A corner that is through the wall is pushed out again at
-       walking pace or less: it is never simply put somewhere else. */
-    collide(corner, nx, ny, depth, nz = 0) {
+       walking pace or less: it is never simply put somewhere else. rub: friction of the wall */
+    collide(corner, nx, ny, depth, nz = 0, rub = 0.28) {
       const R = this.R, k0 = this.corners[corner], c = [k0[0], k0[1], corner < 4 ? -0.04 : k0[2]], v = this.v, o = this.o, I = this.I;
       const n = [R[0] * nx + R[3] * ny + R[6] * nz, R[1] * nx + R[4] * ny + R[7] * nz, R[2] * nx + R[5] * ny + R[8] * nz];
       const apply = (d, j) => {
@@ -462,7 +462,7 @@
       const out = max(min(depth * 8, 3), un < -2 ? -0.18 * un : 0); if (un >= out) return 0;
       const j = (out - un) / eff(n); apply(n, j);
       u = vel(); const k = u[0] * n[0] + u[1] * n[1] + u[2] * n[2], t = [u[0] - k * n[0], u[1] - k * n[1], 0], tl = hypot(t[0], t[1]);
-      if (tl > 0.05) { t[0] /= -tl; t[1] /= -tl; apply(t, min(0.28 * j, tl / eff(t))); }
+      if (tl > 0.05) { t[0] /= -tl; t[1] /= -tl; apply(t, min(rub * j, tl / eff(t))); }
       this.hit = max(this.hit, -un); return max(0, -un);
     }
   }

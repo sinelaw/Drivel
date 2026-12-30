@@ -24,13 +24,14 @@
   lib/three.min.js 669649 167103
   js/cars.js 26020 8432
   js/float.js 10585 4294
-  js/physics.js 39966 14830
+  js/physics.js 40003 14845
   js/body.js 2877 1301
   js/hands.js 6359 2700
   js/roadgen.js 68702 24481
-  js/track.js 42657 15586
+  js/track.js 42923 15679
   js/drifter.js 7773 3290
   js/guide.js 22705 8865
+  js/easy.js 15408 6012
   js/airdrop.js 2616 1274
   js/wear.js 21404 8515
   js/contact.js 8110 3275
@@ -64,10 +65,11 @@
   js/rain.js 9987 4243
   js/audio.js 15134 5489
   js/dial.js 7903 2870
+  js/field.js 5238 2456
   js/atlas.js 12591 4985
   js/pointer.js 5033 2350
-  js/menu.js 8890 3632
-  js/main.js 86546 30155
+  js/menu.js 8969 3651
+  js/main.js 87832 30577
 </script>
 <script>
 /* Fetches the game's files, shows how much has really arrived, and picks up where it stopped when the connection drops. */
@@ -126,7 +128,7 @@
   <div id="tools" class="strip"><button id="bcam">Camera</button><button id="bback" hidden>Rewind</button><button id="breset">Reset</button><button id="bpause">Pause</button></div>
   <canvas id="gmeter" width="288" height="176" aria-label="G-force monitor"></canvas>
   <canvas id="tele" width="440" height="400" aria-label="Tyre and grip telemetry"></canvas>
-  <div id="dash"><canvas id="dial" width="480" height="480"></canvas><canvas id="tach" width="400" height="48"></canvas><div id="nums" class="figures"><b id="gear">1</b><b id="speed">0</b><span id="unit">km/h</span></div><div id="lamps" class="tell"><i id="labs">ABS</i><i id="ltc">TC</i><i id="lesc">ESC</i><i id="lauto">Autopilot</i></div></div>
+  <div id="dash"><canvas id="dial" width="480" height="480"></canvas><canvas id="tach" width="400" height="48"></canvas><div id="nums" class="figures"><b id="gear">1</b><b id="speed">0</b><span id="unit">km/h</span></div><div id="lamps" class="tell"><i id="labs">ABS</i><i id="ltc">TC</i><i id="lesc">ESC</i><i id="lauto">Autopilot</i><i id="leasy" hidden>Easy</i></div></div>
   <div id="drift" class="figures score" hidden><b id="dnow">0</b><p><span>Best</span> <i id="dbest">0</i></p></div>
   <div id="pace" class="figures" hidden><label for="prange">Pace<b id="pword">Brisk</b></label><div class="fader"><input type="range" id="prange" min="0" max="150" step="1" value="50" aria-orientation="vertical"></div></div>
   <div id="race" class="figures score" hidden><b id="rplace">1/4</b><p id="rleft"></p><p id="rgap"></p></div>
@@ -166,6 +168,7 @@
     <div id="mates" class="row" role="radiogroup" aria-labelledby="lmates"><span id="lmates">Companions</span><label class="plate"><input type="radio" name="mates" id="mates-0" value="0"><b>0</b></label><label class="plate"><input type="radio" name="mates" id="mates-1" value="1"><b>1</b></label><label class="plate"><input type="radio" name="mates" id="mates-3" value="3"><b>3</b></label><label class="plate"><input type="radio" name="mates" id="mates-5" value="5"><b>5</b></label></div>
     <div id="rivals" class="row" role="radiogroup" aria-labelledby="lrivals"><span id="lrivals">Rivals</span><label class="plate"><input type="radio" name="rivals" id="rivals-1" value="1"><b>1</b></label><label class="plate"><input type="radio" name="rivals" id="rivals-3" value="3"><b>3</b></label><label class="plate"><input type="radio" name="rivals" id="rivals-5" value="5"><b>5</b></label></div>
     <div id="races" class="row" role="radiogroup" aria-labelledby="lraces"><span id="lraces">Distance</span><label class="plate"><input type="radio" name="races" id="races-1" value="1"><b></b></label><label class="plate"><input type="radio" name="races" id="races-2" value="2"><b></b></label><label class="plate"><input type="radio" name="races" id="races-3" value="3"><b></b></label></div>
+    <label class="switch wide"><span><svg viewBox="0 0 36 24" aria-hidden="true"><path class="walls" d="M7 3 2 21M29 3l5 18"/><path d="M12 12l1.6-4.6q.4-1.2 1.6-1.2h5.6q1.2 0 1.6 1.2L24 12M11.5 12h13q1.5 0 1.5 1.5V18H10v-4.5q0-1.5 1.5-1.5zM12 18v2.5M24 18v2.5M13 15h2M21 15h2"/></svg>Easy mode</span><input type="checkbox" id="oeasy"></label>
   </fieldset>
   <fieldset id="weathers" data-in="weather"><legend>Weather</legend></fieldset>
   <fieldset id="cars" data-in="car"><legend>Car</legend></fieldset>

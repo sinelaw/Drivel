@@ -119,8 +119,8 @@
     };
 
     /* Every car on the road has a seat of its own: the track remembers there where each of its corners was last found. The player's is 0, and it is the one in use unless a car is just being seen to. */
-    let hint = new Int32Array(13); const seats = [hint], loc = spot();
-    const seat = k => { hint = seats[k] ||= new Int32Array(13); };
+    let hint = new Int32Array(15); const seats = [hint], loc = spot();
+    const seat = k => { hint = seats[k] ||= new Int32Array(15); };
     const plain = (x, y, slot, out) => {
       let i = hint[slot], moved = 0;
       for (let k = 0; k < 60; k++) {
@@ -312,11 +312,19 @@
   const haste = p => sqrt(share(max(1, p))) * (1 + 0.2 * max(0, over(p) - 1));        // how much faster than the safe speed to take loops and jumps, much as in bends: grip goes with speed squared
   /* The speed to take a loop or a jump at, in m/s. v: a sensible one, which an easy drive keeps to. fast: a racing driver's, up to what the car still comes out of on its wheels and on the road. In the wet it leaves that alone, for the bend that follows. */
   const FASTLOOP = 50, FASTJUMP = 44, stunt = (q, p, grip) => (q.v + (q.fast - q.v) * smooth(0.6, 0.95, p) * smooth(0.45, 0.85, grip)) * haste(p);
+  /* How to turn the wheel to follow a loop, or null away from one. There "straight on" is along the ribbon, whichever way up it is. at: where the car is */
+  const FR = { u: 0, d: 0, h: 0, p: [0, 0, 0], t: [0, 0, 0], n: [0, 0, 0], l: [0, 0, 0] };
+  const ribbon = (T, c, at) => {
+    const i = at.i, ring = T.ring, q = T.loops.find(q => i >= q.a - 14 && i <= q.b + 3); if (!q) return null;
+    const on = ring && T.rib[i] ? ring.ribAt(i, c.p[0], c.p[1], c.p[2], FR) : null, t = on ? on.t : [...q.t, 0], l = on ? on.l : [...q.l, 0], d = on ? on.d : at.d, R = c.R, dot = a => R[0] * a[0] + R[3] * a[1] + R[6] * a[2], psi = atan2(dot(l), dot(t));
+    const crab = clamp(9.81 * l[2] / max(4, c.gs[2] * 9.81) * c.spec.tyre.apkF * PI / 180, -0.12, 0.12);       // on a slanted stretch it points a little uphill, or its weight would pull it down to the rail
+    return clamp(-(d * 0.035 + (psi - crab) * 0.8 + c.o[2] * 0.08) / (c.spec.steerLock * PI / 180), -1, 1);
+  };
   /* Autopilot: follows the racing line and speed profile using the same controls a player has */
   class Driver {
     style /*: { plan: () => Undefined, drive: (Number) => Undefined } | Null */ = null;          // another way to drive than along the line, see drifter.js
     slow /*: Boolean | Null */ = null;                                             // round the big jump (true) or over it, once decided
-    constructor(track, car, margin, pace = usual(track)) { this.t = track; this.c = car; this.margin = margin; this.pace = pace; this.v = track.speeds(car, margin, pace); this.m = 0; this.aside = 0; this.hold = 99; this.cap = 99; this.end = 99; this.owed = 0; this.at = spot(); this.fr = { u: 0, d: 0, h: 0, p: [0, 0, 0], t: [0, 0, 0], n: [0, 0, 0], l: [0, 0, 0] }; }
+    constructor(track, car, margin, pace = usual(track)) { this.t = track; this.c = car; this.margin = margin; this.pace = pace; this.v = track.speeds(car, margin, pace); this.m = 0; this.aside = 0; this.hold = 99; this.cap = 99; this.end = 99; this.owed = 0; this.at = spot(); }
     /* Only the target speeds change. The car gets there with its pedals. */
     setPace(p) { this.pace = p; const plan = this.t.pace; if (plan) { plan.ease = p; plan.grip = this.c.grip; plan.margin = this.margin; this.v.length = 0; this.find(true); } else this.v = this.t.speeds(this.c, this.margin, p); const s = this.style; if (s) s.plan(); }
     /* On the way to another pace: up in a couple of seconds, down slowly enough that it is no emergency stop. Returns the next step, or null when there. least: smaller steps are saved up until they make one. */
@@ -331,10 +339,8 @@
     /* along the line */
     follow(dt) {
       const l = this.t.line, c = this.c, M = l.M, T = this.t, ring = T.ring; if (T.loops.length) { T.locate(c.p[0], c.p[1], 9, this.at, c.p[2]); this.m = floor(this.at.i / 2) % M; } else if (this.find(true) > 30) this.find(false);
-      for (const q of T.loops) if (this.at.i >= q.a - 14 && this.at.i <= q.b + 3) {              // on a loop "straight on" is along the ribbon, whichever way up it is
-        const i = this.at.i, on = ring && T.rib[i] ? ring.ribAt(i, c.p[0], c.p[1], c.p[2], this.fr) : null, t = on ? on.t : [...q.t, 0], l = on ? on.l : [...q.l, 0], d = on ? on.d : this.at.d, R = c.R, dot = a => R[0] * a[0] + R[3] * a[1] + R[6] * a[2], psi = atan2(dot(l), dot(t));
-        const crab = clamp(9.81 * l[2] / max(4, c.gs[2] * 9.81) * c.spec.tyre.apkF * PI / 180, -0.12, 0.12);       // on a slanted stretch it points a little uphill, or its weight would pull it down to the rail
-        const st = clamp(-(d * 0.035 + (psi - crab) * 0.8 + c.o[2] * 0.08) / (c.spec.steerLock * PI / 180), -1, 1); c.in.steer += clamp(st - c.in.steer, -dt * 3.5, dt * 3.5); const e = stunt(q, this.pace, this.c.grip) - c.speed; c.in.throttle = clamp(e * 0.6 + 0.4, 0, 1); c.in.brake = e < -2 && !T.rib[i] ? clamp(-(e + 2) * 0.2, 0, 1) : 0; if (c.gear < 1) c.shift(1); return;
+      const st0 = ribbon(T, c, this.at); if (st0 !== null) {
+        const i = this.at.i, q = T.loops.find(q => i >= q.a - 14 && i <= q.b + 3) || T.loops[0]; c.in.steer += clamp(st0 - c.in.steer, -dt * 3.5, dt * 3.5); const e = stunt(q, this.pace, this.c.grip) - c.speed; c.in.throttle = clamp(e * 0.6 + 0.4, 0, 1); c.in.brake = e < -2 && !T.rib[i] ? clamp(-(e + 2) * 0.2, 0, 1) : 0; if (c.gear < 1) c.shift(1); return;
       }
       const o = this.round();
       const v = max(3, c.speed), look = 5 + v * 0.36, yaw = c.yaw; let m = this.m, acc = 0; while (acc < look && !T.rib[m * 2 % T.N]) { acc += l.seg[m]; m = (m + 1) % M; }
@@ -356,6 +362,6 @@
       const slow = this.slow ?? (x > a + 40 ? abs(this.at.d) > LANE : c.speed ** 2 + 2 * 9.81 * (max(0, c.gs[0]) * 0.75 * -x - j.h) < (j.least * (over(this.pace) > 1 ? 0.8 : 1.02)) ** 2); this.slow = slow; return slow;
     }
   }
-  const api = { build, spot, Driver, TRACKS, usual, share, over, TOP, WILD: 1.25 };
+  const api = { build, spot, Driver, ribbon, TRACKS, usual, share, over, TOP, WILD: 1.25 };
   root.Track = api; if (typeof module !== 'undefined') module.exports = api;
 })(typeof window !== 'undefined' ? window : globalThis);
