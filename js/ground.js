@@ -142,23 +142,14 @@
     };
     return api;
   }
-  /* ---- stones: a ball cut by random planes like broken rock, then weathered. One unit across, z up. Four types: rounded boulders, broken blocks, bedded slabs and upright fins, each cut five times over.
-     Every stone is a blend of two shapes of its type, stretched and tilted its own way, so no two are alike. All the shapes lie in one small texture and all stones share one mesh,
-     which the vertex shader bends to shape: one draw for all types together. ---- */
-  const FORMS = 5;
-  /** const TYPES: Dict<Number> */
-  const TYPES = { boulder: 0, block: 1, slab: 2, fin: 3 };
+  /* ---- stones: their shapes are worked out in stone.js. All of them lie in one small texture and all stones share one mesh, which the vertex shader bends to shape: one draw for all types together. ---- */
   let shapes /*: { detail: Number, geo: BufferGeometry, tex: Texture, rows: Number } | Null */ = null;
   function stones(detail) {
-    const old = shapes; if (old && old.detail === detail) return old; if (old) { old.geo.dispose(); old.tex.dispose(); } let sd = 41; const rnd = () => (sd = sd * 16807 % 2147483647) / 2147483647, ico = ball(detail), at = new Map(), V = [], I = [];
+    const old = shapes; if (old && old.detail === detail) return old; if (old) { old.geo.dispose(); old.tex.dispose(); } const ico = ball(detail), at = new Map(), V = [], I = [];
     for (let i = 0; i < ico.count; i++) { const v = [ico.getX(i), ico.getY(i), ico.getZ(i)], key = v.map(q => (q + 0).toFixed(4)).join().replace(/-0\.0000/g, '0.0000'); const had = at.get(key), there = had ?? V.length; if (had === undefined) { at.set(key, there); V.push(v); } I.push(there); }
-    const n = V.length, rows = FORMS * 4, D = new Float32Array(n * rows * 2 * 4), first = [];
-    for (let k = 0; k < rows; k++) {
-      const type = floor(k / FORMS), cuts = Array.from({ length: [9, 15, 13, 12][type] }, () => { const a = rnd() * TAU, u = type > 1 ? rnd() * .9 - .35 : rnd() * 1.7 - .7, q = sqrt(1 - u * u); return [cos(a) * q, sin(a) * q, u, type ? .50 + rnd() * .34 : .74 + rnd() * .20]; }), o = [rnd() * 9, rnd() * 9, rnd() * 9], soft = type ? .06 : .16, size = [[1.18, 1.02, .86], [1.14, 1.02, .98], [1.42, 1.14, .58], [1.02, .74, 1.34]][type], lean = type === 3 ? .18 + rnd() * .25 : 0, beds = 5 + rnd() * 4, P = [];
-      if (type === 2) cuts.push([.10, .06, .99, .56 + rnd() * .16]); const wave = (v, f, s) => sin(v[0] * f + o[0] + s) * sin(v[1] * f * 1.1 + o[1] + s * 2) + sin(v[2] * f * .9 + o[2] + s * 3) * .6;
-      for (const v of V) { let r = 1; for (const c of cuts) { const d = v[0] * c[0] + v[1] * c[1] + v[2] * c[2]; if (d > .05) { const e = c[3] / d; r = r < e ? r - max(0, soft - (e - r)) * .25 : e; } } r *= 1 + (type ? .030 : .055) * wave(v, type ? 4 : 2.6, 0) + .018 * wave(v, 9, 1) + .010 * wave(v, 19, 2); const z = v[2] * r;
-        if (type === 2) { const b = z * beds + wave(v, 2, 3) * .25, s = sin(floor(b) * 12.9 + o[0]) * .5 + .5; r *= 1 - .13 * s * (1 - abs(v[2])); }   // beds of harder and softer rock
-        P.push((v[0] * r + lean * z) * size[0], v[1] * r * size[1], max(-.5, z * size[2])); }
+    const n = V.length, rows = Stone.ROWS, D = new Float32Array(n * rows * 2 * 4), first = [];
+    for (const [k, form] of Stone.forms().entries()) {
+      const P = V.flatMap(form);
       const G = new THREE.BufferGeometry(); G.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); G.setIndex(I); G.computeVertexNormals(); const got = G.attributes.normal; if (!got) continue; const N = got.array; for (let i = 0; i < n; i++) { D.set([P[i * 3], P[i * 3 + 1], P[i * 3 + 2], 0], (k * n + i) * 4); D.set([N[i * 3], N[i * 3 + 1], N[i * 3 + 2], 0], ((rows + k) * n + i) * 4); } if (!k) first.push(...P);
     }
     const geo = new THREE.BufferGeometry(), M = new Uint8Array(n * 4); for (let i = 0; i < n; i++) { M[i * 4] = 255; M[i * 4 + 3] = 128; } geo.setAttribute('position', new THREE.Float32BufferAttribute(first, 3)); geo.setAttribute('normal', new THREE.Float32BufferAttribute(first, 3)); geo.setAttribute('color', new THREE.BufferAttribute(new Float32Array(n * 3).fill(1), 3)); geo.setAttribute('mt', new THREE.BufferAttribute(M, 4, true)); geo.setIndex(I); geo.boundingSphere = new THREE.Sphere(new THREE.Vector3(), 1.75);
@@ -183,8 +174,8 @@
   const E = new THREE.Euler(), Q = new THREE.Quaternion(), M4 = new THREE.Matrix4(), PV = new THREE.Vector3(), SV = new THREE.Vector3(), CV = new THREE.Color();
   function lay(L, look, low) {
     const S = stones(low ? 4 : 9), m = new THREE.InstancedMesh(S.geo, look.mat, L.length); m.userData.shared = true; m.customDepthMaterial = look.depth; m.receiveShadow = m.castShadow = true;
-    L.forEach((r, i) => { let s = floor(r.id * 2147483000) + 1; const h = () => (s = s * 16807 % 2147483647) / 2147483647; h(); h(); const type = TYPES[r.type] ?? 0, a = type * FORMS + floor(h() * FORMS), b = type * FORMS + floor(h() * FORMS), tilt = type === 2 ? .22 : .5, z = r.size * (.82 + h() * .4);
-      M4.compose(PV.set(r.x, r.y, r.z + r.size * (.14 - h() * .26)), Q.setFromEuler(E.set((h() - .5) * tilt, (h() - .5) * tilt, h() * TAU)), SV.set(r.size * (.80 + h() * .45), r.size * (.80 + h() * .45), z)); const e = M4.elements; e[3] = a + h() * .99; e[7] = b + r.moss * .99; e[11] = [1, 3, 9, 5][type] + h() * .99; m.setMatrixAt(i, M4); m.setColorAt(i, CV.setRGB(r.col[0], r.col[1], r.col[2])); });
+    L.forEach((r, i) => { const { type, a, b, at, tilt, scale, mix, grain } = Stone.pose(r);
+      M4.compose(PV.set(at[0], at[1], at[2]), Q.setFromEuler(E.set(tilt[0], tilt[1], tilt[2])), SV.set(scale[0], scale[1], scale[2])); const e = M4.elements; e[3] = a + mix; e[7] = b + r.moss * .99; e[11] = [1, 3, 9, 5][type] + grain; m.setMatrixAt(i, M4); m.setColorAt(i, CV.setRGB(r.col[0], r.col[1], r.col[2])); });
     m.boundingSphere = null; m.computeBoundingSphere(); return m;
   }
   const Ground = { lay, geology, stone, load, soil, mark, field };

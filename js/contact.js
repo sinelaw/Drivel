@@ -1,4 +1,4 @@
-/* Car against car. Each car's body is a solid of flat faces: upright sides with the corners cut off, and above the waistline a cabin that leans in.
+/* Car against car, and against what stands in its way (smash.js). Each car's body is a solid of flat faces: upright sides with the corners cut off, and above the waistline a cabin that leans in.
    Where two of them overlap, metal is being crushed: they push each other apart with a force that grows with the depth, and hardly spring back.
    The same force acts on both cars, the other way round, at the same points, so whatever speed and spin one gains the other loses. Rubbing along
    each other drags as well. Nothing here sets how a car moves: the forces do, through its weight and its inertia, along with those of the tyres. */
@@ -8,7 +8,9 @@
 
   /** type Hull = { P: Number[][], F: { I: Number[], n: Number[] }[], r: Number, at: Number[][], n: Number[][], o: Float64Array } */
 
-  /* The solid, in the car's own axes. A ring is eight corners, from how far it reaches ahead, back and to the side, and how much is cut off its corners. */
+  /* A solid from its corners P, in its own axes, and its faces, with what turn() needs to follow it about */
+  const solid = (P, F) => ({ P, F, r: max(...P.map(p => hypot(...p))), at: P.map(() => [0, 0, 0]), n: F.map(() => [0, 0, 0]), o: new Float64Array(F.length) });
+  /* The solid of a car, in the car's own axes. A ring is eight corners, from how far it reaches ahead, back and to the side, and how much is cut off its corners. */
   function hull(car) {
     const s = car.spec, hy = s.wid / 2, up = z => z - s.cg, P = [], F = [];
     const ring = (f, b, y, cut, z) => { const at = P.length; for (const [x, w] of [[f, y - cut], [f - cut, y], [b + cut, y], [b, y - cut], [b, cut - y], [b + cut, -y], [f - cut, -y], [f, cut - y]]) P.push([x, w, z]); return at; };
@@ -16,7 +18,7 @@
     const face = I => { const [a, b, c] = I.map(i => P[i]), u = [0, 1, 2].map(k => b[k] - a[k]), v = [0, 1, 2].map(k => c[k] - a[k]), n = [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]], l = hypot(...n); F.push({ I, n: n.map(q => q / l) }); };
     for (const [a, b] of [[low, mid], [mid, top]]) for (let k = 0; k < 8; k++) { const m = (k + 1) % 8; face([a + k, a + m, b + m, b + k]); }
     face([0, 1, 2, 3, 4, 5, 6, 7].map(k => top + k)); face([7, 6, 5, 4, 3, 2, 1, 0].map(k => low + k));
-    return { P, F, r: max(...P.map(p => hypot(...p))), at: P.map(() => [0, 0, 0]), n: F.map(() => [0, 0, 0]), o: new Float64Array(F.length) };
+    return solid(P, F);
   }
   /* where its corners and faces are now, measured from the point c */
   function turn(h, car, c) {
@@ -35,14 +37,14 @@
   const speedAt = (car, r) => { const R = car.R, o = car.o, a = R[0] * o[0] + R[1] * o[1] + R[2] * o[2], b = R[3] * o[0] + R[4] * o[1] + R[5] * o[2], c = R[6] * o[0] + R[7] * o[1] + R[8] * o[2]; return [car.v[0] + b * r[2] - c * r[1], car.v[1] + c * r[0] - a * r[2], car.v[2] + a * r[1] - b * r[0]]; };
 
   class Pair {
-    constructor(a, b) { this.a = a; this.b = b; this.ha = hull(a); this.hb = hull(b); this.face = -1; this.on = false; this.hit = 0; this.rub = 0; this.where = [0, 0, 0]; }
-    /* Push the two apart for a time dt, if they touch. hit: how fast they met, in the moment they do. rub: power lost in rubbing. Returns whether they touch. */
+    constructor(a, b, ha = hull(a), hb = hull(b), crush = CRUSH) { this.a = a; this.b = b; this.ha = ha; this.hb = hb; this.crush = crush; this.force = 0; this.face = -1; this.on = false; this.hit = 0; this.rub = 0; this.where = [0, 0, 0]; }
+    /* Push the two apart for a time dt, if they touch. hit: how fast they met, in the moment they do. rub: power lost in rubbing. force: how hard they push, in newtons. Returns whether they touch. */
     step(dt) {
-      const { a, b, ha, hb } = this; this.hit = this.rub = 0;
+      const { a, b, ha, hb } = this; this.hit = this.rub = this.force = 0;
       if ((a.p[0] - b.p[0]) ** 2 + (a.p[1] - b.p[1]) ** 2 + (a.p[2] - b.p[2]) ** 2 > (ha.r + hb.r) ** 2) { this.on = false; return false; }
       turn(ha, a, a.p); turn(hb, b, a.p); const n = ha.F.length, g = i => i < n ? gap(ha, i, hb) : gap(hb, i - n, ha);
       if (!this.on && this.face >= 0 && g(this.face) > 0) return false;                // the face that kept them apart a moment ago still does
-      let best = -1, far = -1e9; for (let i = 0; i < 2 * n; i++) { const d = g(i); if (d > 0) { this.face = i; this.on = false; return false; } if (d > far) { far = d; best = i; } }
+      let best = -1, far = -1e9; for (let i = 0; i < n + hb.F.length; i++) { const d = g(i); if (d > 0) { this.face = i; this.on = false; return false; } if (d > far) { far = d; best = i; } }
       /* They push square to the face they met at, for as long as they touch, unless another one is clearly nearer: in a deep dent the nearest way out can be the wrong one */
       const fresh = !this.on; if (fresh || far > g(this.face) * 0.35) this.face = best; this.on = true;
       const own = this.face < n, H = own ? ha : hb, K = own ? hb : ha, i = own ? this.face : this.face - n, N = H.n[i], A = own ? a : b, B = own ? b : a;
@@ -60,13 +62,13 @@
       for (const p of poly) {
         const e = deep(p), ra = p, rb = [p[0] - D[0], p[1] - D[1], p[2] - D[2]], va = speedAt(a, ra), vb = speedAt(b, rb), sgn = own ? 1 : -1;
         const u = [(vb[0] - va[0]) * sgn, (vb[1] - va[1]) * sgn, (vb[2] - va[2]) * sgn], un = u[0] * N[0] + u[1] * N[1] + u[2] * N[2], t = [u[0] - un * N[0], u[1] - un * N[1], u[2] - un * N[2]], tl = hypot(t[0], t[1], t[2]);
-        const push = CRUSH / c * e * (un < 0 ? 1 + 0.5 * min(1, -un) : 1 - 0.96 * clamp((un - 0.1) / 0.6, 0, 1)), drag = tl > 1e-6 ? min(RUB * push, tl * light / dt) / tl : 0;
-        closing = max(closing, -un); this.rub += drag * tl * tl; this.where = [p[0] + a.p[0], p[1] + a.p[1], p[2] + a.p[2]]; F.push([ra, rb, [(push * N[0] - drag * t[0]) * sgn, (push * N[1] - drag * t[1]) * sgn, (push * N[2] - drag * t[2]) * sgn]]);
+        const push = this.crush / c * e * (un < 0 ? 1 + 0.5 * min(1, -un) : 1 - 0.96 * clamp((un - 0.1) / 0.6, 0, 1)), drag = tl > 1e-6 ? min(RUB * push, tl * light / dt) / tl : 0;
+        closing = max(closing, -un); this.force += push; this.rub += drag * tl * tl; this.where = [p[0] + a.p[0], p[1] + a.p[1], p[2] + a.p[2]]; F.push([ra, rb, [(push * N[0] - drag * t[0]) * sgn, (push * N[1] - drag * t[1]) * sgn, (push * N[2] - drag * t[2]) * sgn]]);
       }
       for (const [ra, rb, f] of F) { shove(b, rb, f, dt); shove(a, ra, [-f[0], -f[1], -f[2]], dt); }
       if (fresh) this.hit = closing; return true;
     }
   }
-  const api = { Pair, hull };
+  const api = { Pair, hull, solid, shove, speedAt };
   root.Contact = api; if (typeof module !== 'undefined') module.exports = api;
 })(typeof window !== 'undefined' ? window : globalThis);

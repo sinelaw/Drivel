@@ -3,7 +3,7 @@
 (function (root) {
   const EVERY = 0.25, KEEP = 60;                                                   // seconds between notes, and how far back they reach
   /* What a car is made of, and what the weather and the switches say, are not part of the moment */
-  const CAR = new Set(['spec', 'ground', 'aids', 'grip', 'wind', 'film', 'sea', 'hull', 'I', 'corners', 'seats', 'steady', 'ratios']), ENTRY = ['at', 'lost', 'idle', 'born', 'post', 'lead', 'style', 'wait', 'astray', 'road', 'turn'], DRIVER = ['m', 'aside', 'hold', 'owed', 'slow'], RACER = ['s', 'm', 'gone', 'time', 'off'];
+  const CAR = new Set(['spec', 'ground', 'aids', 'grip', 'wind', 'film', 'sea', 'things', 'hull', 'I', 'corners', 'seats', 'steady', 'ratios']), ENTRY = ['at', 'lost', 'idle', 'born', 'post', 'lead', 'style', 'wait', 'astray', 'road', 'turn'], DRIVER = ['m', 'aside', 'hold', 'owed', 'slow'], RACER = ['s', 'm', 'gone', 'time', 'off'];
   const copy = x => Array.isArray(x) ? x.map(copy) : ArrayBuffer.isView(x) ? x.slice() : x && typeof x === 'object' ? Object.fromEntries(Object.entries(x).map(([k, v]) => [k, copy(v)])) : x;
   /* Back into the same objects, since others hold on to them */
   const paste = (to, from) => { if (!from || typeof from !== 'object') return from; if (!to || typeof to !== 'object') return copy(from); for (const k of Object.keys(from)) to[k] = paste(to[k], from[k]); return to; };
