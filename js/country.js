@@ -5,7 +5,7 @@
   const clamp = (v, a, b) => v < a ? a : v > b ? b : v, lerp = (a, b, t) => a + (b - a) * t;
   const smooth = (a, b, v) => { v = clamp((v - a) / (b - a), 0, 1); return v * v * (3 - 2 * v); };
   const mix3 = (a, b, t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t];
-  const HAZE = 0.42;
+  const HAZE = 0.66;
 
   /** function none<a>() => a | Null */
   const none = () => null;
@@ -317,7 +317,22 @@
         if (kind !== KIND.bush && e < 8.5) continue; const form = FORMS[kind]; let one = floor(h(13) * form.length); if (kind === KIND.palm) { if (h(14) < 0.45) one = floor(clamp(N2(x / 120 + 5, y / 120) * 1.6 - 0.3, 0, 0.99) * 5); size = PALMS[one][0] + h(7) * PALMS[one][1]; }   // each stretch of coast has its favourite kind
         L.push(x, y, gz - 0.25, size, form[one] + h(11) * 0.996, (kind === KIND.palm || kind === KIND.cactus ? 1 : 1.05) + h(9) * 0.3, 0.78 + h(10) * 0.5, 0.22 + 0.78 * net.sun(x, y));
       }
-      if (Q.des < 0.3) for (let k = 0; k < (low ? 90 : 170); k++) {                                         // ferns, bushes and saplings at the edge of the wood
+      /* On the banks beside a road: shrubs that hold on where trees cannot, and at the foot of them the rocks that came down */
+      for (const r of net.runs) {
+        if (r.kind || r.box[0] > t.x + CS + 70 || r.box[2] < t.x - 70 || r.box[1] > t.y + CS + 70 || r.box[3] < t.y - 70) continue;
+        for (let i = r.i0 + r.ea + 12; i < r.i1 - r.eb - 12; i++) for (let k = 0; k < (low ? 4 : 6); k++) {
+          const h = s => H(i - r.i0 + s * 211, (r.l.salt % 9973) + k * 37 + 5), foot = k < 2, side = k % 2 ? -1 : 1, d = T.hw[i] + (foot ? 2.2 + h(1) * 1.3 : 6 + h(1) ** 1.4 * 46), v = (h(2) - 0.5) * 2, x = T.x[i] - T.ty[i] * d * side + T.tx[i] * v, y = T.y[i] + T.tx[i] * d * side + T.ty[i] * v; if (x < t.x || y < t.y || x >= t.x + CS || y >= t.y + CS) continue; if (++work % 40 === 0) yield;
+          const z = net.land(x, y, net.step), e = Q.e, up = z - Q.zr, des = Q.des > 0.5, red = Q.red, coast = Q.shore < 380; if (Q.corner || z > 330 || Q.shore < 40 || !foot && up < 0.4) continue;                                                // nothing on the side that falls away, which would hide the view
+          if (foot) {
+            const s = 0.15 + h(5) ** 3 * 0.56; if (e - s < 1.9 || up > 2.6 || h(3) > 0.10 + 0.5 * N2(x / 26 + 3, y / 26) || net.land(T.x[i] - T.ty[i] * (T.hw[i] + 7) * side, T.y[i] + T.tx[i] * (T.hw[i] + 7) * side) - T.z[i] < 2.5) continue; const G = Ground.geology(N2(x / 260 + 31, y / 260), h(6), h(7)), v = 0.80 + h(7) * 0.45; G.type = h(8) < 0.7 ? 'block' : 'slab'; G.col = G.col.map((c, i) => lerp(c, [0.30, 0.25, 0.17][i] * v, 0.6)); if (red > 0.4) G.col = [0.46 * v, (0.21 + h(6) * 0.05) * v, 0.12 * v]; else if (des) G.col = [0.40 * v, 0.30 * v, 0.20 * v];
+            R.push({ x: x - t.x, y: y - t.y, z: net.surface(x, y), size: s, moss: des ? 0 : h(8), id: h(9), fallen: true, ...G }); continue;
+          }
+          const sl = abs(net.land(x + 3, y, net.step) - z) + abs(net.land(x, y + 3, net.step) - z), sun = net.sun(x, y); if (e < 5.5 || sl < 1.6 || sl > 11 || h(3) > (des ? 1 : 0.7) * smooth(0.2, des ? 0.5 : 0.7, N2(x / 22 + 9, y / 22))) continue; const gz = e < 16 ? net.surface(x, y) : net.open(x, y), size = 0.7 + h(5) ** 1.8 * 1.9;
+          if (des) { const form = FORMS[KIND.bush]; L.push(x, y, gz - 0.2, size, form[floor(h(13) * form.length)] + h(11) * 0.996, 1.05 + h(9) * 0.3, 0.78 + h(10) * 0.5, 0.22 + 0.78 * sun); }
+          else F.push({ x: x - t.x, y: y - t.y, z: gz - 0.15, size: size * 0.95, kind: !coast && h(6) < 0.35 ? 'fern' : 'bush', tint: (0.50 + h(10) * 0.35) * (0.6 + 0.4 * sun), shade: 0.3 + (1 - sun) * 0.5, deep: false });
+        }
+      }
+      net.nat(t.x + CS / 2, t.y + CS / 2, 1); if (Q.des < 0.3) for (let k = 0; k < (low ? 90 : 170); k++) {                                         // ferns, bushes and saplings at the edge of the wood
         const h = s => H(a * 11 + s * 57, b * 17 + k * 5 + 3), x = t.x + h(1) * CS, y = t.y + h(2) * CS; if (k % 30 === 0) yield; net.nat(x, y, 1); if (Q.shore < 500 || Q.des > 0.3 || Q.wood < 0.3 || net.fbm(x / 130 + 3, y / 130) < 0.57 - Q.wood * 0.45) continue;
         const z = net.land(x, y, net.step), e = Q.e; if (e < 4.6 || z > 330 || Q.corner && e < 9) continue; if (e > 48 !== deep) { more++; continue; } const r = h(3), k2 = r < 0.4 ? 'fern' : r < 0.75 ? 'bush' : 'saplings'; F.push({ x: x - t.x, y: y - t.y, z: net.surface(x, y) - 0.12, size: k2 === 'fern' ? 1.3 + h(4) : k2 === 'bush' ? 1.8 + h(4) * 1.8 : 2.5 + h(4) * 4, kind: k2, tint: (0.8 + h(5) * 0.4) * (0.6 + 0.4 * net.sun(x, y)), shade: 0.4, deep: false });
       }
@@ -340,7 +355,7 @@
       const { L, R, F, more } = yield* flora(t, false); t.more = more; t.plants = [L]; let ia = none();
       const G = t.g; if (F.length) { const wood = kit.patch(F); wood.group.position.set(t.x, t.y, 0); G.add(wood.group); t.casts = casters(wood.group); t.wood = some(wood); }
       if (L.length) { const c = cards(L); ia = some(c.ia); t.casts.push(c.m); G.add(c.m); }
-      if (R.length) { const m = Ground.lay(R, rock, low); m.position.set(t.x, t.y, 0); t.rocks.push(m); G.add(m); }
+      for (const [some, reach] of [[R.filter(r => !r.fallen), 420], [R.filter(r => r.fallen), 170]]) if (some.length) { const m = Ground.lay(some, rock, low); m.position.set(t.x, t.y, 0); m.userData.reach = reach; t.rocks.push(m); G.add(m); }
       place([G]); t.count = L.length / 8 + F.length; t.items = standing(t, t.wood, L, ia, R); t.task.ready = true;
     }
     const LEAD = SINGLE + 190;                                                                            // from the middle of a plot, so that it is ready some 100 m before anything on it shows
@@ -378,7 +393,7 @@
       const R = PF + CS; for (let a = floor((cam.x - R) / CS); a <= floor((cam.x + R) / CS); a++) for (let b = floor((cam.y - R) / CS); b <= floor((cam.y + R) / CS); b++) { const x = a * CS, y = b * CS, d = hypot(x + 64 - cam.x, y + 64 - cam.y); if (d > PF) continue; const t = found(plots, `${a},${b}`, () => newPlot(a, b, x, y)); t.seen = tick; t.d = d; if (!t.task.ready) want.push({ d: d + 60, t: t.task }); }
       for (const [k, t] of plots) {
         if (t.task.ready) {
-          t.g.visible = t.seen === tick; for (const m of t.casts) m.castShadow = t.d < 190; for (const m of t.rocks) m.visible = t.d < 420;
+          t.g.visible = t.seen === tick; for (const m of t.casts) m.castShadow = t.d < 190; for (const m of t.rocks) m.visible = t.d < m.userData.reach;
           if (t.more && t.d < LEAD && t.seen === tick) { const old = t.deep, d = old ? old : newDeep(t); t.deep = some(d); if (!d.task.ready) want.push({ d: t.d, t: d.task }); } else { const d = t.deep; if (d && t.d > LEAD + 130 && !busy(d.task)) dropDeep(t); }
           const d = t.deep, g = d ? d.g : none(); if (d) house(d, t.d); house(t, t.d); if (d && g) { g.visible = t.d < SINGLE + 95 && t.seen === tick; for (const m of d.casts) m.castShadow = t.d < 190; }
         }

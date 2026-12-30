@@ -32,7 +32,10 @@
   /* ---- the surface ----
      mt: rock, snow, sand, and a scale from forest floor (0) through grass (0.5) to gravel (1). far: what shades the land beyond the close-ups, given D, the distance; may change k (brightness), and bump. */
   const TURF = 0, WOOD = 1, GRAVEL = 2, SOIL = 3, ROCK = 4, SAND = 5, OWN = [.30, .50, .30, .50, .12, .10];       // OWN: how much of its own colour a close-up keeps
-  const CRAG = `if(vM.x>.05&&D<1600.){ vec3 g0=normalize(vG); vec4 j=NOI(vP.xz/45.,45.),j2=NOI(vP.zx/210.+.2,210.); vec2 T0=along(g0.xz,j.r); float st=smoothstep(.93,.74,g0.y)*vM.x*(1.-vM.y);
+  const CRAG = `float eb=smoothstep(.93,.78,normalize(vG).y)*(1.-vM.x)*(1.-vM.y); if(eb>.03&&D<1200.){ vec4 j=NOI(vP.xz/45.,45.); vec2 T0=along(normalize(vG).xz,j.r),q=vec2(dot(vP.xz,T0)+(j.g-.5)*7.,vP.y);
+          vec4 a=NOI(q/vec2(26.,150.),26.),b=NOI(q/vec2(7.,46.)+.3,7.); float v=smoothstep(.30,.68,a.r*.55+b.g*.45),lit=1.-smoothstep(500.,1200.,D); diffuseColor.rgb*=mix(1.,.74+.42*v,eb*lit); bump+=vec3(T0.x,0.,T0.y)*((a.g-.5)*1.0+(b.b-.5)*.8)*eb*lit;
+          if(D<140.){ vec2 p=vec2(q.x,vP.y*1.15)/5.3; vec4 t=textureLod(gC,vec3(p,2.),tel+LS-2.4); vec2 s=(textureLod(gN,vec3(p,2.),tel+LS-2.4).rg-.502)*4.; float m=eb*smoothstep(.42,.62,t.a)*smoothstep(.40,.62,j.b*.6+b.r*.4)*(1.-smoothstep(70.,140.,D)); diffuseColor.rgb*=mix(1.,.72+.75*t.a,m); bump-=vec3(T0.x*s.x,s.y,T0.y*s.x)*m*1.1; } }
+          if(vM.x>.05&&D<1600.){ vec3 g0=normalize(vG); vec4 j=NOI(vP.xz/45.,45.),j2=NOI(vP.zx/210.+.2,210.); vec2 T0=along(g0.xz,j.r); float st=smoothstep(.93,.74,g0.y)*vM.x*(1.-vM.y);
           vec2 q=vec2(dot(vP.xz,T0),vP.y*1.15)+(j.gb-.5)*3.; float fa=smoothstep(250.,700.,D),fb2=1.-smoothstep(900.,1600.,D);
           vec2 q1=q/vec2(19.,13.),q2=q.yx/vec2(74.,83.)+.31; vec4 c1=textureLod(gC,vec3(q1,4.),tel+LS-4.),c2=textureLod(gC,vec3(q2,4.),tel+LS-6.3); vec2 n1=(textureLod(gN,vec3(q1,4.),tel+LS-4.).rg-.502)*4.,n2=(textureLod(gN,vec3(q2,4.),tel+LS-6.3).rg-.502)*4.;
           float y=vP.y+(j2.r-.5)*26.+dot(vP.xz,vec2(.09,.05)),bed=NOI(vec2(y/34.,.37+j2.g*.05),34.).r*.6+NOI(vec2(y/9.,.71),9.).g*.4;
