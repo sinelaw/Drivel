@@ -14,13 +14,14 @@ body{font:400 16px/1.45 var(--font-text);color:var(--ivory);-webkit-user-select:
 body:not(.menu) #menu{display:none}
 header p,#tnote,#spec p{margin:0;color:var(--sage)}header p{margin-top:var(--space-2)}
 fieldset{border:0;padding:0;margin:0}legend{font:400 20px/1 var(--font-title);padding:0 0 var(--space-3)}
-#tracks,#cars,#weathers,#drives{display:grid;gap:var(--space-2)}#tracks legend,#cars legend,#weathers legend,#drives legend{grid-column:1/-1}
+#tracks,#cars,#weathers,#drives,#gfx{display:grid;gap:var(--space-2)}#tracks legend,#cars legend,#weathers legend,#drives legend,#gfx legend{grid-column:1/-1}
 #tracks{grid-template-columns:repeat(2,1fr)}#tracks svg{width:58px;height:58px;margin:0 0 var(--space-2)}#tracks b{font-size:17px}
 #weathers{grid-template-columns:1fr 1fr}#weathers b{font-size:17px}#weathers span{display:block;font-size:14px;line-height:1.25}#weathers .plate:last-child{grid-column:1/-1}
 /* how you drive: the choice on top, and under it only the rows that go with it */
 #drives{grid-template-columns:1fr 1fr}#drives b{font-size:17px;white-space:nowrap}#drives>.plate{text-align:center}
 #drives .row .plate{padding-inline:var(--space-1);text-align:center}#drives .row{grid-column:1/-1;display:grid;grid-template-columns:minmax(84px,1fr) repeat(3,minmax(0,1fr));gap:var(--space-2);align-items:center}#drives #mates{grid-template-columns:minmax(84px,1fr) repeat(4,minmax(0,.8fr))}#drives .row>span{color:var(--ivory)}
 #cars{grid-template-columns:1fr 1fr}#cars .plate{padding:var(--space-1) var(--space-1) var(--space-2)}#cars .picture{margin-bottom:var(--space-2)}#cars canvas{display:block;width:100%;height:100%}#cars b{font-size:17px}#cars b,#cars span{padding-inline:var(--space-2)}#cars span{display:block;font-size:14px;white-space:nowrap}
+#gfx{grid-template-columns:repeat(4,minmax(0,1fr))}#gfx .plate{padding-inline:var(--space-1);text-align:center}#gfx b{font-size:16px;white-space:nowrap}#menu #gfx legend{display:block;font:400 18px/1.2 var(--font-title);padding:0 0 var(--space-2)}#gfx #gnote{grid-column:1/-1;margin:0;color:var(--sage)}
 #tnote{margin-top:calc(var(--space-3)*-1)}
 #spec p{margin-bottom:var(--space-4)}
 #spec dl{display:grid;grid-template-columns:repeat(4,auto);justify-content:space-between;gap:var(--space-2);margin:0}

@@ -1,4 +1,4 @@
-/* Runs the driving tests and judges their results, for pull requests. node test/check.js [part]   parts: cars, forest, stunt, drift, endless, pace, keys, flip, crash, leap, sea, sound, smash, rivals, race, rewind, guide, airdrop, easy */
+/* Runs the driving tests and judges their results, for pull requests. node test/check.js [part]   parts: cars, forest, stunt, drift, endless, pace, keys, flip, crash, leap, sea, sound, smash, rivals, race, rewind, guide, airdrop, easy, smooth */
 const { execFileSync } = require('child_process'), path = require('path'), CARS = require('../js/cars.js'), part = process.argv[2]; let bad = 0;
 const ok = (name, good, more = '') => { if (!good) bad++; console.log(good ? 'ok  ' : 'FAIL', name, more); };
 const run = (f, ...a) => { try { return execFileSync('node', [path.join(__dirname, f), ...a], { encoding: 'utf8', timeout: 400000 }); } catch (e) { ok(`${f} ${a.join(' ')} runs to the end`, false, String(e.stderr || e.message).slice(0, 600)); return ''; } };
@@ -17,6 +17,7 @@ for (const t of ['forest', 'stunt', 'drift']) if (!part || part === t) {
 }
 if (!part || part === 'endless') { const s = run('tour.js', 'mx5', '10'); ok('10 km of endless road without leaving it', num(s, /off the road ([\d.]+)/) <= 1 && num(s, /stopped ([\d.]+)/) <= 5 && num(s, /hardest wall ([\d.]+)/) <= 1, s.slice(0, 80)); }
 if (!part || part === 'pace') { const s = run('pace.js'); ok('the pace slider, on every kind of track', s.includes('all passed'), s.split('\n').filter(l => l.startsWith('FAIL')).join('; ')); }
+if (!part || part === 'smooth') { const s = run('smooth.js'); ok('the automatic graphics level', s.includes('all passed'), s.split('\n').filter(l => l.startsWith('FAIL')).join('; ')); }
 if (!part || part === 'keys') { const s = run('keys.js'); ok('steering with keys', s.includes('all passed'), s.split('\n').filter(l => l.startsWith('FAIL')).join('; ')); }
 if (!part || part === 'flip') { const s = run('flip.js'); ok('flipped cars are righted where they lie', s.includes('all passed'), s.split('\n').filter(l => l.startsWith('FAIL')).join('; ')); }
 if (!part || part === 'crash') { const s = run('crash.js'); ok('crashes end on the ground, not in it or in the sky', s.includes('all passed'), s.split('\n').filter(l => l.startsWith('FAIL')).join('; ')); }

@@ -30,6 +30,7 @@ The page loads its fonts from the internet.
 - `js/guide.js`: directions. It finds the way to a place by road, then over open land as far as the car can climb, and draws the line on the road. `js/pointer.js` works out which place a click in the picture means, and shows its menu. `node test/guide.js` drives to places on every track.
 - `js/atlas.js`: the large map. `js/airdrop.js` puts the car in the air above a place on it, and the physics does the rest. `node test/airdrop.js` drops every car, and `node test/atlas.js` tries the map in a browser.
 - `js/easy.js`: easy mode, which is off until the player turns it on. A force field at each edge of the road pushes the car back in the physics, and nothing else changes. `js/field.js` draws the field. `node test/easy.js` tries it with players who steer badly.
+- `js/smooth.js`: the Auto setting for the graphics. It lowers them when pictures come late and raises them again when they come on time. `node test/smooth.js` tries it on machines of different speed.
 - `js/hands.js`: how keys, thumbs and sticks turn the wheel. `node test/keys.js` checks the keys.
 
 ## Checks and publishing

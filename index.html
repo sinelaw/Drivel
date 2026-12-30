@@ -32,6 +32,7 @@
   js/drifter.js 7773 3290
   js/guide.js 22705 8865
   js/easy.js 3121 1468
+  js/smooth.js 2433 1100
   js/airdrop.js 2616 1274
   js/wear.js 21426 8520
   js/contact.js 8496 3408
@@ -73,8 +74,8 @@
   js/atlas.js 12591 4985
   js/pointer.js 5033 2350
   js/icons.js 3332 1614
-  js/menu.js 9510 3849
-  js/main.js 89747 31236
+  js/menu.js 9599 3888
+  js/main.js 90170 31303
 </script>
 <script>
 /* Fetches the game's files, shows how much has really arrived, and picks up where it stopped when the connection drops. */
@@ -188,6 +189,10 @@
     <label class="switch">Miles per hour<input type="checkbox" id="omph"></label>
     <label class="switch">Driver blackout<input type="checkbox" id="oblack" checked></label>
     <label class="switch">Glare, mist and grass<input type="checkbox" id="ofx" checked></label>
+  </fieldset>
+  <fieldset id="gfx" data-in="setup"><legend>Graphics</legend>
+    <label class="plate"><input type="radio" name="gfx" id="gfx-auto" value="auto"><b>Auto</b></label><label class="plate"><input type="radio" name="gfx" id="gfx-high" value="high"><b>High</b></label><label class="plate"><input type="radio" name="gfx" id="gfx-medium" value="medium"><b>Medium</b></label><label class="plate"><input type="radio" name="gfx" id="gfx-low" value="low"><b>Low</b></label>
+    <p id="gnote" aria-live="polite"></p>
   </fieldset>
   <details id="feel" data-in="setup"><summary>Keyboard steering</summary>
     <p>Pause with P while driving to change these, then go on.</p>
