@@ -40,13 +40,16 @@
             vec2 w=vP.xz+(m0-vP.xz)*.5,q=vec2(w.x/61.+1.3*sin(w.y/97.),w.y/53.+1.7*sin(w.x/83.)),cq=cos(q); float way=abs(sin(q.x)+sin(q.y))/max(.004,length(vec2(cq.x/61.+cq.y*1.7*cos(w.x/83.)/83.,cq.x*1.3*cos(w.y/97.)/97.+cq.y/53.)));
             way=(1.-smoothstep(.35,1.25,way+(t.a-.5)*.9))*smoothstep(.36,.50,textureLod(noi,vP.xz/900.,2.).r)*gw*(1.-smoothstep(250.,600.,D)); diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.30,.225,.14)*(.7+.6*t2.a),way*.85); }
           float eb=smoothstep(.90,.75,normalize(vG).y)*(1.-vM.x)*(1.-vM.y)*(1.-smoothstep(300.,1200.,D)),st=smoothstep(.93,.74,normalize(vG).y)*vM.x*(1.-vM.y)*(1.-smoothstep(900.,1600.,D));
-          if(eb>.03||st>.03){ vec4 j=NOI(vP.xz/45.,45.); vec2 wq=(textureLod(noi,vP.xz/160.,4.5).gb-.5)*7.; vec3 cE=vec3(0.),cR=vec3(0.),bE=vec3(0.),bR=vec3(0.); float hR=0.,w;
+          if(eb>.03||st>.03){ vec4 j=NOI(vP.xz/45.,45.); vec2 wq=(textureLod(noi,vP.xz/160.,4.5).gb-.5)*7.; vec3 cE=vec3(0.),cR=vec3(0.),bE=vec3(0.),bR=vec3(0.); float hR=0.,w; vec3 cG=vec3(0.),bG=vec3(0.);
+          /* veil: where turf hangs on over a bank of earth, with a torn edge */
+          if(eb>.03){ veil=smoothstep(.30,.62,smoothstep(-.045,.0,vColor.g-vColor.r)+(j.g-.5)*1.1+(textureLod(noi,vP.xz/7.+vP.y/11.,tel+5.2).b-.5)*.7)*(1.-smoothstep(.1,.4,vM.z))*smoothstep(.30,.48,normalize(vG).y); }
           for(int i=0;i<2;i++){ vec2 T0=facing(vG.xz,j.r,i,w); if(w<.02)continue; vec2 e1=vec2(dot(vP.xz,T0),vP.y*1.13)+wq,m1=vec2(-e1.x,e1.y);
             if(eb>.03){ vec3 p1=vec3(e1/10.,7.),p2=vec3(m1/37.+.43,7.); vec4 t=textureLod(gC,p1,tel+LS-3.32),t2=textureLod(gC,p2,tel+LS-5.21); vec2 s=(textureLod(gN,p1,tel+LS-3.32).rg-.502)*4.,s2=(textureLod(gN,p2,tel+LS-5.21).rg-.502)*4.;
               cE+=w*t.rgb*t.rgb*BM*mix(vec3(1.),t2.rgb*t2.rgb*BM,.5); bE+=w*(vec3(T0.x*s.x,s.y,T0.y*s.x)*1.1+vec3(-T0.x*s2.x,s2.y,-T0.y*s2.x)*.7); }
+            if(eb*veil>.03){ vec3 p1=vec3(e1/11.+.2,8.),p2=vec3(m1/29.+.7,8.); vec4 t=textureLod(gC,p1,tel+LS-3.46),t2=textureLod(gC,p2,tel+LS-4.86); vec2 s=(textureLod(gN,p1,tel+LS-3.46).rg-.502)*4.; cG+=w*t.rgb*t.rgb*HM*mix(vec3(1.),t2.rgb*t2.rgb*HM,.6); bG+=w*vec3(T0.x*s.x,s.y,T0.y*s.x); }
             if(st>.03){ vec3 p1=vec3(e1/16.,6.),p2=vec3(m1/61.+.31,6.); vec4 t=textureLod(gC,p1,tel+LS-4.),t2=textureLod(gC,p2,tel+LS-5.93); vec2 s=(textureLod(gN,p1,tel+LS-4.).rg-.502)*4.,s2=(textureLod(gN,p2,tel+LS-5.93).rg-.502)*4.;
               cR+=w*t.rgb*t.rgb*CM*mix(vec3(1.),t2.rgb*t2.rgb*CM,.55); bR+=w*(vec3(T0.x*s.x,s.y,T0.y*s.x)*1.1+vec3(-T0.x*s2.x,s2.y,-T0.y*s2.x)*.8); hR+=w*t.a; } }
-          if(eb>.03){ diffuseColor.rgb*=mix(vec3(1.),cE,eb); bump-=bE*eb; own=1.-eb; }
+          if(eb>.03){ vec3 turfC=mix(vec3(.265,.240,.115),vec3(.165,.190,.075),smoothstep(.35,.65,j.b)); diffuseColor.rgb=mix(diffuseColor.rgb*mix(vec3(1.),cE,eb),mix(diffuseColor.rgb,turfC,eb*.7)*mix(vec3(1.),cG,eb),veil); bump-=mix(bE,bG,veil)*eb; own=1.-eb; }
           if(st>.03){ diffuseColor.rgb*=mix(vec3(1.),cR,st); bump-=bR*st; float ledge=smoothstep(.62,.88,normalize(normalize(vG)-bR*.5).y+(j.a-.5)*.25)*st; vec3 soilC=mix(vec3(.150,.140,.080),vec3(.47,.36,.23),clamp(vM.z*1.5,0.,1.)); diffuseColor.rgb=mix(diffuseColor.rgb,soilC*(.7+.6*hR),ledge*.6); } }`;
   const lum = c => c[0] * .3 + c[1] * .55 + c[2] * .15, f = v => v.toFixed(5);
   function soil(mat, U, far = '', snowy = false) {
@@ -63,11 +66,11 @@
       Object.assign(s.uniforms, { gC: UT.gC, gN: UT.gN, noi: U.noi });
       s.vertexShader = 'attribute vec4 mt;varying vec4 vM;varying vec3 vP;varying vec3 vG;\n' + s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvM=mt;vP=(modelMatrix*vec4(position,1.)).xyz;vG=mat3(modelMatrix)*normal;');
       s.fragmentShader = 'precision highp sampler2DArray;uniform sampler2DArray gC,gN;uniform sampler2D noi;varying vec4 vM;varying vec3 vP;varying vec3 vG;vec3 bump;vec2 along(vec2 g,float j){ vec2 a=abs(g)+1e-5; float m=.414*(.75+j*.5); vec2 d=a.y<a.x*m?vec2(1.,0.):a.x<a.y*m?vec2(0.,1.):vec2(.7071)*sign(g+1e-6); return vec2(-d.y,d.x); }\nvec2 facing(vec2 g,float j,int i,out float w){ float a=atan(g.y,g.x+1e-6)*1.2732395+(j-.5)*.4,k=floor(a),r=smoothstep(.34,.66,a-k); w=i==0?1.-r:r; a=(k+float(i))*.78539816; return vec2(-sin(a),cos(a)); }\n#define NOI(p,size) textureLod(noi,p,tel+8.-log2(size))\n#define REACH ' + (fine < 4 ? '100.' : '150.') + '\n' + s.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>
-        { float D=length(vRel),k=1.; vec3 ta=dFdx(vP),tb=dFdy(vP); float t0=dot(ta,ta),t1=dot(tb,tb),tel=.5*mix(log2(min(t0,t1)+1e-9),log2(max(t0,t1)+1e-9),.5),own=1.; bump=vec3(0.); ${far} diffuseColor.rgb*=k; ${crag}
+        { float D=length(vRel),k=1.; vec3 ta=dFdx(vP),tb=dFdy(vP); float t0=dot(ta,ta),t1=dot(tb,tb),tel=.5*mix(log2(min(t0,t1)+1e-9),log2(max(t0,t1)+1e-9),.5),own=1.,veil=0.; bump=vec3(0.); ${far} diffuseColor.rgb*=k; ${crag}
           vec3 gG=normalize(vG); float show=(1.-smoothstep(REACH*.5,REACH,D))*(.12+.88*own);
           if(show>0.){ vec4 N1=NOI(vP.xz/7.5,7.5),N2=NOI(vP.zx/45.+.37,45.); float rock=vM.x,sand=vM.z,wood=max(0.,1.-vM.w*2.),grav=max(0.,vM.w*2.-1.),grass=1.; vec3 base=diffuseColor.rgb;
             float w[6],bank=smoothstep(.92,.78,gG.y); sand*=1.-bank; rock=smoothstep(.25,.75,rock+(N1.r-.5)*.5); w[${ROCK}]=rock; grass-=rock; w[${SAND}]=grass*smoothstep(.2,.8,sand+(N1.g-.5)*.4); grass-=w[${SAND}]; w[${GRAVEL}]=grass*smoothstep(.2,.8,grav+(N1.b-.5)*.5); grass-=w[${GRAVEL}]; w[${WOOD}]=grass*smoothstep(.2,.8,wood+(N1.a-.5)*.6); grass-=w[${WOOD}];
-            float bare=smoothstep(.62,.80,N1.a*.5+N2.r*.5+clamp((vColor.r-vColor.g)*2.5,-.12,.22)); bare=max(bare,bank); w[${SOIL}]=grass*bare; w[${TURF}]=grass-w[${SOIL}];
+            float bare=smoothstep(.62,.80,N1.a*.5+N2.r*.5+clamp((vColor.r-vColor.g)*2.5,-.12,.22)); bare=max(bare,bank*(1.-veil)); w[${SOIL}]=grass*bare; w[${TURF}]=grass-w[${SOIL}];
             vec3 A=abs(gG); bool up=A.y*(.85+N1.b*.3)>max(A.x,A.z); vec2 wT=along(gG.xz,N1.a); vec2 face=up?vP.xz:vec2(dot(vP.xz,wT),vP.y*1.15);
             const mat2 turn=mat2(.8,.6,-.6,.8); float turnK=step(.5,N1.g+(N2.b-.5)*.4); vec3 sum=vec3(0.),n=vec3(0.); float all=.0001;
             ${flat(TURF)} ${flat(WOOD)} ${flat(GRAVEL)} ${flat(SOIL)} ${steep(ROCK)} ${flat(SAND)}
@@ -110,7 +113,7 @@
     const target = type => new THREE.WebGLRenderTarget(RES, RES, { type, generateMipmaps: false, depthBuffer: true }), colT = target(THREE.UnsignedByteType), lieT = target(THREE.HalfFloatType), F = { fCol: { value: colT.texture }, fLie: { value: lieT.texture }, fAt: { value: new THREE.Vector4(0, 0, SPAN, 0) }, fCar: { value: new THREE.Vector4(1e6, 0, 1, 0) }, fTime: U.time, noi: U.noi, fSnow: { value: 0 } };
     const above = new THREE.OrthographicCamera(-SPAN / 2, SPAN / 2, SPAN / 2, -SPAN / 2, 1, 1500); above.layers.set(LAYER); above.up.set(0, 0, -1); above.matrixAutoUpdate = true;
     const from = d => new THREE.ShaderMaterial({ side: THREE.DoubleSide, uniforms: { y0: { value: 0 } }, vertexShader: 'attribute vec3 color;attribute vec4 mt;varying vec3 c;varying vec4 m;varying vec2 h;void main(){c=color;m=mt;vec4 w=modelMatrix*vec4(position,1.);h=vec2(w.y,normalize(mat3(modelMatrix)*normal).y);gl_Position=projectionMatrix*viewMatrix*w;}',
-      fragmentShader: 'uniform float y0;varying vec3 c;varying vec4 m;varying vec2 h;void main(){' + (d ? 'float g=m.w>.99?0.:max(0.,m.w*2.-1.),f=max(0.,1.-m.w*2.);gl_FragColor=vec4(h.x-y0,(1.-m.x)*(1.-smoothstep(.0,.35,g))*step(m.w,.99)*(1.-m.z*.93)*(1.-f*.72)*smoothstep(.45,.7,h.y),max(g,m.x*.5),m.y);' : 'gl_FragColor=vec4(sqrt(c),1.);') + '}' }), colM = from(false), lieM = from(true);
+      fragmentShader: 'uniform float y0;varying vec3 c;varying vec4 m;varying vec2 h;void main(){' + (d ? 'float g=m.w>.99?0.:max(0.,m.w*2.-1.),f=max(0.,1.-m.w*2.);gl_FragColor=vec4(h.x-y0,(1.-m.x)*(1.-smoothstep(.0,.35,g))*step(m.w,.99)*(1.-m.z*.93)*(1.-f*.72)*smoothstep(.36,.58,h.y),max(g,m.x*.5),m.y);' : 'gl_FragColor=vec4(sqrt(c),1.);') + '}' }), colM = from(false), lieM = from(true);
     const seen = m => new THREE.Mesh(new THREE.BufferGeometry(), m).material, passes = [{ t: colT, m: seen(colM) }, { t: lieT, m: seen(lieM) }];
     const last = { x: 1e9, z: 1e9, wx: 0, wz: 0, n: -1, t: 0 }; let on = true, clock = 0;
     const survey = p => {
