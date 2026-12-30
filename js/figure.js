@@ -1,4 +1,4 @@
-/* A spectator's body: how its proportions are set, how its joints move, and the movements it knows. people.js puts the crowd at the track with it, and workshop.js lets the player change it.
+/* A spectator's body: how its proportions are set, how its joints move, and the movements it knows. people.js puts the crowd at the track with it, and tools/people/studio.js draws it, tries changes and writes them back here.
    All angles are of real joints, in degrees, and stay within what a joint can do. */
 (function () {
   const { sin, cos, PI, min, max, abs, hypot, atan2, sqrt, acos, exp } = Math, clamp = (v, a, b) => v < a ? a : v > b ? b : v, lerp = (a, b, t) => a + (b - a) * t, RAD = PI / 180;
@@ -23,7 +23,7 @@
     { id: 'height', name: 'Height', lo: 90, hi: 108, sex: '' }, { id: 'head', name: 'Head', lo: 88, hi: 115, sex: '' }, { id: 'neck', name: 'Neck', lo: 75, hi: 135, sex: '' }, { id: 'shoulders', name: 'Shoulders', lo: 85, hi: 118, sex: '' },
     { id: 'chest', name: 'Chest', lo: 85, hi: 125, sex: 'm' }, { id: 'belly', name: 'Belly', lo: 70, hi: 180, sex: 'm' }, { id: 'waist', name: 'Waist', lo: 82, hi: 130, sex: 'f' }, { id: 'hips', name: 'Hips', lo: 88, hi: 120, sex: 'f' },
     { id: 'upper', name: 'Upper arms', lo: 80, hi: 120, sex: '' }, { id: 'fore', name: 'Forearms', lo: 80, hi: 120, sex: '' }, { id: 'hands', name: 'Hands', lo: 80, hi: 125, sex: '' }, { id: 'legs', name: 'Legs', lo: 88, hi: 112, sex: '' }, { id: 'armwide', name: 'Arm width', lo: 80, hi: 130, sex: '' }, { id: 'legwide', name: 'Leg width', lo: 80, hi: 130, sex: '' }];
-  /* What each spectator was tuned to in the workshop. The model's upper arms are a sixth too short beside measured people, and its arms an eighth too thin. */
+  /* What each spectator was tuned to. The model's upper arms are a sixth too short beside measured people, and its arms an eighth too thin. */
   /** const TUNED: Dict<Dict<Number>> */
   const TUNED = {
     m1: { shoulders: 91, upper: 115, armwide: 110 },
@@ -39,9 +39,9 @@
     m6: { shoulders: 91, neck: 108, upper: 116, armwide: 112, fore: 102 },
     m7: { shoulders: 91, upper: 116, armwide: 114, legs: 98 } };
 
-  /* One body with its proportions set. c: a person from the data, with the points of the body as they come. mine: the player's shares, on top of the tuned ones */
-  function shape(c, body, mine) {
-    const { P: P0, bi, bw } = body, J0 = c.J, n = P0.length / 3, own = TUNED[c.id] || {}, k = id => (own[id] ?? 100) / 100 * (mine[id] ?? 100) / 100, P = new Float32Array(P0.length), J = [], A /*: Number[][] */ = [], H0 = c.H, one = [1, 0, 0, 0, 1, 0, 0, 0, 1];
+  /* One body with its proportions set. c: a person from the data, with the points of the body as they come. trial: shares to try, by feature, in place of the tuned ones */
+  function shape(c, body, trial) {
+    const { P: P0, bi, bw } = body, J0 = c.J, n = P0.length / 3, own = { ...TUNED[c.id], ...trial }, k = id => (own[id] ?? 100) / 100, P = new Float32Array(P0.length), J = [], A /*: Number[][] */ = [], H0 = c.H, one = [1, 0, 0, 0, 1, 0, 0, 0, 1];
     const along = (a, b, s, g) => { const u = unit(sub(J0[b], J0[a])), t = s - g; return [g + t * u[0] * u[0], t * u[0] * u[1], t * u[0] * u[2], t * u[0] * u[1], g + t * u[1] * u[1], t * u[1] * u[2], t * u[0] * u[2], t * u[1] * u[2], g + t * u[2] * u[2]]; }, wide = (x, y, z) => [x, 0, 0, 0, y, 0, 0, 0, z];
     for (let i = 0; i < NB; i++) A.push(one);
     const sh = k('shoulders'), hip = k('hips'), g = k('armwide'), gl = k('legwide'), hd = k('hands'); A[0] = wide(hip, 1, 1 + (hip - 1) * .7); A[2] = wide(1 + (sh - 1) * .6 + (k('chest') - 1) * .35, 1, k('chest')); A[3] = along(3, 4, k('neck'), 1); A[4] = wide(k('head'), k('head'), k('head'));
@@ -88,8 +88,8 @@
     sitcheer: { name: 'Sit and cheer', sit: true, touch: '', w: 8, gap: [0, 0], a: { body: { nod: -6 }, arm: { raise: 148, front: 35, bend: 24, roll: -40, palm: 20, grip: -12, index: -12 }, leg: SEAT }, b: { body: { lean: 6 }, arm: { raise: 122, front: 35, bend: 52, roll: -50, palm: 15, grip: -5 }, leg: SEAT } },
   };
   const laid = p => { const arm = p.arm || {}, leg = p.leg || {}, of = { body: p.body || {}, armL: arm, armR: p.armR || arm, legL: leg, legR: p.legR || leg }; return ANGLES.map(q => of[q.part][q.id.split('.')[1]] ?? q.d); };
-  /* a movement ready for use, with the player's angles, if any, in place of the usual ones. mine: { a, b: angles by id, w: how many times as fast } */
-  const act = (k, mine) => { const q = MOVES[k]; if (!q) throw new Error(`nobody knows how to ${k}`); const own = (p, m) => laid(p).map((v, i) => clamp(m[ANGLES[i].id] ?? v, ANGLES[i].lo, ANGLES[i].hi)), { a = {}, b = {}, w = 1 } = mine || {}; return { a: own(q.a, a), b: own(q.b, b), w: q.w * w, touch: q.touch, gap: q.gap, sit: q.sit }; };
+  /* a movement ready for use, with angles to try, if any, in place of the usual ones. trial: { a, b: angles by id, w: how many times as fast } */
+  const act = (k, trial) => { const q = MOVES[k]; if (!q) throw new Error(`nobody knows how to ${k}`); const own = (p, m) => laid(p).map((v, i) => clamp(m[ANGLES[i].id] ?? v, ANGLES[i].lo, ANGLES[i].hi)), { a = {}, b = {}, w = 1 } = trial || {}; return { a: own(q.a, a), b: own(q.b, b), w: q.w * w, touch: q.touch, gap: q.gap, sit: q.sit }; };
 
   /* Turn the pose at t, 0 to 1, of a movement into the bones of one body, each written as a dual quaternion: a turn and a shift that blend without pinching the joint between two bones, two texels a bone.
      look is [turn, tilt] of the head beyond the pose. Gives back where a point of the body goes: (bone, point) => place */

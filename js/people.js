@@ -14,7 +14,6 @@
   /* They look at one place, each from where they are. on: they have a body now, else they are part of a sprite batch, as number i of it, with their size in size. look: where the head has turned to, once it has been seen */
   /** type Person = { x: Number, y: Number, z: Number, a: Number, c: Number, k: Number, sit: Boolean, shade: Number, t: Number, ph: Number, sp: Number, s: Number, w: Number, on: Boolean, look: Number | Null, size: BufferAttribute | Null, i: Number } */
 
-  /* o.mine: what the player made of the crowd in the workshop: { people: shares by feature for each person, moves: angles for each movement } */
   function make(o) {
     const { scene, T, low, land } = o, renderer /*: Renderer */ = o.renderer, U = o.U, COVER = Nature.COVER, HEAD = `uniform float wet,dens;varying vec3 vRel;${Nature.AIR}`, END = '\n#include <tonemapping_fragment>\n#include <colorspace_fragment>\n}', FOGGED = 'c*=lightAt(vRel);c*=1.+beam(vRel)*2.2/(.25+dimA.g*2.);c=mix(c,airCol(v,wet),airAmt(vRel,cameraPosition.y,dens));c=veil(c,vRel);';
     const D = PeopleData; const CAP = low ? 16 : 34, NEAR = low ? 25 : 32, raw = Uint8Array.from(atob(D.geo), c => c.charCodeAt(0)).buffer, group = new THREE.Group(); scene.add(group);
@@ -27,7 +26,7 @@
     for (let k = 0; k < 90; k++) spot(floor(rnd() * T.N), rnd() < .5 ? 1 : -1, .75 + rnd() * 2);
 
     /* each person has two standing and two seated acts */
-    const NC = D.people.length, mine = o.mine, moves = {}; for (const k of [...SITS, ...STANDS]) moves[k] = Figure.act(k, mine.moves[k]);
+    const NC = D.people.length, moves = {}; for (const k of [...SITS, ...STANDS]) moves[k] = Figure.act(k);
     const acts = D.people.map((c, i) => [STANDS[i * 3 % 8], STANDS[(i * 3 + 1 + (i / 3 | 0)) % 8], SITS[i % 4], SITS[(i + 2 + (i >> 2)) % 4]].map(k => moves[k]));
     L.forEach(q => { do q.c = floor(rnd() * NC); while (q.sit && D.people[q.c].id === 'f4');   // a pencil skirt does not sit down well
       q.k = (q.sit ? 2 : 0) + (rnd() < .5 ? 1 : 0); q.w = acts[q.c][q.k].w * q.sp; });
@@ -39,7 +38,7 @@
     const near = new THREE.ShaderMaterial({ uniforms: uni, side: THREE.DoubleSide, ...COVER, vertexShader: SKIN + `attribute vec4 at,sh;varying vec3 vRel,vN,vT;varying vec2 vU;varying float vS;void main(){vec3 p,n;rigged(p,n);float s=sin(at.w),c=cos(at.w);vec3 w=at.xyz+vec3(c*p.x+s*p.z,p.y,c*p.z-s*p.x);vN=vec3(c*n.x+s*n.z,n.y,c*n.z-s*n.x);vU=uv;vS=sh.w;vT=sh.xyz;vRel=w-cameraPosition;gl_Position=projectionMatrix*viewMatrix*vec4(w,1.);}`,
       fragmentShader: HEAD + `uniform sampler2D map;varying vec3 vN,vT;varying vec2 vU;varying float vS;void main(){vec4 t=texture2D(map,vU);float a=(t.a-.45)/max(fwidth(t.a),.02)+.5;if(a<.2)discard;${CLOTH}vec3 N=normalize(vN);${LIGHT}${FOGGED}gl_FragColor=vec4(c,clamp(a,0.,1.));${END}` });
     const bodies = D.people.map(c => {
-      const body = Figure.unpack(D, raw, c), fig = Figure.shape(c, body, mine.people[c.id] || {}), g = Figure.geometry(body); g.attributes.position.array.set(fig.P);
+      const body = Figure.unpack(D, raw, c), fig = Figure.shape(c, body), g = Figure.geometry(body); g.attributes.position.array.set(fig.P);
       const M = max(CAP, KINDS * 2 * YAWS), each = (name, n) => { const q = new THREE.InstancedBufferAttribute(new Float32Array(M * n), n); q.setUsage(THREE.DynamicDrawUsage); g.setAttribute(name, q); return q; }, at = each('at', 4), slot = each('slot', 1), sh = each('sh', 4); g.instanceCount = 0;
       const m = new THREE.Mesh(g, near); m.frustumCulled = false; m.visible = false; group.add(m); return { m, g, at, slot, sh, fig };
     });
@@ -79,7 +78,7 @@
         n[q.c]++; const was = q.look ?? look[0], now = was + (look[0] - was) * min(1, dt * 7); q.look = now; Figure.rig(fig, acts[q.c][q.k], .5 + .5 * w, [now, look[1]], BD, i * NB * 8); at.setXYZW(k, q.x, q.y, q.z, body); slot.setX(k, i); const [r, g, b] = TINT[q.t]; sh.setXYZW(k, r, g, b, q.shade);
       });
       if (live.length) bones.needsUpdate = true; bodies.forEach(({ m, g, at, slot, sh }, i) => { m.visible = n[i] > 0; g.instanceCount = n[i]; if (n[i]) at.needsUpdate = slot.needsUpdate = sh.needsUpdate = true; });
-    }, free() { scene.remove(group); for (const o of group.children) o.geometry.dispose(); map.dispose(); bones.dispose(); } };
+    }};
     im.onload = () => { map.needsUpdate = true; photograph(); }; im.src = D.map; return out;
   }
 
@@ -90,10 +89,8 @@
   const some = x => x;
   let here = false;
   const People = {
-    forget() { const old = shots; shots = null; if (old) for (const t of old) t.dispose(); },
-    /* the data by itself, for the workshop */
-    data: () => new Promise(done => { if (here) return done(PeopleData); const s = document.createElement('script'); s.src = 'js/peopledata.js'; s.onload = () => { here = true; done(PeopleData); }; s.onerror = () => done(null); document.head.appendChild(s); }),
-    load: o => People.data().then(d => d ? some(make(o)) : none())
+    forget() { shots = null; },
+    load: o => new Promise(done => { if (here) return done(some(make(o))); const s = document.createElement('script'); s.src = 'js/peopledata.js'; s.onload = () => { here = true; done(some(make(o))); }; s.onerror = () => done(none()); document.head.appendChild(s); })
   };
   window.People = People;
 })();
