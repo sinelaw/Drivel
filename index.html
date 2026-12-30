@@ -68,7 +68,8 @@
   js/field.js 5299 2492
   js/atlas.js 12591 4985
   js/pointer.js 5033 2350
-  js/menu.js 9495 3840
+  js/icons.js 3332 1614
+  js/menu.js 9510 3849
   js/main.js 87628 30497
 </script>
 <script>
@@ -125,14 +126,14 @@
 <div id="hud" hidden>
   <div id="laps" class="figures"><b id="now">0:00.000</b><span id="delta"></span><p><span id="klast">Last</span> <i id="last">–</i></p><p><span id="kbest">Best</span> <i id="best">–</i></p></div>
   <canvas id="map" width="280" height="280" role="button" aria-label="Map. Opens the large map" title="Large map"></canvas>
-  <div id="tools" class="strip"><button id="bcam">Camera</button><button id="bback" hidden>Rewind</button><button id="breset">Reset</button><button id="bpause">Pause</button></div>
+  <div id="tools" class="strip"><button id="bcam" data-icon="camera"><span>Camera</span></button><button id="bback" data-icon="rewind" hidden><span>Rewind</span></button><button id="breset" data-icon="reset"><span>Reset</span></button><button id="bpause" data-icon="pause"><span>Pause</span></button></div>
   <canvas id="gmeter" width="288" height="176" aria-label="G-force monitor"></canvas>
   <canvas id="tele" width="440" height="400" aria-label="Tyre and grip telemetry"></canvas>
   <div id="dash"><canvas id="dial" width="480" height="480"></canvas><canvas id="tach" width="400" height="48"></canvas><div id="nums" class="figures"><b id="gear">1</b><b id="speed">0</b><span id="unit">km/h</span></div><div id="lamps" class="tell"><i id="labs">ABS</i><i id="ltc">TC</i><i id="lesc">ESC</i><i id="lauto">Autopilot</i><i id="leasy" hidden>Easy</i></div></div>
   <div id="drift" class="figures score" hidden><b id="dnow">0</b><p><span>Best</span> <i id="dbest">0</i></p></div>
   <div id="pace" class="figures" hidden><label for="prange">Pace<b id="pword">Brisk</b></label><div class="fader"><input type="range" id="prange" min="0" max="150" step="1" value="50" aria-orientation="vertical"></div></div>
   <div id="race" class="figures score" hidden><b id="rplace">1/4</b><p id="rleft"></p><p id="rgap"></p></div>
-  <div id="way" class="figures" hidden><svg id="warrow" viewBox="0 0 40 40" aria-hidden="true"><path/></svg><div><b id="wnext"></b><p id="wto"></p></div><button id="wend" class="round" aria-label="End directions"><svg viewBox="0 0 22 22"><path d="M5 5l12 12M17 5L5 17"/></svg></button></div>
+  <div id="way" class="figures" hidden><svg id="warrow" viewBox="0 0 40 40" aria-hidden="true"><path/></svg><div><b id="wnext"></b><p id="wto"></p></div><button id="wend" data-icon="close" class="round" aria-label="End directions"></button></div>
   <div id="pin" aria-hidden="true" hidden><i></i><span id="pfar"></span></div>
   <div id="lights" class="lights" aria-hidden="true" hidden><i></i><i></i><i></i><i></i><i></i></div>
   <div id="msg" class="say" role="status"></div>
@@ -140,14 +141,14 @@
 <section id="large" aria-labelledby="mtitle" hidden>
   <header><h2 id="mtitle" class="title">Map</h2><p>Click or tap a place for directions or an airdrop.</p></header>
   <canvas id="atlas" aria-label="The land and the roads around your car, north up"></canvas>
-  <div id="mfoot"><div class="strip"><button id="mfar" aria-label="Show more land">−</button><button id="mnear" aria-label="Closer">+</button></div><p class="figures"><i id="mbar"></i><span id="mscale"></span></p></div>
-  <button id="mclose" class="round" aria-label="Close the map"><svg viewBox="0 0 22 22"><path d="M5 5l12 12M17 5L5 17"/></svg></button>
+  <div id="mfoot"><div class="strip"><button id="mfar" data-icon="minus" aria-label="Show more land"></button><button id="mnear" data-icon="plus" aria-label="Closer"></button></div><p class="figures"><i id="mbar"></i><span id="mscale"></span></p></div>
+  <button id="mclose" data-icon="close" class="round" aria-label="Close the map"></button>
 </section>
 <dialog id="sure" class="card" aria-labelledby="stitle" aria-describedby="swhere swarn"><h2 id="stitle">Airdrop here?</h2><p id="swhere"></p><p id="swarn" hidden></p><div><button id="syes" class="start">Drop me</button><button id="sno" class="quiet">Cancel</button></div></dialog>
 <div id="spot" class="card" role="menu" hidden></div>
 <div id="touch" hidden>
   <div id="tsteer" class="rail"><i></i><u></u></div>
-  <button id="tdown" class="round" aria-label="Shift down"><svg viewBox="0 0 22 22"><path d="M4 11h14"/></svg></button><button id="tup" class="round" aria-label="Shift up"><svg viewBox="0 0 22 22"><path d="M4 11h14M11 4v14"/></svg></button>
+  <button id="tdown" data-icon="minus" class="round" aria-label="Shift down"></button><button id="tup" data-icon="plus" class="round" aria-label="Shift up"></button>
   <div id="thand" class="round">Hand<br>brake</div>
   <div id="tpedals" class="lever"><u></u><div id="tgas" class="gas"><b>Gas</b></div><div id="tbrake" class="brake"><b>Brake</b></div><i></i></div>
 </div>
@@ -157,14 +158,14 @@
 <main id="menu" data-tab="track">
   <header><h1 class="title">Drivel</h1><p>Real tyre, suspension and engine physics.</p>
     <!-- the menu shows one section at a time, and these open them -->
-    <nav id="tabs" class="tabs" aria-label="Menu sections"><button data-tab="track" aria-current="true">Track<span id="ptrack"></span></button><button data-tab="race">Mode<span id="prace"></span></button><button data-tab="car">Car<span id="pcar"></span></button><button data-tab="weather">Weather<span id="pweather"></span></button><button data-tab="setup">Setup<span>Controls</span></button></nav>
+    <nav id="tabs" class="tabs" aria-label="Menu sections"><button data-tab="track" data-icon="track" aria-current="true">Track<span id="ptrack"></span></button><button data-tab="race" data-icon="wheel">Mode<span id="prace"></span></button><button data-tab="car" data-icon="car">Car<span id="pcar"></span></button><button data-tab="weather" data-icon="weather">Weather<span id="pweather"></span></button><button data-tab="setup" data-icon="sliders">Setup<span>Controls</span></button></nav>
   </header>
   <fieldset id="tracks" data-in="track"><legend>Track</legend></fieldset>
   <p id="tnote" data-in="track"></p>
   <button id="anew" data-in="track" class="quiet" hidden>Start somewhere new</button>
   <fieldset id="drives" data-in="race"><legend>Mode</legend>
-    <label class="plate"><input type="radio" name="drives" id="drives-rove" value="rove"><b>Roving</b></label>
-    <label class="plate"><input type="radio" name="drives" id="drives-race" value="race"><b>Racing</b></label>
+    <label class="plate"><input type="radio" name="drives" id="drives-rove" value="rove"><b data-icon="rove">Roving</b></label>
+    <label class="plate"><input type="radio" name="drives" id="drives-race" value="race"><b data-icon="race">Racing</b></label>
     <div id="mates" class="row" role="radiogroup" aria-labelledby="lmates"><span id="lmates">Companions</span><label class="plate"><input type="radio" name="mates" id="mates-0" value="0"><b>0</b></label><label class="plate"><input type="radio" name="mates" id="mates-1" value="1"><b>1</b></label><label class="plate"><input type="radio" name="mates" id="mates-3" value="3"><b>3</b></label><label class="plate"><input type="radio" name="mates" id="mates-5" value="5"><b>5</b></label></div>
     <div id="rivals" class="row" role="radiogroup" aria-labelledby="lrivals"><span id="lrivals">Rivals</span><label class="plate"><input type="radio" name="rivals" id="rivals-1" value="1"><b>1</b></label><label class="plate"><input type="radio" name="rivals" id="rivals-3" value="3"><b>3</b></label><label class="plate"><input type="radio" name="rivals" id="rivals-5" value="5"><b>5</b></label></div>
     <div id="races" class="row" role="radiogroup" aria-labelledby="lraces"><span id="lraces">Distance</span><label class="plate"><input type="radio" name="races" id="races-1" value="1"><b></b></label><label class="plate"><input type="radio" name="races" id="races-2" value="2"><b></b></label><label class="plate"><input type="radio" name="races" id="races-3" value="3"><b></b></label></div>
@@ -194,7 +195,7 @@
   </details>
   <div id="go"><button id="drive" class="start" disabled>Preparing the track</button><button id="watch" class="quiet" disabled>Watch a lap</button><button id="rnew" class="quiet" hidden>Restart</button><button id="rleave" class="quiet" hidden>Leave race</button></div>
   <details id="keys" data-in="setup"><summary>Controls</summary>
-    <dl id="ktouch"><dt>Left pad</dt><dd>Put your thumb down and slide it to steer</dd><dt>Right slider</dt><dd>Up for gas, down for brake, middle to coast. Farther presses harder. Copper means the tyres are at their limit</dd><dt>Reverse</dt><dd>Hold the slider down when stopped, then up to drive off forwards</dd><dt>Handbrake</dt><dd>Hold to lock the rear wheels</dd><dt>Rewind</dt><dd>In a race, turns back time by 2 seconds. Hold it to go farther</dd><dt>Back button</dt><dd>Pause</dd><dt>+ and −</dt><dd>Shift, when automatic gears are off</dd><dt>Tap the map</dt><dd>A large map. Tap a place on it for directions or to be dropped there</dd><dt>Tap the view</dt><dd>What is there, and directions to it</dd><dt>Launch control</dt><dd>At a stop, hold gas and brake with two fingers, then let go of the brake</dd><dt>Pace</dt><dd>While the autopilot drives, slide it up or down to choose how hard. In the red it is faster than the bends allow, and at the very top it crashes a lot</dd></dl>
+    <dl id="ktouch"><dt>Left pad</dt><dd>Put your thumb down and slide it to steer</dd><dt>Right slider</dt><dd>Up for gas, down for brake, middle to coast. Farther presses harder. Copper means the tyres are at their limit</dd><dt>Reverse</dt><dd>Hold the slider down when stopped, then up to drive off forwards</dd><dt>Handbrake</dt><dd>Hold to lock the rear wheels</dd><dt data-icon="camera">Camera</dt><dd>Chase, driver, bonnet, trackside</dd><dt data-icon="reset">Reset</dt><dd>Back to the road</dd><dt data-icon="rewind">Rewind</dt><dd>In a race, turns back time by 2 seconds. Hold it to go farther</dd><dt data-icon="pause">Pause</dt><dd>The back button does it too</dd><dt>+ and −</dt><dd>Shift, when automatic gears are off</dd><dt>Tap the map</dt><dd>A large map. Tap a place on it for directions or to be dropped there</dd><dt>Tap the view</dt><dd>What is there, and directions to it</dd><dt>Launch control</dt><dd>At a stop, hold gas and brake with two fingers, then let go of the brake</dd><dt>Pace</dt><dd>While the autopilot drives, slide it up or down to choose how hard. In the red it is faster than the bends allow, and at the very top it crashes a lot</dd></dl>
     <dl id="kkeys"><dt>W A S D or arrows</dt><dd>Drive. Tap to steer a little, hold to turn hard. Hold brake when stopped to reverse</dd><dt>Space</dt><dd>Handbrake</dd><dt>Q, E</dt><dd>Shift down, up (manual gears)</dd><dt>Click on the view</dt><dd>What is there, and directions to it</dd><dt>M, or click on the map</dt><dd>A large map. Click a place on it for directions or to be dropped there</dd><dt>C</dt><dd>Camera: chase, driver, bonnet, trackside</dd><dt>T</dt><dd>Tyre telemetry</dd><dt>L</dt><dd>Suggested line</dd><dt>O</dt><dd>Autopilot</dd><dt>Comma, full stop</dt><dd>Autopilot slower, faster. The red part is too fast for the bends</dd><dt>R</dt><dd>Reset: back to the road</dd><dt>Backspace</dt><dd>In a race, turns back time by 2 seconds. Hold it to go farther</dd><dt>P or Esc</dt><dd>Pause. From there you can also leave a race</dd><dt>Brake + throttle at a stop</dt><dd>Launch control: release the brake to go</dd><dt>Gamepad</dt><dd>Left stick, triggers, bumpers to shift, left face button to rewind a race</dd></dl>
   </details>
 </main>
