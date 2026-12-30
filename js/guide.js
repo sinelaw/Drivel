@@ -23,15 +23,15 @@
 
   /* ---- what a place is ---- */
   /* The top of the mountain or hill that a point is close to, or null. A click on a skyline seldom hits the very top. */
-  const peak = (net, x0, y0) => {
-    let x = x0, y = y0, z = net.land(x, y); for (const step of [40, 16, 6]) for (let n = 0; n < 30; n++) { let bx = x, by = y, b = z; for (let k = 0; k < 8; k++) { const p = x + Math.cos(k * PI / 4) * step, q = y + Math.sin(k * PI / 4) * step, h = net.land(p, q); if (h > b) { b = h; bx = p; by = q; } } if (b === z) break; x = bx; y = by; z = b; if (hypot(x - x0, y - y0) > 220) return null; }
+  const peak = (net, x0, y0, reach) => {
+    let x = x0, y = y0, z = net.land(x, y); for (const step of [40, 16, 6]) for (let n = 0; n < 30; n++) { let bx = x, by = y, b = z; for (let k = 0; k < 8; k++) { const p = x + Math.cos(k * PI / 4) * step, q = y + Math.sin(k * PI / 4) * step, h = net.land(p, q); if (h > b) { b = h; bx = p; by = q; } } if (b === z) break; x = bx; y = by; z = b; if (hypot(x - x0, y - y0) > reach) return null; }
     let sum = 0; for (let k = 0; k < 12; k++) { const h = net.land(x + Math.cos(k * PI / 6) * 200, y + Math.sin(k * PI / 6) * 200); if (h > z) return null; sum += h / 12; } return z - sum > 22 ? { x, y, z } : null;
   };
-  /* The place at a point: where it is, what to call it and what it is near. land: height of a circuit's country, which only world.js knows */
-  const describe = (T, hit, land) => {
+  /* The place at a point: where it is, what to call it and what it is near. land: height of a circuit's country, which only world.js knows. reach: how far a mountain's top may be from the point and still be meant */
+  const describe = (T, hit, land, reach = 220) => {
     const net = T.net; let { x, y, z } = hit, name = '', near = '';
     if (net) {
-      z = net.land(x, y); const q = net.Q, top = q.shore > 0 && q.e > 12 && (q.mtn > 0.15 || z > 60) ? peak(net, x, y) : null; if (top) { x = top.x; y = top.y; z = top.z; }
+      z = net.land(x, y); const q = net.Q, top = q.shore > 0 && q.e > 12 && (q.mtn > 0.15 || z > 60) ? peak(net, x, y, reach) : null; if (top) { x = top.x; y = top.y; z = top.z; }
       net.land(x, y); if (z < 0.3) { z = 0; name = 'Sea'; }
       else if (q.e < 1) { T.locate(x, y, 12, SPOT); const r = net.runOf(SPOT.i); name = !r || r.kind ? 'Junction' : ['Main road', 'Byroad', 'Gravel track'][r.cls]; }
       else name = top ? q.mtn > 0.3 || z > 220 ? 'Mountain top' : 'Hilltop' : q.shore < 160 ? q.cliff > 0.5 ? 'Sea cliffs' : z < 12 ? 'Beach' : 'Coast' : q.can > 0.5 ? 'Red canyon' : q.des > 0.5 ? 'Desert' : q.mtn > 0.3 ? 'Mountainside' : q.field > 0.5 ? 'Farmland' : q.wood > 0.42 ? 'Forest' : 'Hills';

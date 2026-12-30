@@ -30,7 +30,8 @@
   js/roadgen.js 68702 24481
   js/track.js 42657 15586
   js/drifter.js 7773 3290
-  js/guide.js 22602 8823
+  js/guide.js 22705 8865
+  js/airdrop.js 2616 1274
   js/wear.js 21404 8515
   js/contact.js 8110 3275
   js/rivals.js 19056 7272
@@ -44,10 +45,10 @@
   js/thunder.js 9241 4044
   js/weather.js 17087 6703
   js/sky.js 29954 12086
-  js/world.js 44537 15499
+  js/world.js 44555 15505
   js/sea.js 15862 7021
   js/dive.js 17689 6996
-  js/country.js 77724 27626
+  js/country.js 77738 27629
   js/figure.js 26660 9437
   js/people.js 16816 7053
   js/cardata.js 2666384 1346224
@@ -63,9 +64,10 @@
   js/rain.js 9987 4243
   js/audio.js 15134 5489
   js/dial.js 7903 2870
+  js/atlas.js 12591 4985
   js/pointer.js 5033 2350
   js/menu.js 8890 3632
-  js/main.js 81886 28792
+  js/main.js 86546 30155
 </script>
 <script>
 /* Fetches the game's files, shows how much has really arrived, and picks up where it stopped when the connection drops. */
@@ -120,7 +122,7 @@
 
 <div id="hud" hidden>
   <div id="laps" class="figures"><b id="now">0:00.000</b><span id="delta"></span><p><span id="klast">Last</span> <i id="last">–</i></p><p><span id="kbest">Best</span> <i id="best">–</i></p></div>
-  <canvas id="map" width="280" height="280" aria-label="Track map"></canvas>
+  <canvas id="map" width="280" height="280" role="button" aria-label="Map. Opens the large map" title="Large map"></canvas>
   <div id="tools" class="strip"><button id="bcam">Camera</button><button id="bback" hidden>Rewind</button><button id="breset">Reset</button><button id="bpause">Pause</button></div>
   <canvas id="gmeter" width="288" height="176" aria-label="G-force monitor"></canvas>
   <canvas id="tele" width="440" height="400" aria-label="Tyre and grip telemetry"></canvas>
@@ -133,6 +135,13 @@
   <div id="lights" class="lights" aria-hidden="true" hidden><i></i><i></i><i></i><i></i><i></i></div>
   <div id="msg" class="say" role="status"></div>
 </div>
+<section id="large" aria-labelledby="mtitle" hidden>
+  <header><h2 id="mtitle" class="title">Map</h2><p>Click or tap a place for directions or an airdrop.</p></header>
+  <canvas id="atlas" aria-label="The land and the roads around your car, north up"></canvas>
+  <div id="mfoot"><div class="strip"><button id="mfar" aria-label="Show more land">−</button><button id="mnear" aria-label="Closer">+</button></div><p class="figures"><i id="mbar"></i><span id="mscale"></span></p></div>
+  <button id="mclose" class="round" aria-label="Close the map"><svg viewBox="0 0 22 22"><path d="M5 5l12 12M17 5L5 17"/></svg></button>
+</section>
+<dialog id="sure" class="card" aria-labelledby="stitle" aria-describedby="swhere swarn"><h2 id="stitle">Airdrop here?</h2><p id="swhere"></p><p id="swarn" hidden></p><div><button id="syes" class="start">Drop me</button><button id="sno" class="quiet">Cancel</button></div></dialog>
 <div id="spot" class="card" role="menu" hidden></div>
 <div id="touch" hidden>
   <div id="tsteer" class="rail"><i></i><u></u></div>
@@ -182,8 +191,8 @@
   </details>
   <div id="go"><button id="drive" class="start" disabled>Preparing the track</button><button id="watch" class="quiet" disabled>Watch a lap</button><button id="rnew" class="quiet" hidden>Restart</button><button id="rleave" class="quiet" hidden>Leave race</button></div>
   <details id="keys" data-in="setup"><summary>Controls</summary>
-    <dl id="ktouch"><dt>Left pad</dt><dd>Put your thumb down and slide it to steer</dd><dt>Right slider</dt><dd>Up for gas, down for brake, middle to coast. Farther presses harder. Copper means the tyres are at their limit</dd><dt>Reverse</dt><dd>Hold the slider down when stopped, then up to drive off forwards</dd><dt>Handbrake</dt><dd>Hold to lock the rear wheels</dd><dt>Rewind</dt><dd>In a race, turns back time by 2 seconds. Hold it to go farther</dd><dt>Back button</dt><dd>Pause</dd><dt>+ and −</dt><dd>Shift, when automatic gears are off</dd><dt>Tap the view</dt><dd>What is there, and directions to it</dd><dt>Launch control</dt><dd>At a stop, hold gas and brake with two fingers, then let go of the brake</dd><dt>Pace</dt><dd>While the autopilot drives, slide it up or down to choose how hard. In the red it is faster than the bends allow, and at the very top it crashes a lot</dd></dl>
-    <dl id="kkeys"><dt>W A S D or arrows</dt><dd>Drive. Tap to steer a little, hold to turn hard. Hold brake when stopped to reverse</dd><dt>Space</dt><dd>Handbrake</dd><dt>Q, E</dt><dd>Shift down, up (manual gears)</dd><dt>Click on the view</dt><dd>What is there, and directions to it</dd><dt>C</dt><dd>Camera: chase, driver, bonnet, trackside</dd><dt>T</dt><dd>Tyre telemetry</dd><dt>L</dt><dd>Suggested line</dd><dt>O</dt><dd>Autopilot</dd><dt>Comma, full stop</dt><dd>Autopilot slower, faster. The red part is too fast for the bends</dd><dt>R</dt><dd>Reset: back to the road</dd><dt>Backspace</dt><dd>In a race, turns back time by 2 seconds. Hold it to go farther</dd><dt>P or Esc</dt><dd>Pause. From there you can also leave a race</dd><dt>Brake + throttle at a stop</dt><dd>Launch control: release the brake to go</dd><dt>Gamepad</dt><dd>Left stick, triggers, bumpers to shift, left face button to rewind a race</dd></dl>
+    <dl id="ktouch"><dt>Left pad</dt><dd>Put your thumb down and slide it to steer</dd><dt>Right slider</dt><dd>Up for gas, down for brake, middle to coast. Farther presses harder. Copper means the tyres are at their limit</dd><dt>Reverse</dt><dd>Hold the slider down when stopped, then up to drive off forwards</dd><dt>Handbrake</dt><dd>Hold to lock the rear wheels</dd><dt>Rewind</dt><dd>In a race, turns back time by 2 seconds. Hold it to go farther</dd><dt>Back button</dt><dd>Pause</dd><dt>+ and −</dt><dd>Shift, when automatic gears are off</dd><dt>Tap the map</dt><dd>A large map. Tap a place on it for directions or to be dropped there</dd><dt>Tap the view</dt><dd>What is there, and directions to it</dd><dt>Launch control</dt><dd>At a stop, hold gas and brake with two fingers, then let go of the brake</dd><dt>Pace</dt><dd>While the autopilot drives, slide it up or down to choose how hard. In the red it is faster than the bends allow, and at the very top it crashes a lot</dd></dl>
+    <dl id="kkeys"><dt>W A S D or arrows</dt><dd>Drive. Tap to steer a little, hold to turn hard. Hold brake when stopped to reverse</dd><dt>Space</dt><dd>Handbrake</dd><dt>Q, E</dt><dd>Shift down, up (manual gears)</dd><dt>Click on the view</dt><dd>What is there, and directions to it</dd><dt>M, or click on the map</dt><dd>A large map. Click a place on it for directions or to be dropped there</dd><dt>C</dt><dd>Camera: chase, driver, bonnet, trackside</dd><dt>T</dt><dd>Tyre telemetry</dd><dt>L</dt><dd>Suggested line</dd><dt>O</dt><dd>Autopilot</dd><dt>Comma, full stop</dt><dd>Autopilot slower, faster. The red part is too fast for the bends</dd><dt>R</dt><dd>Reset: back to the road</dd><dt>Backspace</dt><dd>In a race, turns back time by 2 seconds. Hold it to go farther</dd><dt>P or Esc</dt><dd>Pause. From there you can also leave a race</dd><dt>Brake + throttle at a stop</dt><dd>Launch control: release the brake to go</dd><dt>Gamepad</dt><dd>Left stick, triggers, bumpers to shift, left face button to rewind a race</dd></dl>
   </details>
 </main>
 <p id="leaving" role="status" hidden>Press back again to leave the game</p>

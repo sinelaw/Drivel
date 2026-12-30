@@ -399,7 +399,7 @@
     /* what a mirror leaves out: see Interior.Mirrors */
     let plain = 0; const unseen = () => [...lawn.rings, ...whole3.map(q => q.m), air.rain], flat = on => { kit.flat(on); if (on) { plain = near.value; near.value = -50; } else near.value = plain; };
     const follow = p => Sky.follow(sunL, p, air.dir);
-    return { W, U, land: none(), sky: air, water: some(water), line, trail, boards: _ => { }, paintLine, tick: tickAll, settle, recentre, setExtras, unseen, flat, follow, dispose };
+    return { W, U, land: none(), wood: none(), sky: air, water: some(water), line, trail, boards: _ => { }, paintLine, tick: tickAll, settle, recentre, setExtras, unseen, flat, follow, dispose };
   }
   const Country = { make };
   window.Country = Country;
