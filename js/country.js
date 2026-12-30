@@ -109,7 +109,7 @@
     /* Beyond the close-ups: broad light and dark, strata on rock, ripples on sand. Near the eye only its slow part stays. */
     const FARLAND = `float nr=1.-smoothstep(40.,150.,D),mid=1.-smoothstep(REACH*.5,REACH,D),soft=max(vM.y,vM.z*.62); vec2 tw=vec2(vP.x*.8+vP.z*.6,vP.z*.8-vP.x*.6);
           vec4 a=vec4(.5),r=vec4(.5),e=NOI(vP.xz/450.+.7,450.),fb=vec4(.5); if(D<700.)fb=(NOI(vP.xz/37.5+.3,37.5)+NOI(tw/45.,45.))*.7-.2; if(D>150.)fb=mix(NOI(vP.zx/180.+.1,180.),fb,1.-smoothstep(150.,700.,D)); if(mid<1.)a=NOI(vP.xz/4.5,4.5);
-          if(vM.x>.004){ vec2 h=vec2(vP.x+vP.z,vP.y); r=NOI(h/vec2(45.,11.25),16.)*.55+NOI(h/vec2(120.,22.5)+vec2(.4,.2),32.)*.45; if(D>250.)r=mix(r,NOI(h/vec2(225.,90.),110.),smoothstep(250.,1200.,D)); }
+          if(vM.x>.004&&D>900.){ vec2 h=vec2(vP.x+vP.z,vP.y); r=mix(vec4(.5),NOI(h/vec2(225.,90.),110.),smoothstep(900.,1500.,D)); }
           k=mix(.71+.42*fb.g+.36*e.b,1.,soft*.8); k=mix(k,.68+.72*r.r,vM.x);
           bump=mix(vec3(a.g+fb.r-1.,0.,a.b+fb.a-1.)*.55*(1.-soft*.75)*(1.-mid*.7),vec3(r.g-.5,(r.b-.5)*.5,r.a-.5)*1.3,vM.x); if(vM.z>.01&&nr>0.){ float rip=NOI(vec2(tw.x,tw.y*.25)/7.5,7.5).b-.5; bump+=vec3(rip,0.,-rip)*vM.z*nr*.35; } bump*=mix(1.,.55,smoothstep(300.,1500.,D));`;
     const earth = Ground.soil(new THREE.MeshLambertMaterial({ vertexColors: true }), { noi: U.noi }, FARLAND, true);
@@ -355,7 +355,7 @@
       const { L, R, F, more } = yield* flora(t, false); t.more = more; t.plants = [L]; let ia = none();
       const G = t.g; if (F.length) { const wood = kit.patch(F); wood.group.position.set(t.x, t.y, 0); G.add(wood.group); t.casts = casters(wood.group); t.wood = some(wood); }
       if (L.length) { const c = cards(L); ia = some(c.ia); t.casts.push(c.m); G.add(c.m); }
-      for (const [some, reach] of [[R.filter(r => !r.fallen), 420], [R.filter(r => r.fallen), 170]]) if (some.length) { const m = Ground.lay(some, rock, low); m.position.set(t.x, t.y, 0); m.userData.reach = reach; t.rocks.push(m); G.add(m); }
+      for (const [heap, reach] of [[R.filter(r => !r.fallen), 420], [R.filter(r => r.fallen), 170]]) if (heap.length) { const m = Ground.lay(heap, rock, low); m.position.set(t.x, t.y, 0); m.userData.reach = reach; t.rocks.push(m); G.add(m); }
       place([G]); t.count = L.length / 8 + F.length; t.items = standing(t, t.wood, L, ia, R); t.task.ready = true;
     }
     const LEAD = SINGLE + 190;                                                                            // from the middle of a plot, so that it is ready some 100 m before anything on it shows
