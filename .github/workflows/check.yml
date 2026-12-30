@@ -48,6 +48,8 @@ jobs:
         run: node test/resume.js
       - name: A fall into the sea
         run: node test/sea.js
+      - name: Trees break and rocks hold
+        run: node test/break.js
       - name: The large map, directions and airdrops
         run: node test/atlas.js 390x844
       - uses: actions/upload-artifact@v7

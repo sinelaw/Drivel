@@ -13,15 +13,15 @@ function play(renderer) {
   /* one circuit with its scenery, the marks and smoke on it, its weather, and what is under water */
   const newSeed = () => 1 + floor(Math.random() * 1e6);
   const lay = seed => {
-    const T = Track.build(opt.track, seed, low), scene = new THREE.Scene(), world = T.endless ? Country.make(renderer, scene, T, low) : World.make(renderer, scene, T, low), marks = new World.Marks(world.W), puffs = new World.Puffs(world.W), sea = world.water, net = T.net, dive = sea && net ? some(new Dive(world, sea, net, T.O, scene, low)) : none();
-    glare.lens.value.set(0, 0, 0, 1); climate.set(opt.weather, T, floor(Math.random() * 1e6)); world.sky.set(climate); return { T, scene, world, marks, puffs, dive };
+    const T = Track.build(opt.track, seed, low), scene = new THREE.Scene(), world = T.endless ? Country.make(renderer, scene, T, low) : World.make(renderer, scene, T, low), marks = new World.Marks(world.W), puffs = new World.Puffs(world.W), things = world.things, debris = things ? some(new Debris(world.W, things.ground, puffs, low)) : null, sea = world.water, net = T.net, dive = sea && net ? some(new Dive(world, sea, net, T.O, scene, low)) : none();
+    glare.lens.value.set(0, 0, 0, 1); climate.set(opt.weather, T, floor(Math.random() * 1e6)); world.sky.set(climate); return { T, scene, world, marks, puffs, debris, dive };
   };
   /* the chosen car. SHARP: pixels of the drawings on it. The other cars have half of that */
   const SHARP = low ? 1024 : 2048;
-  const fetchCar = () => { const spec = carOf(), car = new Phys.Car(spec, T.ground), model = CarModel.build(spec, spec.look.colour, SHARP), water = world.water; car.sea = water ? { t: 0, level: (x, y, depth, t) => water.level(x, y, depth, t) } : null; world.W.add(model.group); return { car, model }; };
+  const fetchCar = () => { const spec = carOf(), car = new Phys.Car(spec, T.ground), model = CarModel.build(spec, spec.look.colour, SHARP), water = world.water; car.sea = water ? { t: 0, level: (x, y, depth, t) => water.level(x, y, depth, t) } : null; car.things = world.things; world.W.add(model.group); return { car, model }; };
   /* the drive that was left on the endless roads, or null */
   const left = loadKept('journey', none()), again = left && left.seed && left.track === opt.track ? left : null;
-  let { T, scene, world, marks, puffs, dive } = lay(again ? again.seed : newSeed()), { car, model } = fetchCar();
+  let { T, scene, world, marks, puffs, debris, dive } = lay(again ? again.seed : newSeed()), { car, model } = fetchCar();
   let people = none();
   /* easy mode: the walls that keep the player on the road (easy.js), and how they look (field.js) */
   let easy = new Easy(T, car), wall = new Field(world.W, world.U.time), helps = false;
@@ -35,7 +35,7 @@ function play(renderer) {
   const callOff = () => { endGuide(); const r = race, c = course; if (r) r.leave(); race = null; tape = null; still = 0; backing = false; if (winding) { winding = null; document.body.classList.remove('winding'); const S = sound; if (S) S.wind(0); } $('bback').hidden = true; if (c) Course.free(c); course = null; sheetAt = null; $('race').hidden = $('result').hidden = $('lights').hidden = true; };
   const setRace = () => {
     const field = others; callOff(); if (!opt.race || !field) return; if (T.endless) { T.locate(car.p[0], car.p[1], 11, L, car.p[2]); T.place(car, T.safe(L.s), 0); for (let i = 0; i < 300; i++) car.step(0.001); }
-    if (pilot) field.player.driver = some(driver); const r = new Racing.Race(T, field, opt.race); race = r; tape = new Rewind.Tape(T, field, r); driver.v.length = T.endless ? 0 : driver.v.length; driver.find(false); const way = r.course, net = T.net; if (way && net) { const c = Course.build(T, net, r, way); course = c; world.W.add(c); } shownRace = ''; lap.valid = false; camInit = false; marks.last.fill(null);
+    if (pilot) field.player.driver = some(driver); const r = new Racing.Race(T, field, opt.race); race = r; tape = new Rewind.Tape(T, field, r, world.things); driver.v.length = T.endless ? 0 : driver.v.length; driver.find(false); const way = r.course, net = T.net; if (way && net) { const c = Course.build(T, net, r, way); course = c; world.W.add(c); } shownRace = ''; lap.valid = false; camInit = false; marks.last.fill(null);
   };
   const nth = n => `${n}${['', 'st', 'nd', 'rd'][n] || 'th'}`;
   /* the start signal, the player's place and the way still to go, and the table at the end */
@@ -140,8 +140,10 @@ function play(renderer) {
     const g = guide, r = g ? g.route : null, net = T.net; if (!g || !r) return; sheetAt = null; if (net) { if (r.back && pilot) { const e = Rivals.entry(car, car.spec, 0, 0, 0.5); e.driver = some(driver); e.turn = { w: net.stance(car).w, on: false, back: false, t: 0, shut: 0 }; self = some(e); } else { net.follow(r.line); driver.find(false); } }
     if (r.back) say('Turn round when you can', 2.5); showLine();
   }
+  /* off the road there are trees and rocks to steer clear of */
+  let dodge = 0, looked = 0; const swerve = dt => { const things = world.things, land = overland(); if (!things || !land && !dodge) return; looked -= dt; if (looked <= 0) { looked = 0.05; dodge = land ? things.way(car, T.line, driver.m, dodge) : 0; if (!others) driver.hold = land && things.tight ? 3.5 : 99; } driver.aside += clamp(dodge - driver.aside, -4 * dt, 4 * dt); if (!dodge && abs(driver.aside) < 0.02) driver.aside = 0; };
   function atHelm(dt) {
-    const e = self, g = guide, r = g ? g.route : null, net = T.net; if (!e || !r || !net) { driver.drive(dt); return; } const field = others; e.driver = some(driver); if (!field) driver.hold = 99; Rivals.about(T, field ? [e, ...field.cars] : [e], e, dt); if (e.turn) return; self = none(); driver.hold = 99; net.follow(r.line); driver.find(false);
+    swerve(dt); const e = self, g = guide, r = g ? g.route : null, net = T.net; if (!e || !r || !net) { driver.drive(dt); return; } const field = others; e.driver = some(driver); if (!field) driver.hold = 99; Rivals.about(T, field ? [e, ...field.cars] : [e], e, dt); if (e.turn) return; self = none(); driver.hold = 99; net.follow(r.line); driver.find(false);
   }
   /* early: the car can get no farther */
   function arrived(early) {
@@ -210,7 +212,7 @@ function play(renderer) {
 
   /* another circuit. The last one is thrown away first, so a phone never holds two. */
   function build(seed = newSeed(), going = false) {
-    people = null; const d = dive; if (d) d.dispose(); dive = null; model.free(); world.dispose(); const n = lay(seed); T = n.T; scene = n.scene; world = n.world; marks = n.marks; puffs = n.puffs; dive = n.dive; applyFx(); sendAway(); arrive(going); moveIn(going);
+    people = null; const d = dive; if (d) d.dispose(); dive = null; model.free(); world.dispose(); const n = lay(seed); T = n.T; scene = n.scene; world = n.world; marks = n.marks; puffs = n.puffs; debris = n.debris; dive = n.dive; applyFx(); sendAway(); arrive(going); moveIn(going);
   }
   function moveIn(going) {
     world.boards(driver.v); settleDown(); drawMapBase(); resize(); applyAids();
@@ -301,9 +303,9 @@ function play(renderer) {
 
   /* one slice of simulated time */
   function advance(dt) {
-    controls(dt); helps = opt.easy && !pilot; if (!helps) easy.on = false; const free = helps && leaving(); if (winding) { wind(dt); return; } if (still > 0 || backing && tape) { still -= dt; return; } const news = climate.tick(dt, car.p); if (news) say(news, 2.5); forecast(); if (pilot) { const p = driver.towards(pace(), dt); if (p !== null) planning(() => driver.setPace(p)); } const water = car.sea; if (water) water.t = world.U.time.value; acc = min(acc + dt, 0.1); let hit = 0, n = 0, knock = 0; const field = others, r = race, S = sound;
+    controls(dt); helps = opt.easy && !pilot; if (!helps) easy.on = false; const free = helps && leaving(); if (winding) { wind(dt); return; } if (still > 0 || backing && tape) { still -= dt; return; } const news = climate.tick(dt, car.p); if (news) say(news, 2.5); forecast(); if (pilot) { const p = driver.towards(pace(), dt); if (p !== null) planning(() => driver.setPace(p)); } const water = car.sea; if (water) water.t = world.U.time.value; acc = min(acc + dt, 0.1); let hit = 0, n = 0, knock = 0; const field = others, r = race, S = sound, things = world.things, all = field ? field.all.map(e => e.car) : [car];
     if (field) { field.player.driver = pilot ? some(driver) : null; field.hit = field.loud = 0; if (!r && !field.going && (pilot || car.speed > 0.8)) field.going = true; }                 // they start when the player does
-    while (acc >= 0.001) { if (pilot && n % 5 === 0) atHelm(0.005); if (r && r.held) car.in.brake = 1; if (field) field.touch(0.001); car.step(0.001); if (car.rub) { car.scrape = max(car.scrape, car.rub); car.rub = 0; } if (field) field.step(0.001); if (T.net) for (const w of car.w) if (w.g.hole && w.Fz > 0) knock = max(knock, abs(w.cv)); if (n % 2 === 0) { hit = max(hit, T.walls(car)); if (helps) hit = max(hit, easy.field(free)); } body.step(0.001, car.v, car.R); acc -= 0.001; n++; lap.t += 0.001; }
+    while (acc >= 0.001) { if (pilot && n % 5 === 0) atHelm(0.005); if (r && r.held) car.in.brake = 1; if (field) field.touch(0.001); if (things) things.step(0.001, all); car.step(0.001); if (car.rub) { car.scrape = max(car.scrape, car.rub); car.rub = 0; } if (field) field.step(0.001); if (T.net) for (const w of car.w) if (w.g.hole && w.Fz > 0) knock = max(knock, abs(w.cv)); if (n % 2 === 0) { hit = max(hit, T.walls(car)); if (helps) hit = max(hit, easy.field(free)); } body.step(0.001, car.v, car.R); acc -= 0.001; n++; lap.t += 0.001; }
     if (body.out > 0 && !fainted) { if (opt.black) say(body.why === 'hit' ? 'Knocked out by the impact' : 'Blacked out: too much g for too long', 3.5); fainted = true; } else if (body.out <= 0 && fainted) { fainted = false; if (opt.black && !pilot) say('You’re coming round', 1.8); }
     raceTick(dt); { const w = tape; if (w) { w.note({ t: lap.t, on: lap.on, prev: lap.prev }); w.shoot(lap.t); if (S && opt.sound && r && r.phase === 'run') S.record(); } } if (hit > 0.8 && S) S.thump(hit);
     { const b = car.hull.blow; if (b > 1.5 && !struck) { struck = true; if (S) S.thump(min(9, 1.5 + b * 0.35)); } else if (b < 0.2) struck = false; } const swims = car.hull.sub > 0.25;
@@ -357,7 +359,14 @@ function play(renderer) {
   /* the cars in the menu */
   const pictures = Showroom.open(CARS.map(spec => ({ spec, colour: spec.look.colour, canvas: $('pic-' + spec.id) })), stand, renderer.toneMappingExposure);
   const sprayC = k => { const c = climate.p.cover, d = Nature.AIRU.dimA.value; return [[0.80, d.x], [0.83, d.y], [0.85, d.z]].map(([v, s]) => min(1, lerp(v, s * 1.7, c) * k)); }, lerp = (a, b, t) => a + (b - a) * t;
-  function effects(dt) { spray(car, dt, true); for (const o of views) if (o.d < 80) spray(o.car, dt, false); marks.flush(); puffs.tick(dt); }
+  /* what broke since the last picture: pieces fly, and it is heard */
+  function smashes(dt) {
+    const D = debris, things = world.things, S = sound; if (!things || !D) return; let n = 0; const p = climate.p; for (const e of things.tell) {
+      const x = e.p[0] - car.p[0], y = e.p[1] - car.p[1], d = hypot(x, y); if (d > 160 || n++ > 24) continue; D.on(e, p.snow, p.water); if (!S || !opt.sound) continue; camera.getWorldDirection(ahead); const far = max(0, d - 3), side = clamp((x * -ahead.z + y * -ahead.x) / (d + 2), -1, 1), t = e.t, thick = t.r * 2, own = e.c === car;
+      if (e.what === 'break') { S.crash('wood', thick, clamp(0.35 + thick * 2.4, 0.4, 1.3), far, side); S.crash('swish', 0.3, 0.5, far, side); if (own) S.thump(clamp(thick * 26, 1.5, 9)); } else if (e.what === 'land') S.crash('fall', thick, clamp(0.25 + thick * 2.2, 0.3, 1.2), far, side); else if (e.what === 'bush') S.crash('swish', t.size * 0.08, clamp(e.hard / 30, 0.15, 0.6), far, side); else if (e.what === 'rock') { S.crash('stone', 0, clamp(e.hard / 9, 0.12, 1.3), far, side); if (own) S.thump(e.hard); } else { if (own) S.thump(e.hard); S.crash('wood', 0.05, clamp(e.hard / 25, 0.05, 0.4), far, side); }
+    } things.tell.length = 0; D.tick(dt, climate.wind); world.ruins();
+  }
+  function effects(dt) { smashes(dt); spray(car, dt, true); for (const o of views) if (o.d < 80) spray(o.car, dt, false); marks.flush(); puffs.tick(dt); }
   function spray(car, dt, own) {
     const R = car.R, H = car.hull; car.w.forEach((w, i) => {
       if (H.sub > 0 && H.S0 > w.g.z + 0.05) { marks.last[i] = null; return; }                  // under water neither dust nor tracks: see dive.js
@@ -470,7 +479,7 @@ function play(renderer) {
     if (mapOpen) { mapTick(); return; }
     const S = sound, sea = dive, crowd = people;
     if (T.endless && world.recentre(car.p)) camInit = camInit && opt.cam !== 3;
-    if (mode === 'drive') { advance(dt); if (!winding) effects(dt); } pose(); cameraTick(dt); if (mode !== 'drive') { pictures.tick(dt, orbit); climate.tick(dt, car.p); } skyTick(dt); if (sea) sink(sea, dt);
+    if (mode === 'drive') { advance(dt); if (winding) world.ruins(); else effects(dt); } pose(); cameraTick(dt); if (mode !== 'drive') { pictures.tick(dt, orbit); climate.tick(dt, car.p); } skyTick(dt); if (sea) sink(sea, dt);
     if (mode === 'drive') { if (pilot && touch.ui) ghost(); if (led()) leadOn(dt); else if (world.line.visible) { driver.find(true); world.paintLine(driver.m, driver.v, car.speed); } if (!touch.ui) { gauges(); sight(dt); } else { beat = !beat; if (beat) gauges(); else sight(dt * 2); } showWay(dt); if (msgT > 0 && (msgT -= dt) <= 0) $('msg').classList.remove('on'); if (S) S.update(car, dt, opt.sound, opt.black ? body.loss : 0, opt.cam === 1, sea ? sea.under : 0); if (S && views.length && opt.sound) { camera.getWorldDirection(ahead); S.others(views.map(o => ({ car: o.car, d: o.d, x: clamp(((o.at.z - camera.position.z) * ahead.x - (o.at.x - camera.position.x) * ahead.z) / (o.d + 1) , -1, 1) })).sort((a, b) => a.d - b.d), low ? 1 : 2); } if (S) { const R = roar || new Sky.Voices(S); roar = R; R.update(climate, world.sky, car.speed, opt.cam === 1); } }
     wall.tick(T, easy, car, mode === 'drive' && helps && easy.on, dt); world.tick(camera.position, dt, footprint()); if (crowd) crowd.tick(camera, v3of(car.p), dt); const inner = model.room, room = model.group.visible && inner && inner.group.visible ? inner : null; if (room) { model.group.updateMatrixWorld(true); room.light(renderer, model.group, world.sky.dir || Nature.SUN); Interior.live(room, car, opt.mph, dt); if (mirrors.of !== room.group) mirrors.fit(room); }
     glare.draw(scene, camera, world.sky); if (room) mirrors.draw(scene, model.group, camera, unseen, level);

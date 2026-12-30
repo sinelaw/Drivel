@@ -41,6 +41,7 @@
 
   class Sound {
     gone = false;
+    cracks /*: Map<String, AudioBuffer> */ = new Map();
     inside /*: Boolean | Null */ = null;                                           // whether the ear is in the car
     sea /*: Model | Null */ = null;
     constructor(spec) {
@@ -106,6 +107,11 @@
     /* they have left */
     alone() { for (const p of this.pack.values()) { p.M.stop(); p.gain.disconnect(); } this.pack.clear(); }
     thump(v) { const A = this.ctx, s = A.createBufferSource(), g = A.createGain(), f = A.createBiquadFilter(); s.buffer = this.noise; f.type = 'lowpass'; f.frequency.value = 300 + v * 60; g.gain.setValueAtTime(clamp(v / 9, 0.08, 1.4), A.currentTime); g.gain.exponentialRampToValueAtTime(0.001, A.currentTime + 0.4); s.connect(f); f.connect(g); g.connect(this.ways.road.in); s.start(0, Math.random(), 0.45); }
+    /* Something breaks or is struck, see crack.js. name: which sound, thick: of the trunk, loud: about 1, d: metres away, x: -1 left to 1 right. Each is worked out once, in three sizes */
+    crash(name, thick, loud, d = 0, x = 0) {
+      const A = this.ctx, size = thick < 0.12 ? 0.08 : thick < 0.28 ? 0.2 : 0.42, key = name + size, had = this.cracks.get(key), t = A.currentTime + d / 343; if (loud * 8 / (8 + d) < 0.02) return; let b = had; if (!b) { const D = name === 'wood' ? Crack.wood(A.sampleRate, size) : name === 'fall' ? Crack.fall(A.sampleRate, size) : name === 'stone' ? Crack.stone(A.sampleRate) : Crack.swish(A.sampleRate, 0.3 + size); b = A.createBuffer(1, D.length, A.sampleRate); b.copyToChannel(D, 0); this.cracks.set(key, b); }
+      const s = A.createBufferSource(), g = A.createGain(), p = A.createStereoPanner(); s.buffer = b; s.playbackRate.value = 0.88 + Math.random() * 0.26; g.gain.value = Math.min(1.5, loud) * 8 / (8 + d); p.pan.value = x * 0.8; s.connect(g); g.connect(p); p.connect(this.ways.road.in); s.start(t);
+    }
     dispose() { this.gone = true; const w = this.reel; if (w) { w.port.postMessage(0); w.disconnect(); } this.alone(); this.out.gain.value = 0; this.models.forEach(m => m.stop()); this.nodes.forEach(n => { try { n.stop(); } catch (e) { } }); this.comp.disconnect(); }
   }
   window.Sound = Sound;

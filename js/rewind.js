@@ -3,7 +3,7 @@
 (function (root) {
   const EVERY = 0.25, KEEP = 60;                                                   // seconds between notes, and how far back they reach
   /* What a car is made of, and what the weather and the switches say, are not part of the moment */
-  const CAR = new Set(['spec', 'ground', 'aids', 'grip', 'wind', 'film', 'sea', 'hull', 'I', 'corners', 'seats', 'steady', 'ratios']), ENTRY = ['at', 'lost', 'idle', 'born', 'post', 'lead', 'style', 'wait', 'astray', 'road', 'turn'], DRIVER = ['m', 'aside', 'hold', 'owed', 'slow'], RACER = ['s', 'm', 'gone', 'time', 'off'];
+  const CAR = new Set(['spec', 'ground', 'aids', 'grip', 'wind', 'film', 'sea', 'things', 'hull', 'I', 'corners', 'seats', 'steady', 'ratios']), ENTRY = ['at', 'lost', 'idle', 'born', 'post', 'lead', 'style', 'wait', 'astray', 'road', 'turn'], DRIVER = ['m', 'aside', 'hold', 'owed', 'slow'], RACER = ['s', 'm', 'gone', 'time', 'off'];
   const copy = x => Array.isArray(x) ? x.map(copy) : ArrayBuffer.isView(x) ? x.slice() : x && typeof x === 'object' ? Object.fromEntries(Object.entries(x).map(([k, v]) => [k, copy(v)])) : x;
   /* Back into the same objects, since others hold on to them */
   const paste = (to, from) => { if (!from || typeof from !== 'object') return from; if (!to || typeof to !== 'object') return copy(from); for (const k of Object.keys(from)) to[k] = paste(to[k], from[k]); return to; };
@@ -16,28 +16,29 @@
     c.w.forEach((w, k) => { w.c = mix(13 + k * 3); w.delta = mix(14 + k * 3); w.ang = mix(15 + k * 3); });
   };
   class Tape {
-    constructor(T, field, race) { this.T = T; this.field = field; this.race = race; this.notes = []; this.film = []; }
+    /* things: what can be broken, see smash.js */
+    constructor(T, field, race, things = null) { this.things = things; if (things) things.taped = true; this.T = T; this.field = field; this.race = race; this.notes = []; this.film = []; }
     /* Once for every picture, for running it backwards. clock: the time on the lap clock */
     shoot(clock) {
       const { field: f, race: r, film: F } = this; if (r.phase !== 'run' || F.length && r.t - F[F.length - 1].t < 0.012) return;
-      const A = new Float32Array(POSE * f.all.length); f.all.forEach((e, k) => look(e.car, A, k * POSE)); F.push({ t: r.t, clock, A }); if (F.length > 1200 && F[600].t < r.t - KEEP - 1) F.splice(0, 600);
+      const S = this.things, A = new Float32Array(POSE * f.all.length); f.all.forEach((e, k) => look(e.car, A, k * POSE)); F.push({ t: r.t, clock, A, s: S ? S.t : 0 }); if (F.length > 1200 && F[600].t < r.t - KEEP - 1) F.splice(0, 600);
     }
     /* Stands every car where it was at a moment of the race, between two pictures if need be. Only for looking at: back() is what puts the race itself back. Returns the lap clock. */
     show(t) {
       const F = this.film; let a = 0, b = F.length - 1; if (b < 0) return 0; while (b - a > 1) { const m = a + b >> 1; if (F[m].t <= t) a = m; else b = m; }
-      const P = F[a], Q = F[b], u = Q.t > P.t ? Math.min(1, Math.max(0, (t - P.t) / (Q.t - P.t))) : 0; this.field.all.forEach((e, k) => { const i = k * POSE, far = Math.hypot(P.A[i] - Q.A[i], P.A[i + 1] - Q.A[i + 1]) > 9; pose(e.car, P.A, Q.A, i, far ? Math.round(u) : u); }); return Q.clock > P.clock ? P.clock + (Q.clock - P.clock) * u : P.clock;          // one that was put back on the road is not drawn on its way there
+      const P = F[a], Q = F[b], u = Q.t > P.t ? Math.min(1, Math.max(0, (t - P.t) / (Q.t - P.t))) : 0; this.field.all.forEach((e, k) => { const i = k * POSE, far = Math.hypot(P.A[i] - Q.A[i], P.A[i + 1] - Q.A[i + 1]) > 9; pose(e.car, P.A, Q.A, i, far ? Math.round(u) : u); }); const S = this.things; if (S) S.undo(P.s + (Q.s - P.s) * u); return Q.clock > P.clock ? P.clock + (Q.clock - P.clock) * u : P.clock;          // one that was put back on the road is not drawn on its way there
     }
     /* the noted moment nearest to a time, or the first there is */
     aim(t) { const N = this.notes; let i = N.length - 1; while (i > 0 && N[i].t > t + EVERY / 2) i--; return i < 0 ? 0 : N[i].t; }
     /* more: what else the caller wants to have back */
     note(more) {
       const { T, field: f, race: r } = this, N = this.notes, last = N[N.length - 1]; if (r.phase !== 'run' || last && r.t < last.t + EVERY) return;
-      N.push({ t: r.t, tick: f.tick, more: copy(more), hints: T.hints ? T.hints.keep() : null, racers: r.cars.map(q => some(q, RACER)), cars: f.all.map(e => ({ e: some(e, ENTRY), car: some(e.car, Object.keys(e.car).filter(k => !CAR.has(k))), sea: e.car.hull.keep(), d: e.driver ? some(e.driver, DRIVER) : null, pace: e.driver ? e.driver.pace : 0 })) });
+      const S = this.things; N.push({ t: r.t, s: S ? S.t : 0, tick: f.tick, more: copy(more), hints: T.hints ? T.hints.keep() : null, racers: r.cars.map(q => some(q, RACER)), cars: f.all.map(e => ({ e: some(e, ENTRY), car: some(e.car, Object.keys(e.car).filter(k => !CAR.has(k))), sea: e.car.hull.keep(), d: e.driver ? some(e.driver, DRIVER) : null, pace: e.driver ? e.driver.pace : 0 })) });
       while (N[0].t < r.t - KEEP) N.shift();
     }
     /* Puts everything back as it was at a noted moment, see aim(). Returns what the caller had noted then. */
     back(t) {
-      const { T, field: f, race: r } = this, N = this.notes, F = this.film; while (N.length > 1 && N[N.length - 1].t > t + 1e-6) N.pop(); while (F.length > 1 && F[F.length - 1].t > t + 1e-6) F.pop(); const n = N[N.length - 1], net = T.net; if (!n) return null;
+      const { T, field: f, race: r } = this, N = this.notes, F = this.film; while (N.length > 1 && N[N.length - 1].t > t + 1e-6) N.pop(); while (F.length > 1 && F[F.length - 1].t > t + 1e-6) F.pop(); const n = N[N.length - 1], net = T.net, S = this.things; if (!n) return null; if (S) S.undo(n.s);
       r.t = n.t; f.tick = n.tick; f.hit = f.loud = 0; r.cars.forEach((q, k) => put(q, n.racers[k])); if (T.hints) T.hints.back(n.hints);
       f.all.forEach((e, k) => {
         const s = n.cars[k], c = e.car, d = e.driver; put(e, s.e); put(c, s.car); c.hull.restore(s.sea); if (net) net.ensure(c.p[0], c.p[1], 300);

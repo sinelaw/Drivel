@@ -176,7 +176,7 @@
   const st = k => STAND + k, br = k => BRUSH + k;
   /** const NAMES: Dict<Number[]> */
   const NAMES = { spruce: [0, 0, 0, 0, 1, 1, 1, 1, 1, 2, 2, 2, 3, 3, 3, 3, 3, 13], pine: [4, 4, 4, 5, 5, 5, 5], birch: [6, 6, 7], broadleaf: [8, 9, 10], umbrella: [11, 11, 12], snag: [13], stand: [0, 2, 3, 5, 6].map(st), goldstand: [1, 4, 7].map(st), fern: [0, 1, 2].map(br), bush: [3, 4, 5, 6, 7, 8, 9, 14].map(br), saplings: [10, 11, 12, 13, 15].map(br) };
-  /** type Spot = { a: Number[], b: Number[] } */
+  /** type Spot = { a: Number[], b: Number[], slot?: { ia: BufferAttribute, i: Number, size: Number } } */
   /** type Tree = { x: Number, y: Number, z: Number, size: Number, kind: Number | String, tint?: Number, shade?: Number, deep?: Boolean } */
   /* a number from 0 to 1 that belongs to a place, so that a plant looks the same again when the car comes back to it */
   const lot = (t, k) => { const v = sin(t.x * 12.9898 + t.y * 78.233 + k * 37.719) * 43758.5453; return v - floor(v); };
@@ -213,7 +213,7 @@
     const raw = (list /*: Spot[] */, shadow = true) => {
       const group = new THREE.Group(), trees = list.filter(t => t.b[0] < STAND), bins = new Map(); for (const t of list) if (t.b[0] < STAND || t.b[0] >= BRUSH) { const k = `${floor(t.a[0] / BIN)},${floor(t.a[1] / BIN)}`, q = bins.get(k); if (q) q.push(t); else bins.set(k, [t]); }
       if (trees.length) cells(group, trees, 170, hullGeo, picture, shadow ? depth : null, 1.1); const stands = list.filter(t => t.b[0] >= STAND && t.b[0] < BRUSH), low1 = list.filter(t => t.b[0] >= BRUSH); if (stands.length) cells(group, stands, 480, quadGeo, picture, null, 1.5, 0.3); const brush = cells(group, low1, 110, quadGeo, picture, null, 1.4);
-      let x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9; for (const t of list) { x0 = min(x0, t.a[0]); x1 = max(x1, t.a[0]); y0 = min(y0, t.a[1]); y1 = max(y1, t.a[1]); } const p = { group, bins, brush, box: [x0, x1, y0, y1], inv: new THREE.Matrix4(), at: [NaN, NaN], off: false, dispose() { patches.delete(p); group.removeFromParent(); group.traverse(o => { const g = o.geometry; if (g) g.dispose(); }); } }; patches.add(p); return p;
+      let x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9; for (const t of list) { x0 = min(x0, t.a[0]); x1 = max(x1, t.a[0]); y0 = min(y0, t.a[1]); y1 = max(y1, t.a[1]); } const p = { group, rows: list, bins, brush, box: [x0, x1, y0, y1], inv: new THREE.Matrix4(), at: [NaN, NaN], off: false, dispose() { patches.delete(p); group.removeFromParent(); group.traverse(o => { const g = o.geometry; if (g) g.dispose(); }); } }; patches.add(p); return p;
     };
     const shapeOf = (t, kind /*: Number | String */) => { if (typeof kind === 'number') return kind; const from = NAMES[kind] || [0]; return from[floor(lot(t, 1) * from.length)] + lot(t, 2) * 0.996; };
     const patch = (list /*: Tree[] */, shadow = true) => raw(list.map(t => row(t.x, t.y, t.z, t.size, shapeOf(t, t.kind), 0.88 + lot(t, 3) * 0.36, (t.tint ?? 1) * (t.deep ? -1 : 1), 1 - 0.72 * (t.shade ?? 0.5))), shadow);
@@ -223,14 +223,35 @@
         const { group, bins, brush, box: b } = p, M = group.matrixWorld, e = M.elements; if (p.at[0] !== e[12] || p.at[1] !== e[14]) { p.at = [e[12], e[14]]; p.inv.copy(M).invert(); } eyeP.copy(camera.position).applyMatrix4(p.inv); const x = eyeP.x, y = eyeP.y;
         if (hypot(max(b[0] - x, 0, x - b[1]), max(b[2] - y, 0, y - b[3])) > 140) { if (!p.off) for (const m of brush) m.visible = false; p.off = true; continue; } p.off = false; const i0 = floor(x / BIN), j0 = floor(y / BIN);
         for (const m of brush) m.visible = brushOn && hypot(m.position.x - x, m.position.y - y) < 135 + (m.userData.r || 0);
-        for (let i = i0 - n; i <= i0 + n; i++) for (let j = j0 - n; j <= j0 + n; j++) for (const t of bins.get(`${i},${j}`) || []) { const d = hypot(t.a[0] - x, t.a[1] - y), r = t.a[3] * (t.b[0] < STAND ? 0.36 : 0.8); if (d > (t.b[0] < STAND ? R : nearB.value + 0.5) || !brushOn && t.b[0] >= BRUSH) continue; v.set(t.a[0], t.a[1], t.a[2]).applyMatrix4(M); if (d > r + 1 && ((v.x - camera.position.x) * dir.x + (v.z - camera.position.z) * dir.z) / dl < d * wide - r * 1.6) continue; c.push({ d, t, x: v.x, y: v.y, z: v.z }); }
+        for (let i = i0 - n; i <= i0 + n; i++) for (let j = j0 - n; j <= j0 + n; j++) for (const t of bins.get(`${i},${j}`) || []) { const d = hypot(t.a[0] - x, t.a[1] - y), r = t.a[3] * (t.b[0] < STAND ? 0.36 : 0.8); if (r === 0 || d > (t.b[0] < STAND ? R : nearB.value + 0.5) || !brushOn && t.b[0] >= BRUSH) continue; v.set(t.a[0], t.a[1], t.a[2]).applyMatrix4(M); if (d > r + 1 && ((v.x - camera.position.x) * dir.x + (v.z - camera.position.z) * dir.z) / dl < d * wide - r * 1.6) continue; c.push({ d, t, x: v.x, y: v.y, z: v.z }); }
       }
       c.sort((a, b) => a.d - b.d); const fill = kinds.map(() => 0); for (const { t, x, y, z } of c) { const k0 = floor(t.b[0]), k = k0 < STAND ? k0 : TREES + k0 - BRUSH, { ia, ib } = kinds[k], o = fill[k] * 4; if (fill[k] >= CAP) continue; ia.array[o] = x; ia.array[o + 1] = y; ia.array[o + 2] = z; ia.array[o + 3] = t.a[3] * (k0 < STAND ? 1 : 0.93); ib.array.set(t.b, o); fill[k]++; }
       tris = 0; kinds.forEach(({ m, g, ia, ib, tris: n }, k) => { m.visible = fill[k] > 0; g.instanceCount = fill[k]; tris += fill[k] * n; if (fill[k]) for (const q of [ia, ib]) { q.clearUpdateRanges(); q.addUpdateRange(0, fill[k] * 4); q.needsUpdate = true; } });
     };
     /* for a mirror's small picture: every tree as a picture, none in 3D */
     let kept = near.value, keptB = nearB.value; const flat = on => { if (on) { kept = near.value; keptB = nearB.value; near.value = nearB.value = -50; } else { near.value = kept; nearB.value = keptB; } near3.visible = !on; };
-    return { near: near3, raw, patch, tick, flat, mats: { picture, depth, solid }, get near3D() { return [kinds.reduce((s, q) => s + q.g.instanceCount, 0), tris]; }, reach(on) { brushOn = on; near.value = on ? (low ? 56 : 80) : low ? 36 : 48; nearB.value = on ? (low ? 22 : 44) : 0.1; }, dispose() { for (const p of [...patches]) p.dispose(); near3.removeFromParent(); for (const q of kinds) q.g.dispose(); picture.dispose(); depth.dispose(); solid.dispose(); solidB.dispose(); } };
+    /* trees that have been felled, and the model for a kind of plant */
+    const fall = () => felled([...B.trees, ...B.under], FU, solid.vertexShader, solid.fragmentShader.replace('vec3 c=t.rgb/t.a,', 'vec3 c=t.rgb/t.a,al3,').replace('c=leafLight(c*c*vC*mix(vec3(1.),vK,leafy(c)),', 'al3=c*c*vC*mix(vec3(1.),vK,leafy(c)); RAW c=leafLight(al3,'), COVER, 40), model = kind => kind < STAND ? floor(kind) : TREES + floor(kind) - BRUSH;
+    return { near: near3, raw, patch, tick, flat, fall, model, mats: { picture, depth, solid }, get near3D() { return [kinds.reduce((s, q) => s + q.g.instanceCount, 0), tris]; }, reach(on) { brushOn = on; near.value = on ? (low ? 56 : 80) : low ? 36 : 48; nearB.value = on ? (low ? 22 : 44) : 0.1; }, dispose() { for (const p of [...patches]) p.dispose(); near3.removeFromParent(); for (const q of kinds) q.g.dispose(); picture.dispose(); depth.dispose(); solid.dispose(); solidB.dispose(); } };
+  }
+
+  /* Plants that have been broken or run over, drawn whole and in any attitude (smash.js says which). geos: the models, vert and frag: how those that stand are drawn. A row for each to be drawn:
+       k: which model; s: height; b: its four numbers; p: the point it turns about, x, up and z; m: its axes, as nine numbers, column by column; mid: how far up the plant that point is;
+       cut and side: only what is above (1) or below (-1) this height, or all of it (0), and less than 1 where the break is less ragged; r: thickness of the trunk there, which is how ragged the break is */
+  /** type Felled = { k: Number, s: Number, b: Number[], p: Number[], m: Number[], mid: Number, cut: Number, side: Number, r: Number } */
+  function felled(geos /*: BufferGeometry[] */, uniforms, vert, frag, cover, cap) {
+    const change = (t, L) => { for (const [a, b] of L) { if (!a.test(t)) throw new Error('felled: the shader has changed'); t = t.replace(a, b); } return t; }, U = { ...uniforms, near: { value: 150 } };
+    const EXTRA = 'varying vec3 vP;varying vec4 vI;', CUT = 'if(vI.z!=0.){ float w=atan(vP.x,vP.z)*3.,h=fract(sin(floor(w)*12.9898)*437.585),u=fract(w); if(vI.z*(vP.y-vI.y-vI.w*abs(vI.z)*(1.6*h*(1.-abs(u*2.-1.))*2.-.8))<0.)discard; } ';
+    const vertexShader = 'attribute vec3 mx,my,mz;attribute vec4 ic;' + EXTRA + change(vert, [[/p\+=vec3\(F\.z[^]*?p\+=b; vN=R\*qn;/, 'mat3 M=mat3(mx,my,mz); vP=p; vI=ic; p=M*(p-vec3(0.,ic.x,0.))+b; vN=M*(R*qn);']]);
+    /* inside a broken trunk the wood is pale */
+    const fragmentShader = EXTRA + change(frag, [[/void main\(\)\{/, 'void main(){ ' + CUT + 'bool raw=vI.z!=0.&&length(vP.xz)<vI.w*1.5&&abs(vP.y-vI.y)<vI.w*5.&&dot(vN,vRel)>0.; '], [/RAW/, 'if(raw)al3=abs(vI.z)>.9?vec3(.47,.31,.16):vec3(.36,.46,.20);']]);
+    const solid = new THREE.ShaderMaterial({ uniforms: U, ...cover, side: THREE.DoubleSide, vertexShader, fragmentShader }), leafy = /texture2D\(map,vT\)/.test(frag), dark = new THREE.ShaderMaterial({ uniforms: U, side: THREE.DoubleSide, vertexShader, fragmentShader: '#include <packing>\n' + EXTRA + (leafy ? 'uniform sampler2D map;varying vec2 vT;' : '') + 'void main(){ ' + CUT + (leafy ? 'if(texture2D(map,vT).a<.4)discard; ' : '') + 'gl_FragColor=packDepthToRGBA(gl_FragCoord.z); }' });
+    const group = new THREE.Group(), pool = geos.map(g0 => {
+      const g = new THREE.InstancedBufferGeometry(); for (const [k, a] of Object.entries(g0.attributes)) g.setAttribute(k, a); g.setIndex(g0.index); g.boundingSphere = new THREE.Sphere(); const at = [['ia', 4], ['ib', 4], ['ic', 4], ['mx', 3], ['my', 3], ['mz', 3]].map(([k, n]) => { const a = new THREE.InstancedBufferAttribute(new Float32Array(cap * Number(n)), Number(n)); a.usage = THREE.DynamicDrawUsage; g.setAttribute(String(k), a); return a; });
+      g.instanceCount = 0; const m = new THREE.Mesh(g, solid); m.frustumCulled = false; m.visible = false; m.castShadow = true; m.renderOrder = -0.5; Object.assign(m, { customDepthMaterial: dark }); group.add(m); return { m, g, at };
+    });
+    const fill = (L /*: Felled[] */) => { const n = pool.map(() => 0); for (const q of L) { const i = n[q.k]; if (i >= cap) continue; n[q.k]++; const [ia, ib, ic, mx, my, mz] = pool[q.k].at; ia.setXYZW(i, q.p[0], q.p[1], q.p[2], q.s); ib.setXYZW(i, q.b[0], q.b[1], q.b[2], q.b[3]); ic.setXYZW(i, q.mid, q.cut, q.side, q.r); [mx, my, mz].forEach((a, j) => a.setXYZ(i, q.m[j * 3], q.m[j * 3 + 1], q.m[j * 3 + 2])); } pool.forEach(({ m, g, at }, k) => { m.visible = n[k] > 0; g.instanceCount = n[k]; if (n[k]) for (const a of at) a.needsUpdate = true; }); };
+    return { group, fill, dispose() { group.removeFromParent(); for (const q of pool) q.g.dispose(); solid.dispose(); dark.dispose(); } };
   }
 
   /* The woods round a circuit */
@@ -254,6 +275,6 @@
 
     W.add(K.raw([...L, ...S, ...F]).group); scene.add(K.near); scene.onBeforeRender = (r, sc, camera) => K.tick(camera); const spots = L.concat(F); return { near: (x, y, r) => spots.some(t => abs(t.a[0] - x) < r + 1 && hypot(t.a[0] - x, t.a[1] - y) < r + (t.b[0] < STAND ? 0.6 : t.a[3] * 0.45)), edges, reach: K.reach, flat: K.flat, trees: L.length + S.length * 17, count: { single: L.length, stands: S.length, brush: F.length }, get near3D() { return K.near3D; } };
   }
-  const Forest = { kit, OWN, SPROUT, LEAFY, own, plant, forget() { book = null; }, get book() { return book; } };
+  const Forest = { kit, felled, OWN, SPROUT, LEAFY, own, plant, forget() { book = null; }, get book() { return book; } };
   window.Forest = Forest;
 })();
