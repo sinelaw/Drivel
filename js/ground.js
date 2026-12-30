@@ -39,6 +39,14 @@
             /* paths trodden by people and sheep: the lines where a slow wave over the land is nought, broken off here and there */
             vec2 w=vP.xz+(m0-vP.xz)*.5,q=vec2(w.x/61.+1.3*sin(w.y/97.),w.y/53.+1.7*sin(w.x/83.)),cq=cos(q); float way=abs(sin(q.x)+sin(q.y))/max(.004,length(vec2(cq.x/61.+cq.y*1.7*cos(w.x/83.)/83.,cq.x*1.3*cos(w.y/97.)/97.+cq.y/53.)));
             way=(1.-smoothstep(.35,1.25,way+(t.a-.5)*.9))*smoothstep(.36,.50,textureLod(noi,vP.xz/900.,2.).r)*gw*(1.-smoothstep(250.,600.,D)); diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.30,.225,.14)*(.7+.6*t2.a),way*.85); }
+          /* Mountains far off: the same pictures again at the size of a mountainside, seen from the side. Turf, and bare rock breaking through where it is steep */
+          float mo=smoothstep(260.,900.,D)*(1.-smoothstep(.1,.45,vM.z));
+          if(mo>.02){ vec4 j=NOI(vP.xz/310.,310.); vec2 wq=(textureLod(noi,vP.xz/900.,3.).gb-.5)*60.; vec3 cR=vec3(0.),cG=vec3(0.),bR=vec3(0.),bG=vec3(0.); float h=0.,w,ny=normalize(vG).y;
+            for(int i=0;i<2;i++){ vec2 T0=facing(vG.xz,j.r,i,w); if(w<.02)continue; vec2 e1=vec2(dot(vP.xz,T0),vP.y*1.2)+wq,m1=vec2(-e1.x*.94+e1.y*.34,e1.x*.34+e1.y*.94); vec3 p1=vec3(e1/170.,6.),p2=vec3(m1/470.+.31,7.),p3=vec3(e1/230.+.6,8.);
+              vec4 t=textureLod(gC,p1,tel+LS-7.41),t2=textureLod(gC,p2,tel+LS-8.88),t3=textureLod(gC,p3,tel+LS-7.85); vec2 s=(textureLod(gN,p1,tel+LS-7.41).rg-.502)*4.,s2=(textureLod(gN,p2,tel+LS-8.88).rg-.502)*4.;
+              cR+=w*t.rgb*t.rgb*CM*mix(vec3(1.),t2.rgb*t2.rgb*BM,.6); cG+=w*mix(vec3(1.),t3.rgb*t3.rgb*HM,.75)*mix(vec3(1.),t2.rgb*t2.rgb*BM,.45); bR+=w*(vec3(T0.x*s.x,s.y,T0.y*s.x)+vec3(-T0.x*s2.x,s2.y,-T0.y*s2.x)*.9); bG+=w*vec3(-T0.x*s2.x,s2.y,-T0.y*s2.x)*.7; h+=w*(t.a*.4+t2.a*.6); }
+            float cut=smoothstep(.40,.62,(1.-ny)*1.35+(h-.5)*1.3+(j.g-.5)*.9+(NOI(vP.zx/95.,95.).b-.5)*.35)*(1.-vM.y*.75); vec3 rockC=mix(vec3(.255,.235,.205),vec3(.36,.325,.27),j.b);
+            diffuseColor.rgb=mix(diffuseColor.rgb,mix(diffuseColor.rgb*mix(vec3(.80,.86,.74),vec3(1.),vM.y)*mix(cG,vec3(1.),vM.y*.6),rockC*cR,cut),mo); bump-=mix(bG*1.4*(1.-vM.y*.5),bR*1.8,cut)*mo; }
           float eb=smoothstep(.90,.75,normalize(vG).y)*(1.-vM.x)*(1.-vM.y)*(1.-smoothstep(300.,1200.,D)),st=smoothstep(.93,.74,normalize(vG).y)*vM.x*(1.-vM.y)*(1.-smoothstep(900.,1600.,D));
           if(eb>.03||st>.03){ vec4 j=NOI(vP.xz/45.,45.); vec2 wq=(textureLod(noi,vP.xz/160.,4.5).gb-.5)*7.; vec3 cE=vec3(0.),cR=vec3(0.),bE=vec3(0.),bR=vec3(0.); float hR=0.,w; vec3 cG=vec3(0.),bG=vec3(0.);
           /* veil: where turf hangs on over a bank of earth, with a torn edge */
