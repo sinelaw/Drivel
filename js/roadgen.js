@@ -246,11 +246,14 @@
     /* ---- the roads cut into the land ----
        cell: spacing of the mesh this height is for. A coarse mesh gets a wider bench for the road, so that it never covers it. Very coarse ones leave the roads out. */
     const slope = i => { const r = run(i), a = max(r.i0, i - 1), b = min(r.i1, i + 1); return (T.z[b] - T.z[a]) / ((b - a) * DS); };
+    /* Cuttings as broken rock: buttresses and gullies along the wall, and steps of harder and softer beds up it. Nothing within a few metres of the road changes. */
+    const outcrop = (x, y) => smooth(0.45, 0.60, noise(x / 44 + 21, y / 44 + 6) * 0.62 + noise(x / 13 + 8, y / 13) * 0.38), craggy = (x, y) => { const w = noise(x / 60 + 5, y / 60) * 14, a = 1 - abs(2 * noise((x + w) / 21 + 3, (y - w) / 21) - 1), b = 1 - abs(2 * noise((x - w) / 47 + 13, (y + w) / 47 + 9) - 1); return [a * .45 + b * .55 - .52, noise(x / 85 + 2, y / 85 + 44), noise(x / 17, y / 17 + 3), outcrop(x, y)]; };
+    const crag = (n, q, cs, b2) => { const k = smooth(0.55, 1.1, cs) * (0.30 + 0.70 * n[3]); if (!k) return q * cs + b2; const p = max(0, q + n[0] * 30 * smooth(1, 16, q) * k), v = p * cs * 1.08 + p * p * 0.012, st = 11 + n[1] * 12, t = v / st + n[2] * .55, f = floor(t), u = t - f, e = (f + smooth(.42, .95, u) - n[2] * .55) * st; return lerp(v, max(0, e), .9 * k * smooth(1, 5, v)); };
     const land = (x, y, cell = 0, oct = 6) => {
-      let z = nat(x, y, oct), up = 1e9, lo = -1e9, e = 999, zr = 0, cn = false; Q.e = 999; Q.corner = false; if (cell > 40) return z; const a = floor(x / CELL), b = floor(y / CELL), wide = min(cell * 1.35, 42), e0 = max(2.2, cell > 8 ? wide : 2.2);
+      let z = nat(x, y, oct), up = 1e9, lo = -1e9, e = 999, zr = 0, cn = false; Q.e = 999; Q.corner = false; if (cell > 40) return z; const nn = oct > 4 ? craggy(x, y) : null, a = floor(x / CELL), b = floor(y / CELL), wide = min(cell * 1.35, 42), e0 = max(2.2, cell > 8 ? wide : 2.2);
       for (let p = a - 1; p <= a + 1; p++) for (let q = b - 1; q <= b + 1; q++) {
         const L = cells.get(key(p, q)); if (!L) continue;
-        for (let n = 0; n < L.length; n++) { const i = L[n], dx = x - T.x[i], dy = y - T.y[i], al = dx * T.tx[i] + dy * T.ty[i]; if (al > 90 || al < -90) continue; const s = dy * T.tx[i] - dx * T.ty[i], g = (abs(al) < 3.2 ? abs(s) : hypot(s, abs(al) - 3.2)) - T.hw[i], h = T.z[i] + slope(i) * clamp(al, -3.2, 3.2) + (g < 3 ? T.bank[i] * clamp(s, -T.hw[i], T.hw[i]) : 0), q2 = max(0, g - e0), b2 = q2 * q2 * 0.012; if (g < e) { e = g; zr = h; cn = net.ty8[i] === 1; } const c = h + q2 * net.cs[i] + b2, f = h - q2 * net.fs[i] - b2; if (c < up) up = c; if (f > lo) lo = f; }
+        for (let n = 0; n < L.length; n++) { const i = L[n], dx = x - T.x[i], dy = y - T.y[i], al = dx * T.tx[i] + dy * T.ty[i]; if (al > 90 || al < -90) continue; const s = dy * T.tx[i] - dx * T.ty[i], g = (abs(al) < 3.2 ? abs(s) : hypot(s, abs(al) - 3.2)) - T.hw[i], h = T.z[i] + slope(i) * clamp(al, -3.2, 3.2) + (g < 3 ? T.bank[i] * clamp(s, -T.hw[i], T.hw[i]) : 0), q2 = max(0, g - e0), b2 = q2 * q2 * 0.012; if (g < e) { e = g; zr = h; cn = net.ty8[i] === 1; } const c = h + (nn ? crag(nn, q2, net.cs[i], b2) : q2 * net.cs[i] + b2), f = h - q2 * net.fs[i] - b2; if (c < up) up = c; if (f > lo) lo = f; }
       }
       if (up < 1e8) { if (lo > up) z = e < e0 ? zr : (lo + up) / 2; else z = clamp(z, lo, up); if (cell) { const deep = cell > 8 ? 0.6 + cell * 0.05 : 1.9; z -= deep * (1 - smooth(cell > 8 ? wide * 0.8 : 2.6, cell > 8 ? wide + 4 : 2.6 + cell, e)); } }
       Q.e = e; Q.zr = zr; Q.corner = cn; return z;
@@ -438,7 +441,7 @@
     /* ---- a good place to begin: on a main road by the sea, with mountains near ---- */
     { let best = -1e9, link0 /*: Link | Null */ = null; for (let a = -9; a <= 9; a++) for (let b = -9; b <= 9; b++) { const l = link(a, b, 0) || link(a, b, 1); if (!l || l.cls) continue; const mx = (l.A.x + l.B.x) / 2, my = (l.A.y + l.B.y) / 2, c = feelClimate(mx, my), w = (c[0] < 300 ? 3 : c[0] < 700 ? 1.5 : 0) + c[7] * (c[0] < 600 ? 1.2 : 0) + l.A.mtn + l.B.mtn - hypot(a, b) * 0.12 + sure(a, b).n * 0.15; if (w > best) { best = w; link0 = l; } } const B = link0; if (B) { ensure((B.A.x + B.B.x) / 2, (B.A.y + B.B.y) / 2, 300); const r = B.run; if (r) net.start = (r.i0 + min(60, r.n >> 2)) * DS; } }
     return Object.assign(T, { height, vis: (i, u, d) => height(i, u, d), inGap: _ => none(), locate, safe, ground, walls, place, seat: sit, steer: some(steer), speeds, ring: none(),
-      net: some(Object.assign(net, { slope, runOf, worn, zone: zoneAt, node, plane, goes, nat, noise, fbm, hash, land, prepare, ready, ensure, sweep, roadDist, sides, detail, open, surface, wear, sun, course, follow, way, bind, stance, lead })) });
+      net: some(Object.assign(net, { slope, outcrop, runOf, worn, zone: zoneAt, node, plane, goes, nat, noise, fbm, hash, land, prepare, ready, ensure, sweep, roadDist, sides, detail, open, surface, wear, sun, course, follow, way, bind, stance, lead })) });
   }
   const api = { build, spot, newLine, KINDS, HW };
   root.RoadGen = api; if (typeof module !== 'undefined') module.exports = api;

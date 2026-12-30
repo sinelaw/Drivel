@@ -32,26 +32,35 @@
   /* ---- the surface ----
      mt: rock, snow, sand, and a scale from forest floor (0) through grass (0.5) to gravel (1). far: what shades the land beyond the close-ups, given D, the distance; may change k (brightness), and bump. */
   const TURF = 0, WOOD = 1, GRAVEL = 2, SOIL = 3, ROCK = 4, SAND = 5, OWN = [.30, .50, .30, .50, .12, .10];       // OWN: how much of its own colour a close-up keeps
+  const CRAG = `if(vM.x>.05&&D<1600.){ vec3 g0=normalize(vG); vec4 j=NOI(vP.xz/45.,45.),j2=NOI(vP.zx/210.+.2,210.); vec2 T0=along(g0.xz,j.r); float st=smoothstep(.93,.74,g0.y)*vM.x*(1.-vM.y);
+          vec2 q=vec2(dot(vP.xz,T0),vP.y*1.15)+(j.gb-.5)*3.; float fa=smoothstep(250.,700.,D),fb2=1.-smoothstep(900.,1600.,D);
+          vec2 q1=q/vec2(19.,13.),q2=q.yx/vec2(74.,83.)+.31; vec4 c1=textureLod(gC,vec3(q1,4.),tel+LS-4.),c2=textureLod(gC,vec3(q2,4.),tel+LS-6.3); vec2 n1=(textureLod(gN,vec3(q1,4.),tel+LS-4.).rg-.502)*4.,n2=(textureLod(gN,vec3(q2,4.),tel+LS-6.3).rg-.502)*4.;
+          float y=vP.y+(j2.r-.5)*26.+dot(vP.xz,vec2(.09,.05)),bed=NOI(vec2(y/34.,.37+j2.g*.05),34.).r*.6+NOI(vec2(y/9.,.71),9.).g*.4;
+          vec3 g1=vec3(T0.x*n1.x,n1.y,T0.y*n1.x)*1.15+vec3(T0.x*n2.y,n2.x,T0.y*n2.y)*1.0; float hh=c1.a*.55+c2.a*.45,ao=smoothstep(.22,.62,hh);
+          bump-=g1*st*fb2; float kk=mix(.50,1.22,ao)*mix(.78,1.24,smoothstep(.36,.64,bed)); diffuseColor.rgb*=mix(1.,kk,st*fb2);
+          diffuseColor.rgb=mix(diffuseColor.rgb,diffuseColor.rgb*mix(vec3(1.12,.97,.84),vec3(.90,.99,1.10),smoothstep(.35,.65,c2.r*.6+j2.b*.4)),st*.8);
+          float ledge=smoothstep(.60,.86,normalize(g0-g1*.55).y+(j.a-.5)*.25)*st*fb2; vec3 soilC=mix(vec3(.105,.115,.045),vec3(.50,.33,.17),clamp(vM.z*1.5,0.,1.)); diffuseColor.rgb=mix(diffuseColor.rgb,soilC*(.7+.6*c1.a),ledge*.75); }`;
   const lum = c => c[0] * .3 + c[1] * .55 + c[2] * .15, f = v => v.toFixed(5);
   function soil(mat, U, far = '', snowy = false) {
+    const LS = f(Math.log2(fine < 4 ? 512 : 1024)), crag = snowy ? CRAG.replaceAll('LS', LS) : '';
     const layer = (i, code) => `if(w[${i}]>.02){ vec4 t; vec2 s; ${code} `, end = i => ` t.rgb*=t.rgb; vec3 r=mix(base*t.rgb*vec3(${GroundData[i].mean.map(v => f(1 / v)).join(',')}),t.rgb*(dot(base,vec3(.3,.55,.15))*${f(1 / lum(GroundData[i].mean))}),${f(OWN[i])}); float e=w[${i}]*(.12+t.a*t.a*1.9); sum+=r*e; n+=vec3(s.x,0.,s.y)*e; all+=e; }`;
     /* flat ground is seen from above. Two copies, turned against each other, take turns so that no pattern repeats in rows */
     /* tel: how coarse a reading may be, from how much land one pixel covers. Worked out once and shared, which is far cheaper on a phone than letting the chip do it for every reading. */
     const lod = i => `tel+${f(Math.log2(fine < 4 ? 512 : 1024) - Math.log2(TILE[i]))}`;
     /* face: where on the close-up a point lies. Banks steeper than about 45 degrees are seen from the side, or the picture would stretch down them; the change-over is ragged so that it leaves no line */
-    const LEAN = '(up?vec3(s.x,0.,s.y):across?vec3(0.,s.y,s.x):vec3(s.x,s.y,0.))';
+    const LEAN = '(up?vec3(s.x,0.,s.y):vec3(wT.x*s.x,s.y,wT.y*s.x))';
     const flat = i => layer(i, `vec2 p=turnK<.5?face*${f(1 / TILE[i])}:turn*face*${f(1 / TILE[i] / 1.25)}; t=textureLod(gC,vec3(p,${i}.),${lod(i)}); s=(textureLod(gN,vec3(p,${i}.),${lod(i)}).rg-.502)*4.; if(turnK>.5)s=s*turn;`) + end(i).replace('vec3(s.x,0.,s.y)', LEAN);
     const steep = i => layer(i, `vec2 p=face*${f(1 / TILE[i])}; t=textureLod(gC,vec3(p,${i}.),${lod(i)}); s=(textureLod(gN,vec3(p,${i}.),${lod(i)}).rg-.502)*4.;`) + end(i).replace('vec3(s.x,0.,s.y)', LEAN);
     mat.onBeforeCompile = s => {
       Object.assign(s.uniforms, { gC: UT.gC, gN: UT.gN, noi: U.noi });
       s.vertexShader = 'attribute vec4 mt;varying vec4 vM;varying vec3 vP;varying vec3 vG;\n' + s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvM=mt;vP=(modelMatrix*vec4(position,1.)).xyz;vG=mat3(modelMatrix)*normal;');
-      s.fragmentShader = 'precision highp sampler2DArray;uniform sampler2DArray gC,gN;uniform sampler2D noi;varying vec4 vM;varying vec3 vP;varying vec3 vG;vec3 bump;\n#define NOI(p,size) textureLod(noi,p,tel+8.-log2(size))\n#define REACH ' + (fine < 4 ? '100.' : '150.') + '\n' + s.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>
-        { float D=length(vRel),k=1.; vec3 ta=dFdx(vP),tb=dFdy(vP); float t0=dot(ta,ta),t1=dot(tb,tb),tel=.5*mix(log2(min(t0,t1)+1e-9),log2(max(t0,t1)+1e-9),.5); bump=vec3(0.); ${far} diffuseColor.rgb*=k;
+      s.fragmentShader = 'precision highp sampler2DArray;uniform sampler2DArray gC,gN;uniform sampler2D noi;varying vec4 vM;varying vec3 vP;varying vec3 vG;vec3 bump;vec2 along(vec2 g,float j){ vec2 a=abs(g)+1e-5; float m=.414*(.75+j*.5); vec2 d=a.y<a.x*m?vec2(1.,0.):a.x<a.y*m?vec2(0.,1.):vec2(.7071)*sign(g+1e-6); return vec2(-d.y,d.x); }\n#define NOI(p,size) textureLod(noi,p,tel+8.-log2(size))\n#define REACH ' + (fine < 4 ? '100.' : '150.') + '\n' + s.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>
+        { float D=length(vRel),k=1.; vec3 ta=dFdx(vP),tb=dFdy(vP); float t0=dot(ta,ta),t1=dot(tb,tb),tel=.5*mix(log2(min(t0,t1)+1e-9),log2(max(t0,t1)+1e-9),.5); bump=vec3(0.); ${far} diffuseColor.rgb*=k; ${crag}
           vec3 gG=normalize(vG); float show=1.-smoothstep(REACH*.5,REACH,D);
           if(show>0.){ vec4 N1=NOI(vP.xz/7.5,7.5),N2=NOI(vP.zx/45.+.37,45.); float rock=vM.x,sand=vM.z,wood=max(0.,1.-vM.w*2.),grav=max(0.,vM.w*2.-1.),grass=1.; vec3 base=diffuseColor.rgb;
-            float w[6]; rock=smoothstep(.25,.75,rock+(N1.r-.5)*.5); w[${ROCK}]=rock; grass-=rock; w[${SAND}]=grass*smoothstep(.2,.8,sand+(N1.g-.5)*.4); grass-=w[${SAND}]; w[${GRAVEL}]=grass*smoothstep(.2,.8,grav+(N1.b-.5)*.5); grass-=w[${GRAVEL}]; w[${WOOD}]=grass*smoothstep(.2,.8,wood+(N1.a-.5)*.6); grass-=w[${WOOD}];
-            float bare=smoothstep(.62,.80,N1.a*.5+N2.r*.5+clamp((vColor.r-vColor.g)*2.5,-.12,.22)); w[${SOIL}]=grass*bare; w[${TURF}]=grass-w[${SOIL}];
-            vec3 A=abs(gG); bool up=A.y*(.85+N1.b*.3)>max(A.x,A.z),across=A.x>A.z*(.8+N1.a*.4); vec2 face=up?vP.xz:across?vP.zy:vP.xy;
+            float w[6],bank=smoothstep(.92,.78,gG.y); sand*=1.-bank; rock=smoothstep(.25,.75,rock+(N1.r-.5)*.5); w[${ROCK}]=rock; grass-=rock; w[${SAND}]=grass*smoothstep(.2,.8,sand+(N1.g-.5)*.4); grass-=w[${SAND}]; w[${GRAVEL}]=grass*smoothstep(.2,.8,grav+(N1.b-.5)*.5); grass-=w[${GRAVEL}]; w[${WOOD}]=grass*smoothstep(.2,.8,wood+(N1.a-.5)*.6); grass-=w[${WOOD}];
+            float bare=smoothstep(.62,.80,N1.a*.5+N2.r*.5+clamp((vColor.r-vColor.g)*2.5,-.12,.22)); bare=max(bare,bank); w[${SOIL}]=grass*bare; w[${TURF}]=grass-w[${SOIL}];
+            vec3 A=abs(gG); bool up=A.y*(.85+N1.b*.3)>max(A.x,A.z); vec2 wT=along(gG.xz,N1.a); vec2 face=up?vP.xz:vec2(dot(vP.xz,wT),vP.y*1.15);
             const mat2 turn=mat2(.8,.6,-.6,.8); float turnK=step(.5,N1.g+(N2.b-.5)*.4); vec3 sum=vec3(0.),n=vec3(0.); float all=.0001;
             ${flat(TURF)} ${flat(WOOD)} ${flat(GRAVEL)} ${flat(SOIL)} ${steep(ROCK)} ${flat(SAND)}
             ${snowy ? 'show*=1.-vM.y*.85;' : ''} diffuseColor.rgb=mix(base,sum/all,show); bump-=n/all*show*.85; } }`)

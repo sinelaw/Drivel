@@ -56,7 +56,7 @@
   const none = () => null;
 
   function build(id = 'forest', seed = 1, low = false) {
-    const def = TRACKS.find(t => t.id === id) || TRACKS[0]; if (def.open) return Roads.build(seed, low ? 6.4 : 4, def);
+    const def = TRACKS.find(t => t.id === id) || TRACKS[0]; if (def.open) return Roads.build(seed, low ? 3.2 : 4, def);
     const PTS = def.pts, n = PTS.length, raw = [];
     for (let i = 0; i < n; i++) {
       const a = PTS[(i + n - 1) % n], b = PTS[i], c = PTS[(i + 1) % n], d = PTS[(i + 2) % n];
