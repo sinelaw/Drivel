@@ -21,8 +21,9 @@
 .tabs button::after{content:"";position:absolute;left:0;right:0;top:0;height:4px;background:none}
 .tabs [aria-current],.tabs [aria-current]:hover{background:var(--leather)}.tabs [aria-current] span{color:var(--ivory)}.tabs [aria-current]::after{background:var(--enamel)}
 
-/* switch: a machined pin in a milled slot */
-.switch{display:flex;align-items:center;justify-content:space-between;gap:var(--space-3);min-height:44px;font:400 16px/1.2 var(--font-text);color:var(--ivory);cursor:pointer}
+/* switch: a machined pin in a milled slot. Its name is engraved, and lit from behind while it is on */
+.switch{display:flex;align-items:center;justify-content:space-between;gap:var(--space-3);min-height:44px;font:400 16px/1.2 var(--font-text);color:var(--sage);cursor:pointer;transition:color .18s,text-shadow .18s}
+.switch:has(:checked){color:var(--enamel);text-shadow:0 0 4px color-mix(in srgb,var(--enamel) 70%,transparent),0 0 16px color-mix(in srgb,var(--enamel) 75%,transparent)}
 .switch input{appearance:none;-webkit-appearance:none;flex:none;position:relative;width:46px;height:24px;margin:0;border-radius:var(--radius-round);background:var(--leather-deep);box-shadow:inset 0 0 0 1px var(--nickel-shade),inset 0 2px 4px #0009;cursor:pointer;transition:background-color .18s}
 .switch input::after{content:"";position:absolute;left:3px;top:3px;width:18px;height:18px;border-radius:50%;background:conic-gradient(from 20deg,var(--nickel-shade),var(--enamel) 12%,var(--nickel-shade) 30%,var(--nickel) 48%,var(--enamel) 62%,var(--nickel-shade) 80%,var(--nickel));box-shadow:0 1px 3px #000a;transition:transform .18s}
 .switch input:checked{background:var(--sage)}.switch input:checked::after{transform:translateX(22px)}
@@ -80,7 +81,7 @@
 .say{font:400 28px/1.2 var(--font-title);color:var(--ivory);text-align:center;text-shadow:0 1px 3px #000c,0 0 18px #0008}
 .tell{display:flex;gap:var(--space-3);justify-content:center;font:500 14px/1 var(--font-text);color:var(--ivory);text-shadow:0 1px 3px #000c}.tell i{font-style:normal;opacity:.45}.tell i.on{opacity:1;color:var(--copper)}
 :focus-visible{outline:2px solid var(--copper);outline-offset:3px}.plate:has(:focus-visible){outline:2px solid var(--copper);outline-offset:2px}
-@media(prefers-reduced-motion:reduce){.plate,.plate span,.switch input,.switch input::after{transition:none}}
+@media(prefers-reduced-motion:reduce){.plate,.plate span,.switch,.switch input,.switch input::after{transition:none}}
 
 #trouble{position:fixed;z-index:50;left:16px;right:16px;top:32%;max-width:520px;margin:auto;padding:16px;border-radius:8px;background:#1b1210f2;color:#fff;font-size:16px;line-height:1.45;overflow-wrap:anywhere}
 #trouble button{display:block;min-height:44px;margin-top:12px;padding:0 16px;border:1px solid #fff9;border-radius:6px;background:none;color:inherit;font:inherit}
