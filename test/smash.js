@@ -29,6 +29,10 @@ for (const [name, kind, size, a, b] of [['a sapling of 3 m', 2, 3, 0, 15], ['a s
 
 { const b = [6.3, 1.1, 1, 1], r = go(CARS[0], 17, [Smash.coast(0, 0, -.25, 6, b)], 3), v = go(CARS[0], 17, [Smash.coast(0, 0, -.25, 6, b)], .85).c.v[0]; ok('cacti: heavy, but soft: the car breaks one, slows a lot and is not thrown back', r.hidden.size === 1 && r.c.v[0] > -2 && r.gain < 14, `61 -> ${(v * 3.6).toFixed(0)} -> ${(r.c.v[0] * 3.6).toFixed(0)} km/h, ${(r.gain / 9.81).toFixed(2)} m worth`); }
 
+/* Posts and signs beside the road. A pole of 24 cm is as thick as the ones in the crash tests */
+{ const post = (V, ...a) => go(CARS[0], V, [Smash.sign(0, 0, 0, ...a)], 3), a = post(20, .9, .05, .05, .1, .6), b = post(20, 1.45, .035, .45, .3, 3), slow = post(8, 8.6, .12, 1.15, 1.3, 1.2, .25), fast = post(16, 8.6, .12, 1.15, 1.3, 1.2, .25), p = go(CARS[0], 20, [], 3);
+  for (const [n, r] of [['marker post', a], ['arrow board', b]]) ok(`posts: a ${n} breaks off and hardly slows a car`, r.hidden.size === 1 && r.c.v[0] < p.c.v[0] && r.c.v[0] > p.c.v[0] - 1.5 && r.gain < 14, `${kmh(p.c).toFixed(1)} -> ${kmh(r.c).toFixed(1)} km/h`); ok('posts: a power pole stops a car at 29 km/h and breaks at 58', slow.hidden.size === 0 && slow.c.v[0] < 2 && fast.hidden.size === 1, `${kmh(slow.c).toFixed(0)}, ${kmh(fast.c).toFixed(0)} km/h after`); }
+
 /* Bushes */
 { const r = go(CARS[0], 15, [tree(33, 1.4), tree(31, .8, 2)], 1.2), p = go(CARS[0], 15, [], 1.2); ok('bushes: pressed flat, for very little speed', r.hidden.size === 2 && r.c.v[0] < p.c.v[0] && r.c.v[0] > p.c.v[0] - 1.5, `${p.c.v[0].toFixed(2)} -> ${r.c.v[0].toFixed(2)} m/s`); }
 
