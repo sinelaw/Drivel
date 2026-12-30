@@ -112,7 +112,7 @@
     }
     /* One step, before the cars take theirs */
     step(dt, cars) {
-      this.t += dt; this.n++;
+      this.t += dt; this.n++; if (this.around.size > cars.length) for (const c of this.around.keys()) if (!cars.includes(c)) this.around.delete(c);
       for (const c of cars) {
         const near = this.of(c), p = c.p; for (const q of near.L) {
           const t = q.t; if (t.gone || p[2] - near.hull.r > q.top || hypot(t.x - p[0], t.y - p[1]) > near.hull.r + q.r * 1.2 + .3) continue; const pair = q.pair; if (!pair) { this.brush(c, t); continue; }
@@ -167,7 +167,7 @@
     /* Turning back time to the moment t: what broke since then stands again, and trunks lie, or fall, as they did */
     undo(t) {
       while (this.past.length && this.past[this.past.length - 1].t > t) { const e = this.past.pop(); if (!e) break; const { thing: q, trunk, flat } = e; this.broken.delete(q.key); q.stand(true); for (const h of this.houses) for (const o of h.L) if (o.gone && o.key === q.key) o.stand(true); this.trunks = this.trunks.filter(k => k !== trunk); this.flat = this.flat.filter(f => f !== flat); for (const n of this.around.values()) if (trunk) n.logs.delete(trunk); this.news++; }
-      for (const k of this.trunks) { const S = k.seen; let back = false; while (S.length > 1 && S[S.length - 1].t > t) { S.pop(); back = true; } const s = S[S.length - 1]; if (!back || !s) continue; k.p = [...s.p]; k.q = [...s.q]; k.v = [...s.v]; k.o = [...s.o]; k.asleep = false; k.calm = 0; k.held = s.held; k.landed = k.R[8] < .5; k.turn(); } this.t = min(this.t, t); this.shot = this.t; this.tell.length = 0;
+      for (const k of this.trunks) { const S = k.seen; let back = false; while (S.length > 1 && S[S.length - 1].t > t) { S.pop(); back = true; } const s = S[S.length - 1]; if (!back || !s) continue; k.p = [...s.p]; k.q = [...s.q]; k.v = [...s.v]; k.o = [...s.o]; k.asleep = false; k.calm = 0; k.held = s.held; k.turn(); k.landed = k.R[8] < .5; } this.t = min(this.t, t); this.shot = this.t; this.tell.length = 0;
     }
   }
   const api = { Things, Trunk, Thing, wood, coast, rock };
