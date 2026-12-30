@@ -24,13 +24,14 @@
   lib/three.min.js 669649 167103
   js/cars.js 26020 8432
   js/float.js 10585 4294
-  js/physics.js 39966 14830
+  js/physics.js 40003 14845
   js/body.js 2877 1301
   js/hands.js 6359 2700
   js/roadgen.js 68702 24481
-  js/track.js 42657 15586
+  js/track.js 42923 15679
   js/drifter.js 7773 3290
   js/guide.js 22705 8865
+  js/easy.js 15408 6012
   js/airdrop.js 2616 1274
   js/wear.js 21404 8515
   js/contact.js 8110 3275
@@ -64,10 +65,11 @@
   js/rain.js 9987 4243
   js/audio.js 15134 5489
   js/dial.js 7903 2870
+  js/field.js 5238 2456
   js/atlas.js 12591 4985
   js/pointer.js 5033 2350
-  js/menu.js 8890 3632
-  js/main.js 86546 30155
+  js/menu.js 8969 3651
+  js/main.js 87698 30522
 </script>
 <script>
 /* Fetches the game's files, shows how much has really arrived, and picks up where it stopped when the connection drops. */
@@ -126,7 +128,7 @@
   <div id="tools" class="strip"><button id="bcam">Camera</button><button id="bback" hidden>Rewind</button><button id="breset">Reset</button><button id="bpause">Pause</button></div>
   <canvas id="gmeter" width="288" height="176" aria-label="G-force monitor"></canvas>
   <canvas id="tele" width="440" height="400" aria-label="Tyre and grip telemetry"></canvas>
-  <div id="dash"><canvas id="dial" width="480" height="480"></canvas><canvas id="tach" width="400" height="48"></canvas><div id="nums" class="figures"><b id="gear">1</b><b id="speed">0</b><span id="unit">km/h</span></div><div id="lamps" class="tell"><i id="labs">ABS</i><i id="ltc">TC</i><i id="lesc">ESC</i><i id="lauto">Autopilot</i></div></div>
+  <div id="dash"><canvas id="dial" width="480" height="480"></canvas><canvas id="tach" width="400" height="48"></canvas><div id="nums" class="figures"><b id="gear">1</b><b id="speed">0</b><span id="unit">km/h</span></div><div id="lamps" class="tell"><i id="labs">ABS</i><i id="ltc">TC</i><i id="lesc">ESC</i><i id="lauto">Autopilot</i><i id="leasy" hidden>Easy</i></div></div>
   <div id="drift" class="figures score" hidden><b id="dnow">0</b><p><span>Best</span> <i id="dbest">0</i></p></div>
   <div id="pace" class="figures" hidden><label for="prange">Pace<b id="pword">Brisk</b></label><div class="fader"><input type="range" id="prange" min="0" max="150" step="1" value="50" aria-orientation="vertical"></div></div>
   <div id="race" class="figures score" hidden><b id="rplace">1/4</b><p id="rleft"></p><p id="rgap"></p></div>
@@ -171,6 +173,7 @@
   <fieldset id="cars" data-in="car"><legend>Car</legend></fieldset>
   <section id="spec" data-in="car" aria-live="polite"></section>
   <fieldset id="opts" data-in="setup"><legend>Setup</legend>
+    <label class="switch wide"><span>Easy mode<small>Slows for bends and holds you on the road</small></span><input type="checkbox" id="oeasy"></label>
     <label class="switch">Automatic gears<input type="checkbox" id="oauto" checked></label>
     <label class="switch">Anti-lock brakes<input type="checkbox" id="oabs" checked></label>
     <label class="switch">Traction control<input type="checkbox" id="otc" checked></label>
