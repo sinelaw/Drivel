@@ -162,7 +162,7 @@
     float ign(vec2 p){ return fract(52.9829189*fract(dot(p,vec2(.06711056,.00583715)))); }
     vec3 leafLight(vec3 al,vec3 N,float face,float up,float open,vec3 v){ vec3 sunC=mix(vec3(1.62,1.08,.60),dimS,wet)*sunK,skyC=mix(vec3(.30,.40,.58),dimA,wet);
       al=mix(al,vec3(.64,.69,.77),snowK*smoothstep(-.15,.75,N.y)*(.35+.45*up)); float L=dot(N,SUN),lit=mix(open,1.,smoothstep(.05,.70,up)),back=pow(max(dot(v,SUN),0.),4.)*(1.-abs(face)*.6);
-      return al*(sunC*max(L*.86+.14,0.)*lit*1.75+skyC*(.55+.45*N.y)*mix(.40,1.,up)*1.30+sunC*vec3(1.1,1.15,.5)*(back*2.4+.10)*lit); }`;
+      return al*(sunC*max(L*.86+.14,0.)*lit*1.75+skyC*(.55+.45*N.y)*mix(.50,1.,up)*mix(1.45,2.3,wet)+sunC*vec3(1.1,1.15,.5)*(back*2.4+.10)*lit); }`;
 
   /* Everything needed to draw trees anywhere, with no knowledge of a track. Used as:
        const kit = Forest.kit(renderer, { low, U, single: 0 });   U: uniforms wet, dens and time, each { value }
@@ -175,7 +175,7 @@
      single: a distance in metres. Nearer than this no stand is drawn; the trees marked deep, drawn only up to there, take over. With 0 stands are always drawn. */
   const st = k => STAND + k, br = k => BRUSH + k;
   /** const NAMES: Dict<Number[]> */
-  const NAMES = { spruce: [0, 0, 0, 0, 1, 1, 1, 1, 1, 2, 2, 2, 3, 3, 3, 3, 3, 13], pine: [4, 4, 4, 5, 5, 5, 5], birch: [6, 6, 7], broadleaf: [8, 9, 10], umbrella: [11, 11, 12], snag: [13], stand: [0, 2, 3, 5, 6].map(st), goldstand: [1, 4, 7].map(st), fern: [0, 1, 2].map(br), bush: [3, 4, 5, 6, 7, 8, 9, 14].map(br), saplings: [10, 11, 12, 13, 15].map(br) };
+  const NAMES = { spruce: [0, 0, 0, 0, 1, 1, 1, 1, 1, 2, 2, 2, 3, 3, 3, 3, 3, 13], pine: [4, 4, 4, 5, 5, 5, 5], birch: [6, 6, 7], broadleaf: [8, 9, 10], umbrella: [11, 11, 12], snag: [13], stand: [0, 2, 3, 5, 6].map(st), goldstand: [1, 4, 7].map(st), fern: [0, 1, 2].map(br), bush: [3, 4, 5, 8, 9, 14].map(br), saplings: [10, 11, 12, 13, 15].map(br) };
   /** type Spot = { a: Number[], b: Number[], slot?: { ia: BufferAttribute, i: Number, size: Number } } */
   /** type Tree = { x: Number, y: Number, z: Number, size: Number, kind: Number | String, tint?: Number, shade?: Number, deep?: Boolean } */
   /* a number from 0 to 1 that belongs to a place, so that a plant looks the same again when the car comes back to it */
