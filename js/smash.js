@@ -5,7 +5,7 @@
 (function (root) {
   const { Pair, hull, solid, shove, speedAt } = root.Contact || require('./contact.js'), Stone = root.Stone || require('./stone.js');
   const { min, max, abs, sqrt, hypot, cos, sin, round, PI } = Math, clamp = (v, a, b) => v < a ? a : v > b ? b : v, G = 9.81;
-  const HEAVY = 1e12, CRUSH = 2.4e6, ROCKY = 3e6, SLOT = 14;                       // an unmoving body's weight; how hard a car's nose is against a trunk and a rock, in newtons for a metre of depth; the place where the track remembers where the last trunk was found
+  const none = () => null, HEAVY = 1e12, CRUSH = 2.4e6, ROCKY = 3e6, SLOT = 14;                       // an unmoving body's weight; how hard a car's nose is against a trunk and a rock, in newtons for a metre of depth; the place where the track remembers where the last trunk was found
   const GREEN = 1000, FIBRE = 6e5;                                                 // kilograms in a cubic metre of trunk, with the branches that go with it; what the last fibres hold, in pascals
   const MOST = 48, FLAT = 70;                                                      // trunks that lie about, and bushes, before the farthest is cleared away
 
@@ -13,17 +13,18 @@
      heavy: its weight against that of living wood. leaf: what flies off it. */
   /** type Sort = { r: Number, wide: Number, hard: Number, heavy: Number, leaf: String } */
   const sort = (r, wide, hard, leaf, heavy = 1) => ({ r, wide, hard, heavy, leaf });
-  const TREES = [sort(.0125, .20, 1, 'needle'), sort(.0125, .14, 1, 'needle'), sort(.0125, .22, 1, 'needle'), sort(.0125, .185, 0.87, 'needle'), sort(.0122, .17, 1.07, 'needle'), sort(.0122, .20, 1.07, 'needle'), sort(.0125, .145, 1, 'gold'), sort(.0095, .20, 1, 'gold'), sort(.0125, .185, 1.13, 'leaf'), sort(.0125, .135, 1.13, 'leaf'), sort(.0135, .22, 1.13, 'leaf'), sort(.0140, .215, 1, 'needle'), sort(.0140, .205, 1, 'needle'), sort(.0145, .08, 0.3, 'bare', .7)];
+  const TREES = [sort(.0078, .20, 1, 'needle'), sort(.0078, .14, 1, 'needle'), sort(.0078, .22, 1, 'needle'), sort(.0078, .185, 0.87, 'needle'), sort(.0078, .17, 1.07, 'needle'), sort(.0078, .20, 1.07, 'needle'), sort(.0084, .145, 1, 'gold'), sort(.0064, .20, 1, 'gold'), sort(.0084, .185, 1.13, 'leaf'), sort(.0084, .135, 1.13, 'leaf'), sort(.0092, .22, 1.13, 'leaf'), sort(.0140, .215, 1, 'needle'), sort(.0140, .205, 1, 'needle'), sort(.0145, .08, 0.3, 'bare', .7)];
   const YOUNG = [[10, 2], [11, 0], [12, 6], [13, 9], [15, 4]], UNDER = Array.from({ length: 16 }, (_, k) => k < 3 ? 'leaf' : k === 6 || k === 7 || k === 14 ? 'gold' : k === 8 || k === 9 ? 'needle' : 'leaf');
   const COAST = [sort(.0125, .24, 0.67, 'palm'), sort(.0100, .18, 0.67, 'palm'), sort(.0230, .27, 0.53, 'palm'), sort(.0119, .13, 0.67, 'palm'), sort(.0106, .19, 0.67, 'palm'), sort(.0300, .30, 0.1, 'palm'), sort(.036, .11, 0.05, 'cactus', 1.7), sort(.042, .09, 0.05, 'cactus', 1.7), sort(.034, .12, 0.05, 'cactus', 1.7), null, null, sort(.024, .16, 0.23, 'bare', .6), sort(.024, .14, 0.23, 'bare', .6)];
 
-  /* One thing. x, y, z: its foot. size: height of a plant, or about the half width of a rock. b: the numbers it is drawn by. show(on): draws it standing, or not. gone: it is broken. seen: it is drawn. sunk: how much of it is under ground */
+  /* One thing. x, y, z: its foot. size: height of a plant, or about the half width of a rock. b: the numbers it is drawn by. show(on): draws it standing, or not. gone: it is broken. seen: it is drawn. sunk: how much of it is under ground. look(): makes the picture of a sign that lies broken */
   class Thing {
-    constructor(what, x, y, z, size, of) { this.what = what; this.x = x; this.y = y; this.z = z; this.size = size; this.sort = of; this.b = [0, 1, 1, 1]; this.drawn = ''; this.gone = false; this.seen = true; this.sunk = 0; this.stone = null; this.reach = 0; this.show = _ => { }; }
+    constructor(what, x, y, z, size, of) { this.what = what; this.x = x; this.y = y; this.z = z; this.size = size; this.sort = of; this.b = [0, 1, 1, 1]; this.drawn = ''; this.gone = false; this.seen = true; this.sunk = 0; this.stone = null; this.reach = 0; this.show = _ => { }; this.look = none; }
     stand(on) { this.gone = !on; if (this.seen !== on) { this.seen = on; this.show(on); } }
     get r() { const s = this.sort; return s ? s.r * this.size * this.b[1] : 0; }
-    /* The push that breaks it, in newtons. Measured on fir trees that rocks were rolled into, a trunk of D centimetres takes about 39 D^2.31 joules to break (Dorren and Berger, 2006): 20 cm stops a small car
-       at 30 km/h, 35 cm at 60. Those joules go into the nose of the car as it is crushed against the trunk, so the push that it has reached by then tells when */
+    /* The push that breaks it, in newtons. Fir trees that rolling rocks broke took up to 38.7 D^2.31 joules, for a trunk of D centimetres (Dorren and Berger, Tree Physiology 26, 2006). Those joules go into
+       the nose of the car as it is crushed against the trunk, so the push that it has reached by then tells when. Cars that were towed into wooden poles say the same: at 45 to 49 km/h, poles of 23 and 30 cm
+       broke and one of 24 cm held (Atlantic City, 2003), and here trunks like those break at 38 to 52 km/h. The work it takes to tear the wood alone is far less. */
     get strength() { const s = this.sort; return s ? sqrt(3 * CRUSH * 38.7 * (200 * this.r) ** 2.31 * s.hard) : 0; }
     get key() { return `${round(this.x * 20)},${round(this.y * 20)}`; }
   }
@@ -36,6 +37,10 @@
   const coast = (x, y, z, size, b) => { const of = COAST[Math.floor(b[0])], t = new Thing(of ? 'tree' : 'bush', x, y, z, size, of); t.b = b; t.drawn = 'coast'; t.sunk = .25; t.reach = of ? t.r : size * .2; if (!of) t.sort = sort(0, .2, 1, 'dry'); return t; };
   /* and a rock, as ground.js is told of it: see Stone.pose */
   const rock = (r, x, y) => { const t = new Thing('rock', x, y, r.z, r.size, null); t.stone = { x, y, z: r.z, size: r.size, type: r.type, id: r.id }; t.reach = r.size * 1.75; return t; };
+
+  /* What people have put up beside the road breaks by the same rule. high: metres above the ground, thick: radius of the post, wide: half the width of what it carries. hard and heavy as above: a hollow
+     post of plastic or thin steel gives way much sooner than wood as thick, on purpose. low: it breaks so far above the ground */
+  const sign = (x, y, z, high, thick, wide, hard, heavy, low = .06) => { const t = new Thing('tree', x, y, z, high, sort(thick / high, wide / high, hard, 'post', heavy)); t.drawn = 'sign'; t.sunk = low - .22; t.reach = thick; return t; };
 
   /* a trunk standing on end, between two heights, seen from a point at the height mid */
   const post = (r, low, high, mid, thin = .5) => {
@@ -170,6 +175,6 @@
       for (const k of this.trunks) { const S = k.seen; let back = false; while (S.length > 1 && S[S.length - 1].t > t) { S.pop(); back = true; } const s = S[S.length - 1]; if (!back || !s) continue; k.p = [...s.p]; k.q = [...s.q]; k.v = [...s.v]; k.o = [...s.o]; k.asleep = false; k.calm = 0; k.held = s.held; k.turn(); k.landed = k.R[8] < .5; } this.t = min(this.t, t); this.shot = this.t; this.tell.length = 0;
     }
   }
-  const api = { Things, Trunk, Thing, wood, coast, rock };
+  const api = { Things, Trunk, Thing, wood, coast, rock, sign };
   root.Smash = api; if (typeof module !== 'undefined') module.exports = api;
 })(typeof window !== 'undefined' ? window : globalThis);
