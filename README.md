@@ -4,7 +4,7 @@ A 3D driving simulator that runs in the browser, on a phone or a computer. All c
 
 **Play it: https://sinelaw.github.io/Drivel/**
 
-Eight cars, from a tiny two-cylinder classic to a V8 muscle car and a V12 supercar, four tracks (a forest circuit, a stunt park with loops, a corkscrew and a jump over nineteen buses, a wet drift course and an endless road), changing weather, and keyboard, gamepad or touch controls. Roam alone or with up to five companions, who suit their pace to yours and wait when you fall behind. They push and get pushed. Or race against others, over laps on a circuit or along a flagged course on the open road. The autopilot can do the driving, with a slider for its pace. The controls are listed in the game's menu.
+Eight cars, from a tiny two-cylinder classic to a V8 muscle car and a V12 supercar, four tracks (a forest circuit, a stunt park with loops, a corkscrew and a jump over nineteen buses, a wet drift course and an endless road), changing weather, and keyboard, gamepad or touch controls. Roam alone or with up to five companions, who suit their pace to yours and wait when you fall behind. They push and get pushed. Or race against others, over laps on a circuit or along a flagged course on the open road. The autopilot can do the driving, with a slider for its pace. Click or tap anywhere in the view, such as a far mountaintop, for directions there: a blue line leads the way by road, or the autopilot takes you. The controls are listed in the game's menu.
 
 ## Run it locally
 
@@ -25,6 +25,7 @@ The page loads its fonts from the internet.
 - `tools/`: the scripts that made the models and textures. Some still use fixed `/tmp` paths, which you need to change before running them.
 - `js/menu.js`: the menu and the player's choices. `js/main.js` runs the game itself.
 - `js/figure.js` holds the spectators' proportions, joints and movements, `js/people.js` puts them round the track, and `js/workshop.js` is the spectator workshop in the menu, where the player can change them. `node test/people.js` checks them against measured people.
+- `js/guide.js`: directions. It finds the way to a place by road, then over open land as far as the car can climb, and draws the line on the road. `js/pointer.js` works out which place a click in the picture means, and shows its menu. `node test/guide.js` drives to places on every track.
 - `js/hands.js`: how keys, thumbs and sticks turn the wheel. `node test/keys.js` checks the keys.
 
 ## Checks and publishing
