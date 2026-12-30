@@ -1,5 +1,5 @@
 /* The ground close to the eye, in two parts.
-   soil(): a surface built from six modelled close-ups (grounddata.js): turf, forest floor, gravel, soil, rock and sand. A seventh, of a whole cliff, shapes steep rock. Which one shows follows from the land; the broad colours still come from it too.
+   soil(): a surface built from six modelled close-ups (grounddata.js): turf, forest floor, gravel, soil, rock and sand. Two more, of a whole cliff and of a steep bank of earth, shape the slopes. Which one shows follows from the land; the broad colours still come from it too.
    field(): real blades of grass, clover, flowers and pebbles round the camera. The land is drawn from above into two small pictures, one of its colour and one of its height
    and what grows there, and every blade reads its place from them on the graphics chip. So nothing has to be placed by hand and nothing is stored. The land may move at any time. */
 (function () {
@@ -32,17 +32,19 @@
   /* ---- the surface ----
      mt: rock, snow, sand, and a scale from forest floor (0) through grass (0.5) to gravel (1). far: what shades the land beyond the close-ups, given D, the distance; may change k (brightness), and bump. */
   const TURF = 0, WOOD = 1, GRAVEL = 2, SOIL = 3, ROCK = 4, SAND = 5, OWN = [.30, .50, .30, .50, .12, .10];       // OWN: how much of its own colour a close-up keeps
-  const CRAG = `float eb=smoothstep(.93,.78,normalize(vG).y)*(1.-vM.x)*(1.-vM.y); if(eb>.03&&D<1200.){ vec4 j=NOI(vP.xz/45.,45.); vec2 T0=along(normalize(vG).xz,j.r),q=vec2(dot(vP.xz,T0)+(j.g-.5)*7.,vP.y);
-          vec4 a=NOI(q/vec2(26.,150.),26.),b=NOI(q/vec2(7.,46.)+.3,7.); float v=smoothstep(.30,.68,a.r*.55+b.g*.45),lit=1.-smoothstep(500.,1200.,D); diffuseColor.rgb*=mix(1.,.86+.22*v,eb*lit); bump+=vec3(T0.x,0.,T0.y)*((a.g-.5)*.7+(b.b-.5)*.5)*eb*lit;
-          if(D<140.){ vec2 p=vec2(q.x,vP.y*1.15)/5.3; vec4 t=textureLod(gC,vec3(p,2.),tel+LS-2.4); vec2 s=(textureLod(gN,vec3(p,2.),tel+LS-2.4).rg-.502)*4.; float m=eb*smoothstep(.42,.62,t.a)*smoothstep(.40,.62,j.b*.6+b.r*.4)*(1.-smoothstep(70.,140.,D)); diffuseColor.rgb*=mix(1.,.72+.75*t.a,m); bump-=vec3(T0.x*s.x,s.y,T0.y*s.x)*m*1.1; } }
-          if(vM.x>.03&&D<1600.){ vec3 g0=normalize(vG); vec4 j=NOI(vP.xz/45.,45.); vec2 T0=along(g0.xz,j.r); float st=smoothstep(.93,.74,g0.y)*vM.x*(1.-vM.y)*(1.-smoothstep(900.,1600.,D));
-          vec2 q=vec2(dot(vP.xz,T0),vP.y*1.1)+(j.gb-.5)*4.,q1=q/16.,q2=vec2(-q.x,q.y)/61.+.31; vec4 c1=textureLod(gC,vec3(q1,6.),tel+LS-4.),c2=textureLod(gC,vec3(q2,6.),tel+LS-5.93); vec2 n1=(textureLod(gN,vec3(q1,6.),tel+LS-4.).rg-.502)*4.,n2=(textureLod(gN,vec3(q2,6.),tel+LS-5.93).rg-.502)*4.;
-          vec3 g1=vec3(T0.x*n1.x,n1.y,T0.y*n1.x)*1.1+vec3(-T0.x*n2.x,n2.y,-T0.y*n2.x)*.8; bump-=g1*st;
-          diffuseColor.rgb*=mix(vec3(1.),c1.rgb*c1.rgb*CM*mix(vec3(1.),c2.rgb*c2.rgb*CM,.55),st);
-          float ledge=smoothstep(.62,.88,normalize(g0-g1*.5).y+(j.a-.5)*.25)*st; vec3 soilC=mix(vec3(.150,.140,.080),vec3(.47,.36,.23),clamp(vM.z*1.5,0.,1.)); diffuseColor.rgb=mix(diffuseColor.rgb,soilC*(.7+.6*c1.a),ledge*.6); }`;
+  /* Steep land is seen from the side, from the nearest of eight directions. Where two are about as near, both are read and blended (facing), so that no seam shows. */
+  const CRAG = `float eb=smoothstep(.93,.78,normalize(vG).y)*(1.-vM.x)*(1.-vM.y)*(1.-smoothstep(300.,1200.,D)),st=smoothstep(.93,.74,normalize(vG).y)*vM.x*(1.-vM.y)*(1.-smoothstep(900.,1600.,D));
+          if(eb>.03||st>.03){ vec4 j=NOI(vP.xz/45.,45.); vec2 wq=(textureLod(noi,vP.xz/160.,4.5).gb-.5)*7.; vec3 cE=vec3(0.),cR=vec3(0.),bE=vec3(0.),bR=vec3(0.); float hR=0.,w;
+          for(int i=0;i<2;i++){ vec2 T0=facing(vG.xz,j.r,i,w); if(w<.02)continue; vec2 e1=vec2(dot(vP.xz,T0),vP.y*1.13)+wq,m1=vec2(-e1.x,e1.y);
+            if(eb>.03){ vec3 p1=vec3(e1/10.,7.),p2=vec3(m1/37.+.43,7.); vec4 t=textureLod(gC,p1,tel+LS-3.32),t2=textureLod(gC,p2,tel+LS-5.21); vec2 s=(textureLod(gN,p1,tel+LS-3.32).rg-.502)*4.,s2=(textureLod(gN,p2,tel+LS-5.21).rg-.502)*4.;
+              cE+=w*t.rgb*t.rgb*BM*mix(vec3(1.),t2.rgb*t2.rgb*BM,.5); bE+=w*(vec3(T0.x*s.x,s.y,T0.y*s.x)*1.1+vec3(-T0.x*s2.x,s2.y,-T0.y*s2.x)*.7); }
+            if(st>.03){ vec3 p1=vec3(e1/16.,6.),p2=vec3(m1/61.+.31,6.); vec4 t=textureLod(gC,p1,tel+LS-4.),t2=textureLod(gC,p2,tel+LS-5.93); vec2 s=(textureLod(gN,p1,tel+LS-4.).rg-.502)*4.,s2=(textureLod(gN,p2,tel+LS-5.93).rg-.502)*4.;
+              cR+=w*t.rgb*t.rgb*CM*mix(vec3(1.),t2.rgb*t2.rgb*CM,.55); bR+=w*(vec3(T0.x*s.x,s.y,T0.y*s.x)*1.1+vec3(-T0.x*s2.x,s2.y,-T0.y*s2.x)*.8); hR+=w*t.a; } }
+          if(eb>.03){ diffuseColor.rgb*=mix(vec3(1.),cE,eb); bump-=bE*eb; own=1.-eb; }
+          if(st>.03){ diffuseColor.rgb*=mix(vec3(1.),cR,st); bump-=bR*st; float ledge=smoothstep(.62,.88,normalize(normalize(vG)-bR*.5).y+(j.a-.5)*.25)*st; vec3 soilC=mix(vec3(.150,.140,.080),vec3(.47,.36,.23),clamp(vM.z*1.5,0.,1.)); diffuseColor.rgb=mix(diffuseColor.rgb,soilC*(.7+.6*hR),ledge*.6); } }`;
   const lum = c => c[0] * .3 + c[1] * .55 + c[2] * .15, f = v => v.toFixed(5);
   function soil(mat, U, far = '', snowy = false) {
-    const LS = f(Math.log2(fine < 4 ? 512 : 1024)), crag = snowy ? CRAG.replaceAll('LS', LS).replaceAll('CM', `vec3(${GroundData[6].mean.map(v => f(1 / v)).join(',')})`) : '';
+    const LS = f(Math.log2(fine < 4 ? 512 : 1024)), crag = snowy ? CRAG.replaceAll('LS', LS).replace(/([CB])M/g, (_, c) => `vec3(${GroundData[c === 'C' ? 6 : 7].mean.map(v => f(1 / v)).join(',')})`) : '';
     const layer = (i, code) => `if(w[${i}]>.02){ vec4 t; vec2 s; ${code} `, end = i => ` t.rgb*=t.rgb; vec3 r=mix(base*t.rgb*vec3(${GroundData[i].mean.map(v => f(1 / v)).join(',')}),t.rgb*(dot(base,vec3(.3,.55,.15))*${f(1 / lum(GroundData[i].mean))}),${f(OWN[i])}); float e=w[${i}]*(.12+t.a*t.a*1.9); sum+=r*e; n+=vec3(s.x,0.,s.y)*e; all+=e; }`;
     /* flat ground is seen from above. Two copies, turned against each other, take turns so that no pattern repeats in rows */
     /* tel: how coarse a reading may be, from how much land one pixel covers. Worked out once and shared, which is far cheaper on a phone than letting the chip do it for every reading. */
@@ -54,9 +56,9 @@
     mat.onBeforeCompile = s => {
       Object.assign(s.uniforms, { gC: UT.gC, gN: UT.gN, noi: U.noi });
       s.vertexShader = 'attribute vec4 mt;varying vec4 vM;varying vec3 vP;varying vec3 vG;\n' + s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvM=mt;vP=(modelMatrix*vec4(position,1.)).xyz;vG=mat3(modelMatrix)*normal;');
-      s.fragmentShader = 'precision highp sampler2DArray;uniform sampler2DArray gC,gN;uniform sampler2D noi;varying vec4 vM;varying vec3 vP;varying vec3 vG;vec3 bump;vec2 along(vec2 g,float j){ vec2 a=abs(g)+1e-5; float m=.414*(.75+j*.5); vec2 d=a.y<a.x*m?vec2(1.,0.):a.x<a.y*m?vec2(0.,1.):vec2(.7071)*sign(g+1e-6); return vec2(-d.y,d.x); }\n#define NOI(p,size) textureLod(noi,p,tel+8.-log2(size))\n#define REACH ' + (fine < 4 ? '100.' : '150.') + '\n' + s.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>
-        { float D=length(vRel),k=1.; vec3 ta=dFdx(vP),tb=dFdy(vP); float t0=dot(ta,ta),t1=dot(tb,tb),tel=.5*mix(log2(min(t0,t1)+1e-9),log2(max(t0,t1)+1e-9),.5); bump=vec3(0.); ${far} diffuseColor.rgb*=k; ${crag}
-          vec3 gG=normalize(vG); float show=1.-smoothstep(REACH*.5,REACH,D);
+      s.fragmentShader = 'precision highp sampler2DArray;uniform sampler2DArray gC,gN;uniform sampler2D noi;varying vec4 vM;varying vec3 vP;varying vec3 vG;vec3 bump;vec2 along(vec2 g,float j){ vec2 a=abs(g)+1e-5; float m=.414*(.75+j*.5); vec2 d=a.y<a.x*m?vec2(1.,0.):a.x<a.y*m?vec2(0.,1.):vec2(.7071)*sign(g+1e-6); return vec2(-d.y,d.x); }\nvec2 facing(vec2 g,float j,int i,out float w){ float a=atan(g.y,g.x+1e-6)*1.2732395+(j-.5)*.4,k=floor(a),r=smoothstep(.34,.66,a-k); w=i==0?1.-r:r; a=(k+float(i))*.78539816; return vec2(-sin(a),cos(a)); }\n#define NOI(p,size) textureLod(noi,p,tel+8.-log2(size))\n#define REACH ' + (fine < 4 ? '100.' : '150.') + '\n' + s.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>
+        { float D=length(vRel),k=1.; vec3 ta=dFdx(vP),tb=dFdy(vP); float t0=dot(ta,ta),t1=dot(tb,tb),tel=.5*mix(log2(min(t0,t1)+1e-9),log2(max(t0,t1)+1e-9),.5),own=1.; bump=vec3(0.); ${far} diffuseColor.rgb*=k; ${crag}
+          vec3 gG=normalize(vG); float show=(1.-smoothstep(REACH*.5,REACH,D))*(.12+.88*own);
           if(show>0.){ vec4 N1=NOI(vP.xz/7.5,7.5),N2=NOI(vP.zx/45.+.37,45.); float rock=vM.x,sand=vM.z,wood=max(0.,1.-vM.w*2.),grav=max(0.,vM.w*2.-1.),grass=1.; vec3 base=diffuseColor.rgb;
             float w[6],bank=smoothstep(.92,.78,gG.y); sand*=1.-bank; rock=smoothstep(.25,.75,rock+(N1.r-.5)*.5); w[${ROCK}]=rock; grass-=rock; w[${SAND}]=grass*smoothstep(.2,.8,sand+(N1.g-.5)*.4); grass-=w[${SAND}]; w[${GRAVEL}]=grass*smoothstep(.2,.8,grav+(N1.b-.5)*.5); grass-=w[${GRAVEL}]; w[${WOOD}]=grass*smoothstep(.2,.8,wood+(N1.a-.5)*.6); grass-=w[${WOOD}];
             float bare=smoothstep(.62,.80,N1.a*.5+N2.r*.5+clamp((vColor.r-vColor.g)*2.5,-.12,.22)); bare=max(bare,bank); w[${SOIL}]=grass*bare; w[${TURF}]=grass-w[${SOIL}];
