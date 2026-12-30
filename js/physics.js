@@ -3,7 +3,8 @@
    Wheels: 0 front-left, 1 front-right, 2 rear-left, 3 rear-right.
 
    ground(x, y, wheelIndex, out, z) must fill out = { z, nx, ny, nz, mu, crr, surf }. On a loop, where one spot on the map can have
-   road above and below it, ground sets out.rib and gives out.h, the distance from the point (x, y, z) to the road along its normal. */
+   road above and below it, ground sets out.rib and gives out.h, the distance from the point (x, y, z) to the road along its normal.
+   A wheel on a rock gets the same from things.under(), which sets out.rock. */
 (function (root) {
   const G = 9.81, RHO = 1.2, RPM = 30 / Math.PI, AMB = 22;
   const { sin, cos, tan, atan, atan2, sqrt, abs, min, max, sign, hypot, exp, PI } = Math;
@@ -33,10 +34,11 @@
     p = [0, 0, 0]; q = [1, 0, 0, 0]; v = [0, 0, 0]; o = [0, 0, 0]; vb = [0, 0, 0]; acc = [0, 0, 0]; gs = [0, 0, 0]; azb = 0; esc = [0, 0, 0, 0]; steady = [[0, 0]];
     we = 0; boost = 0; spin = 0.05; air = 0; gear = 1; shiftT = 0; nextGear = 1; cut = 0; shiftHold = 0; clutchT = 1; og = 0; twist = 0; upHold = 0; tcCut = 1; steer = 0; te = 0; thr = 0; hit = 0; scrape = 0; time = 0;
     idleI = 0.1; absOn = 0; tcOn = 0; escOn = 0; steerTq = 0; speed = 0; odo = 0; lock = 0; over = 0; launching = false; load = 0; down = 0; lastLow = 0; cx = 0; tc = 0;
-    gg = { z: 0, nx: 0, ny: 0, nz: 1, mu: 1, crr: 0, surf: 0, rib: false, hole: false, h: 0 }; ug = { z: 0, nx: 0, ny: 0, nz: 1, mu: 1, crr: 0, surf: 0, rib: false, hole: false, h: 0 };      // what lies under the bodywork, and under the car's middle
+    gg = { z: 0, nx: 0, ny: 0, nz: 1, mu: 1, crr: 0, surf: 0, rib: false, hole: false, rock: false, h: 0 }; ug = { z: 0, nx: 0, ny: 0, nz: 1, mu: 1, crr: 0, surf: 0, rib: false, hole: false, rock: false, h: 0 };      // what lies under the bodywork, and under the car's middle
     righting /*: {t: Number, dir: Number, next: Number} | Null */ = null;
     film /*: ((Number, Number) => Number) | Null */ = null;                         // film(x, y): millimetres of water on the road
     sea /*: {t: Number, level: (Number, Number, Number, Number) => Number} | Null */ = null;      // the open water, see float.js
+    things /*: Things | Null */ = null;                                             // rocks and plants that it can run into, see smash.js
     constructor(spec, ground) {
       this.spec = spec; this.ground = ground; this.grip = 1; this.wind = [0, 0]; this.rub = 0;       // wind: m/s over the ground. rub: how hard it rubs along another car, 0 to 1
       this.aids = { abs: true, tc: true, esc: true, auto: true };
@@ -55,7 +57,7 @@
           R: t.R, width: t.w, Fz0, kt, hub: t.R - Fz0 / kt - s.cg, F0: Fz0 - s.unsprung * G,
           k: f ? s.springF : s.springR, bump: f ? s.bumpF : s.bumpR, reb: f ? s.rebF : s.rebR, rc: f ? s.rcF : s.rcR,
           mu: f ? s.tyre.muF : s.tyre.muR, apk: tan((f ? s.tyre.apkF : s.tyre.apkR) * PI / 180), kpk: s.tyre.kpk,
-          g: { z: 0, nx: 0, ny: 0, nz: 1, mu: 1, crr: 0.012, surf: 0, rib: false, hole: false, h: 0 },
+          g: { z: 0, nx: 0, ny: 0, nz: 1, mu: 1, crr: 0.012, surf: 0, rib: false, hole: false, rock: false, h: 0 },
           c: 0, cv: 0, om: 0, ang: 0, kap: 0, alp: 0, Fz: Fz0, Fx: 0, Fy: 0, T: 45, Tc: 40, disc: 60, absF: 1, Fs: 0, slip: 0, delta: 0, vx: 0, vy: 0, tb: 0, Ftq: 0, water: 0, Re: 0, lift: 0, muNow: 0, slide: 0
         };
       });
@@ -81,7 +83,7 @@
       this.w.forEach((w, i) => { const k = d.w[i]; w.c = k.c; w.cv = k.cv; w.om = k.om; w.ang = k.ang; w.T = k.T; w.Tc = k.Tc; w.disc = k.disc; w.kap = k.kap; w.alp = k.alp; w.Fz = k.Fz; w.Fs = k.Fs; w.absF = k.absF; w.slip = k.slip; w.delta = k.delta; });
     }
     reset(x, y, yaw) {
-      const g = { z: 0, nx: 0, ny: 0, nz: 1, mu: 1, crr: 0, surf: 0, rib: false, hole: false, h: 0 };
+      const g = { z: 0, nx: 0, ny: 0, nz: 1, mu: 1, crr: 0, surf: 0, rib: false, hole: false, rock: false, h: 0 };
       this.ground(x, y, 0, g, 0);
       const pitch = g.nx * cos(yaw) + g.ny * sin(yaw), roll = -(-g.nx * sin(yaw) + g.ny * cos(yaw));
       this.p = [x, y, g.z + this.spec.cg + 0.01];
@@ -223,18 +225,18 @@
 
       let Fx = 0, Fy = 0, Fzb = 0, Mx = 0, My = 0, Mz = 0, stq = 0;
       const arbF = s.arbF * (w[0].c - w[1].c), arbR = s.arbR * (w[2].c - w[3].c);
-      const wet = this.grip, film = this.film, sea = this.sea, shove = this.righting;
+      const wet = this.grip, film = this.film, sea = this.sea, shove = this.righting, things = this.things;
 
       for (let i = 0; i < 4; i++) {
         const q = w[i], g = q.g, zh = q.hub + q.c;
         const X = p[0] + R[0] * q.x + R[1] * q.y + R[2] * zh, Y = p[1] + R[3] * q.x + R[4] * q.y + R[5] * zh, Z = p[2] + R[6] * q.x + R[7] * q.y + R[8] * zh;
-        this.ground(X, Y, i, g, Z);
+        this.ground(X, Y, i, g, Z); g.rock = things !== null && things.under(this, g, X, Y, Z, q.R);
         const n0 = R[0] * g.nx + R[3] * g.ny + R[6] * g.nz, n1 = R[1] * g.nx + R[4] * g.ny + R[7] * g.nz, n2 = R[2] * g.nx + R[5] * g.ny + R[8] * g.nz;
-        const h = g.rib ? g.h : (Z - g.z) * g.nz, defl = q.R * sqrt(max(0, 1 - n1 * n1)) - h;      // how far a round disc, leaning with the car, reaches down to the ground: on the car's side it hardly does
+        const h = g.rib || g.rock ? g.h : (Z - g.z) * g.nz, defl = q.R * sqrt(max(0, 1 - n1 * n1)) - h;      // how far a round disc, leaning with the car, reaches down to the ground: on the car's side it hardly does
         const hx = vb[0] + o[1] * zh - o[2] * q.y, hy = vb[1] + o[2] * q.x - o[0] * zh, hz = vb[2] + o[0] * q.y - o[1] * q.x + q.cv;
         let Fz = 0;
         if (defl > 0) { const un = hx * n0 + hy * n1 + hz * n2, rim = q.R * 0.4; Fz = clamp(q.kt * defl * (defl > rim ? 1 - 0.95 * clamp((un - 0.3) / 1.5, 0, 1) * min(1, (defl - rim) / 0.05) : 1) - 900 * un, 0, 60000); }      // squashed to the rim, a tyre gives little of the blow back
-        q.Fz = Fz; q.water = film !== null && g.surf < 2 && !g.rib && Fz > 1 ? film(X, Y) : 0;
+        q.Fz = Fz; q.water = film !== null && g.surf < 2 && !g.rib && !g.rock && Fz > 1 ? film(X, Y) : 0;
 
         /* Suspension: spring, bump-dependent damper, anti-roll bar, bump stop */
         const av = abs(q.cv), knee = 0.12, C = q.cv > 0 ? q.bump : q.reb;

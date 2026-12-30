@@ -1,0 +1,27 @@
+/* Trees and rocks in the real page: a tree that is hit breaks off, its picture gives way to a stump and a fallen trunk, pieces fly, it can be heard, and turning back time in a race stands it up again.
+   A rock stops the car. Nothing goes wrong in the shaders. node test/break.js */
+const { chromium } = require('playwright'), http = require('http'), fs = require('fs'), path = require('path');
+const root = path.join(__dirname, '..'), types = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css' };
+const srv = http.createServer((q, r) => { const f = path.join(root, q.url === '/' ? 'index.html' : q.url); fs.readFile(f, (e, d) => { r.writeHead(e ? 404 : 200, { 'content-type': types[path.extname(f)] || 'text/plain' }); r.end(d); }); });
+let bad = 0; const ok = (n, c, x) => { if (!c) bad++; console.log(c ? 'ok  ' : 'FAIL', n, x ?? ''); };
+(async () => {
+  await new Promise(r => srv.listen(0, r)); const b = await chromium.launch(), c = await b.newContext({ viewport: { width: 640, height: 360 } }), p = await c.newPage(), wrong = []; p.setDefaultTimeout(90000); p.on('pageerror', e => wrong.push(e.message)); p.on('console', m => { if (/Shader Error|not valid/.test(m.text())) wrong.push(m.text().slice(0, 700)); });
+  await c.route('**/fonts.g*/**', r => r.abort()); await c.addInitScript(() => { window.__manual = true; let s = 7; Math.random = () => { s = Math.imul(s ^ s >>> 15, 0x2c1b3c6d) + 0x6d2b79f5 | 0; return ((s ^ s >>> 14) >>> 0) / 4294967296; }; localStorage.setItem('drivel.opt', JSON.stringify({ car: 'ctr', track: 'endless', weather: 'clear', skies: 1, cam: 0, mates: 1 })); });
+  await p.goto(`http://localhost:${srv.address().port}/`); await p.waitForFunction(() => window.sim && !document.getElementById('drive').disabled); const shot = async n => { fs.mkdirSync('shots', { recursive: true }); await p.screenshot({ path: `shots/${n}.png` }); };
+  /* aim(): finds a thing with 14 m of free and even ground before it, and sends the car at it */
+  await p.evaluate(() => {
+    sim.gl.r.debug.checkShaderErrors = true; document.getElementById('drive').click(); sim.render(1 / 60); const S = sim.world.things, c = sim.car, g = {}, high = (x, y) => { sim.T.ground(x, y, 13, g, 1e4); return g.z; };
+    window.aim = (f, V) => {
+      const L = [...S.houses].flatMap(h => h.L).filter(t => !t.gone && f(t)).sort((a, b) => Math.hypot(a.x - c.p[0], a.y - c.p[1]) - Math.hypot(b.x - c.p[0], b.y - c.p[1])).slice(0, 50); let to = null, way = 0, least = 1e9;
+      for (const t of L) for (let k = 0; k < 16; k++) { const a = k * Math.PI / 8, u = Math.cos(a), v = Math.sin(a); let q = 0; for (let d = 1; d < 17; d += 1.5) { const x = t.x - u * d, y = t.y - v * d; for (const o of S.near(x, y, 1.2)) if (o !== t) q += 3; q += Math.abs(high(x, y) - high(x + u * 1.5, y + v * 1.5)) + Math.abs(high(x - v, y + u) - high(x + v, y - u)) * .6; } if (q < least) { least = q; to = t; way = a; } }
+      const x = to.x - Math.cos(way) * 13, y = to.y - Math.sin(way) * 13; c.reset(x, y, way); c.p[2] = high(x, y) + c.spec.cg + .05; c.v = [Math.cos(way) * V, Math.sin(way) * V, 0]; for (const w of c.w) w.om = V / w.R; c.gear = 3; window.target = to; return { size: to.size };
+    }; window.run = s => { for (let i = 0; i < s * 60; i++) { sim.world.U.time.value += 1 / 60; sim.quick(1 / 60); } sim.render(1 / 60); };
+  });
+  const things = () => p.evaluate(() => { const S = sim.world.things, felled = []; sim.world.W.parent.traverse(o => { if (o.geometry && o.geometry.attributes.ic && o.visible) felled.push(o.geometry.instanceCount); }); return { gone: target.gone, seen: target.seen, trunks: S.trunks.length, flat: S.flat.length, felled: felled.reduce((a, b) => a + b, 0), kmh: sim.car.speed * 3.6, d: Math.hypot(target.x - sim.car.p[0], target.y - sim.car.p[1]) }; });
+  await p.evaluate(() => { sim.opt.race = 1; sim.setRace(); for (let i = 0; i < 1200 && sim.race.phase !== 'run'; i++) sim.quick(1 / 60); run(3); }); await p.evaluate(() => { window.before = sim.race.t; aim(t => t.what === 'tree' && t.size > 6 && t.size < 10, 25); run(.9); }); let s = await things();
+  ok('a tree breaks off and is drawn as a stump and a trunk', s.gone && !s.seen && s.trunks > 0 && s.felled >= 2 * s.trunks + s.flat, JSON.stringify(s)); await shot('tree-broken');
+  const back = await p.evaluate(() => { const t0 = sim.race.t; for (let k = 0; k < 4; k++) { sim.rewind(); for (let i = 0; i < 400 && sim.winding; i++) sim.render(1 / 60); } return [t0, sim.race.t, before]; }); s = await things(); ok('turned back in time it stands again', back[1] < back[0] - 1 && !s.gone && s.seen && s.trunks === 0, `from ${back[0].toFixed(1)} s to ${back[1].toFixed(1)} s, ${JSON.stringify(s)}`);
+  await p.evaluate(() => { aim(t => t.what === 'rock' && t.size > .9 && t.size < 2.5, 16); run(1.2); }); s = await things(); ok('a rock stops the car', !s.gone && s.kmh < 30 && s.d > 1.5, JSON.stringify(s)); await shot('rock');
+  const snd = await p.evaluate(async () => { const S = new Sound(sim.car.spec); await S.ctx.resume().catch(() => { }); for (const n of ['wood', 'swish', 'fall', 'stone']) for (const t of [.05, .2, .4]) S.crash(n, t, 1, 5, .3); const n = S.cracks.size; S.dispose(); return n; }); ok('breaking can be heard', snd === 12, `${snd} sounds`);
+  ok('nothing went wrong on the page', !wrong.length, wrong.join('\n')); await b.close(); srv.close(); console.log(bad ? bad + ' failed' : 'all passed'); process.exit(bad ? 1 : 0);
+})().catch(e => { console.log('FAIL', e.message); process.exit(1); });

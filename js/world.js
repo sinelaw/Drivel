@@ -179,7 +179,7 @@
     /* what a mirror leaves out: see Interior.Mirrors */
     const unseen = () => [...lawn.rings, air.rain], flat = on => nat.forest.flat(on);
     const follow = p => Sky.follow(sunL, p, air.dir);
-    return { W, U: nat.U, land: some(land), wood: some(wood), sky: air, water: none(), line, trail, boards, paintLine, tick, settle: (c, ms) => { }, recentre: _ => false, setExtras, unseen, flat, follow, dispose };
+    return { W, U: nat.U, land: some(land), wood: some(wood), things: none(), ruins() { }, sky: air, water: none(), line, trail, boards, paintLine, tick, settle: (c, ms) => { }, recentre: _ => false, setExtras, unseen, flat, follow, dispose };
   }
 
   /* The big jump: a ramp and a landing between concrete walls, nineteen buses side by side in the gap, and the road round it for slow cars */
