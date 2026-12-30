@@ -277,10 +277,10 @@ function play(renderer) {
     /* the autopilot has no Reset button, so it is taken back when it is stranded on a loop or can't be turned over */
     down = pilot && car.speed < 2 && hypot(car.v[0], car.v[1], car.v[2]) < 2 && T.rib[L.i] || pilot && turning && turning.t > 8 ? down + dt : 0; if (down > 2.2) { reset(true); say('Back on the road', 1.5); }
     /* the autopilot ran into something it can't drive out of, or can't find its way back */
-    stuck = pilot && !swims && !heaving && car.speed < 1 && lap.t > 1 && body.out <= 0 ? stuck + dt : 0; astray = pilot && !swims && !heaving && !overland() && abs(L.d) > T.hw[L.i] + 3 ? astray + dt : 0; const hurry = pilot && pace() > Track.WILD; if (!pilot || swims || hypot(car.p[0] - post[0], car.p[1] - post[1]) > 30) { post = [...car.p]; idle = 0; } else if (!heaving) idle += dt;      /* rocking at the foot of a loop is no headway */
+    stuck = pilot && !swims && !heaving && !turning0() && car.speed < 1 && lap.t > 1 && body.out <= 0 ? stuck + dt : 0; astray = pilot && !swims && !heaving && !overland() && abs(L.d) > T.hw[L.i] + 3 ? astray + dt : 0; const hurry = pilot && pace() > Track.WILD; if (!pilot || swims || turning0() || hypot(car.p[0] - post[0], car.p[1] - post[1]) > 30) { post = [...car.p]; idle = 0; } else if (!heaving) idle += dt;      /* rocking at the foot of a loop is no headway */
     if (r && r.held) stuck = astray = idle = 0;
     if (overland() && (stuck > 6 || idle > 14)) { stuck = idle = 0; arrived(true); }
-    if (stuck > (hurry ? 2.5 : 4) && !overland() || astray > (hurry ? 7 : 12) || idle > (hurry ? 6 : 10) && !overland() && !turning0()) { stuck = astray = idle = 0; reset(true); say('Back on the road', 1.5); }
+    if (stuck > (hurry ? 2.5 : 4) && !overland() || astray > (hurry ? 7 : 12) || idle > (hurry ? 6 : 10) && !overland()) { stuck = astray = idle = 0; reset(true); say('Back on the road', 1.5); }
     if (T.endless) { journey(s, dt); return; }
     if (lap.prev > len * 0.9 && s < len * 0.1) { if (lap.on) finish(); lap.on = true; newLap(false); } else if (lap.prev < len * 0.1 && s > len * 0.9) { lap.on = false; } lap.prev = s;
     if (pilot) lap.auto = true;
