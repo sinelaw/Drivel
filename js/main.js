@@ -23,7 +23,7 @@ function play(renderer) {
   const left = loadKept('journey', none()), again = left && left.seed && left.track === opt.track ? left : null;
   let { T, scene, world, marks, puffs, dive } = lay(again ? again.seed : newSeed()), { car, model } = fetchCar();
   let people = none();
-  /* easy mode: the aid that keeps the player on the road (easy.js), and the walls that show it (field.js) */
+  /* easy mode: the walls that keep the player on the road (easy.js), and how they look (field.js) */
   let easy = new Easy(T, car), wall = new Field(world.W, world.U.time), helps = false;
   /* The other cars: how they drive is in rivals.js, and here is what they look like */
   let others = none(), views = [];
@@ -96,7 +96,7 @@ function play(renderer) {
   /* What the phone can keep up with. 0 is everything; then glare goes, then mist and grass, then sharpness, a step at a time. It is remembered, and the next visit tries one step better. */
   const full = min(devicePixelRatio || 1, low ? 1.5 : 2), lowest = 2 + Math.ceil(Math.log(0.75 / full) / Math.log(0.82)); let level = clamp((loadKept('level', 0) | 0) - 1, 0, lowest);
   const applyFx = () => { glare.on = opt.fx && level < 1; world.setExtras(opt.fx && level < 2); const c = people; if (c) c.cap = level < 2 ? c.most : 6; const r = max(min(0.75, full), full * 0.82 ** max(0, level - 2)); if (r !== ratio) { ratio = r; resize(); } };
-  const applyAids = () => { car.aids.auto = opt.auto; { const calm = opt.easy && !pilot; car.aids.abs = opt.abs || calm; car.aids.tc = opt.tc || pilot || calm; car.aids.esc = pilot ? pace() <= Track.WILD : opt.esc || calm; }  /* at the wildest pace nothing catches a slide */ showLine(); atWheel(); };
+  const applyAids = () => { car.aids.auto = opt.auto; car.aids.abs = opt.abs; car.aids.tc = opt.tc || pilot; car.aids.esc = pilot ? pace() <= Track.WILD : opt.esc;  /* at the wildest pace nothing catches a slide */ showLine(); atWheel(); };
   /* the suggested line, or in its place the way to where the player wants to go */
   const showLine = () => { const on = mode === 'drive', way = !!led(); world.line.visible = on && opt.line && !way; if (on && way) world.trail.mesh.visible = true; else if (world.trail.mesh !== world.line) world.trail.mesh.visible = false; };
   /* While the autopilot drives, the pace slider shows and the steering pad moves over for it. When the player takes over, the controls go back to showing the fingers. */
@@ -301,9 +301,9 @@ function play(renderer) {
 
   /* one slice of simulated time */
   function advance(dt) {
-    { const on = opt.easy && !pilot; if (on && helps) easy.give(); controls(dt); helps = on && !pilot; if (helps) { const p = climate.p; easy.keep(); easy.watch(p.plan, p.water > 0.5 || p.snow > 0.5 ? p.cap : 99, leaving()); } else easy.on = false; } if (winding) { wind(dt); return; } if (still > 0 || backing && tape) { still -= dt; return; } const news = climate.tick(dt, car.p); if (news) say(news, 2.5); forecast(); if (pilot) { const p = driver.towards(pace(), dt); if (p !== null) planning(() => driver.setPace(p)); } const water = car.sea; if (water) water.t = world.U.time.value; acc = min(acc + dt, 0.1); let hit = 0, n = 0, knock = 0; const field = others, r = race, S = sound;
+    controls(dt); helps = opt.easy && !pilot; if (!helps) easy.on = false; const free = helps && leaving(); if (winding) { wind(dt); return; } if (still > 0 || backing && tape) { still -= dt; return; } const news = climate.tick(dt, car.p); if (news) say(news, 2.5); forecast(); if (pilot) { const p = driver.towards(pace(), dt); if (p !== null) planning(() => driver.setPace(p)); } const water = car.sea; if (water) water.t = world.U.time.value; acc = min(acc + dt, 0.1); let hit = 0, n = 0, knock = 0; const field = others, r = race, S = sound;
     if (field) { field.player.driver = pilot ? some(driver) : null; field.hit = field.loud = 0; if (!r && !field.going && (pilot || car.speed > 0.8)) field.going = true; }                 // they start when the player does
-    while (acc >= 0.001) { if (pilot && n % 5 === 0) atHelm(0.005); if (helps && n % 5 === 0) easy.drive(0.005); if (r && r.held) car.in.brake = 1; if (field) field.touch(0.001); car.step(0.001); if (car.rub) { car.scrape = max(car.scrape, car.rub); car.rub = 0; } if (field) field.step(0.001); if (T.net) for (const w of car.w) if (w.g.hole && w.Fz > 0) knock = max(knock, abs(w.cv)); if (n % 2 === 0) { hit = max(hit, T.walls(car)); if (helps) hit = max(hit, easy.field()); } body.step(0.001, car.v, car.R); acc -= 0.001; n++; lap.t += 0.001; }
+    while (acc >= 0.001) { if (pilot && n % 5 === 0) atHelm(0.005); if (r && r.held) car.in.brake = 1; if (field) field.touch(0.001); car.step(0.001); if (car.rub) { car.scrape = max(car.scrape, car.rub); car.rub = 0; } if (field) field.step(0.001); if (T.net) for (const w of car.w) if (w.g.hole && w.Fz > 0) knock = max(knock, abs(w.cv)); if (n % 2 === 0) { hit = max(hit, T.walls(car)); if (helps) hit = max(hit, easy.field(free)); } body.step(0.001, car.v, car.R); acc -= 0.001; n++; lap.t += 0.001; }
     if (body.out > 0 && !fainted) { if (opt.black) say(body.why === 'hit' ? 'Knocked out by the impact' : 'Blacked out: too much g for too long', 3.5); fainted = true; } else if (body.out <= 0 && fainted) { fainted = false; if (opt.black && !pilot) say('You’re coming round', 1.8); }
     raceTick(dt); { const w = tape; if (w) { w.note({ t: lap.t, on: lap.on, prev: lap.prev }); w.shoot(lap.t); if (S && opt.sound && r && r.phase === 'run') S.record(); } } if (hit > 0.8 && S) S.thump(hit);
     { const b = car.hull.blow; if (b > 1.5 && !struck) { struck = true; if (S) S.thump(min(9, 1.5 + b * 0.35)); } else if (b < 0.2) struck = false; } const swims = car.hull.sub > 0.25;
@@ -451,7 +451,7 @@ function play(renderer) {
       const gas = pilot ? car.in.throttle : touch.gas, br = pilot ? car.in.brake : touch.brake, past = d => car.w.some(q => d * q.kap > q.kpk * 1.15), mv = abs(car.vb[0]) > 3;
       $('tbrake').classList.toggle('slip', br > 0 && mv && (car.absOn > 0.5 || past(-1))); $('tgas').classList.toggle('slip', gas > 0 && (car.tcOn > 0.5 || past(1)));
     }
-    $('labs').className = car.absOn > 0.5 ? 'on' : ''; $('ltc').className = car.tcOn > 0.5 ? 'on' : ''; $('lesc').className = car.escOn > 0.4 ? 'on' : ''; $('lauto').className = pilot ? 'on' : ''; $('leasy').hidden = !opt.easy || pilot; $('leasy').className = easy.held > 0 ? 'on' : '';
+    $('labs').className = car.absOn > 0.5 ? 'on' : ''; $('ltc').className = car.tcOn > 0.5 ? 'on' : ''; $('lesc').className = car.escOn > 0.4 ? 'on' : ''; $('lauto').className = pilot ? 'on' : ''; $('leasy').hidden = !opt.easy || pilot; $('leasy').className = easy.push > 0 ? 'on' : '';
     if (T.endless) drawRoadMap(); else { map.clearRect(0, 0, 280, 280); map.drawImage(base, 0, 0); for (const o of views) { const [a, b] = mp(o.car.p[0], o.car.p[1]); dot(a, b, 7, C('copper')); } const w = led(); if (w) { const [a, b] = mp(w.line.x[w.end], w.line.y[w.end]); dot(a, b, 9, WAY); } const [a, b] = mp(car.p[0], car.p[1]); map.beginPath(); map.arc(a, b, 10, 0, 7); map.fillStyle = C('garnet-lit'); map.fill(); map.lineWidth = 4; map.strokeStyle = '#fff'; map.stroke(); }
     if (opt.tele && !document.body.classList.contains('touch')) drawTele();
   }
