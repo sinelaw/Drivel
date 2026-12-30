@@ -5,7 +5,7 @@
 - All car movement comes from the physics. Never fake motion.
 - `js/cardata.js`, `js/peopledata.js` and `js/grounddata.js` are generated. Change the scripts in `tools/`, not the files.
 - To look at or change the spectators' bodies and poses, use `node tools/people/studio.js` (`--help` lists what it does). Then run `node test/people.js`.
-- After changing game files, run `node tools/sizes.js`, or the checks on GitHub can fail.
+- After changing game files, run `node tools/sizes.js`, or the checks on GitHub fail. It also renews the version that the game shows.
 
 ## Skills
 

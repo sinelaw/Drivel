@@ -32,8 +32,8 @@ ims = []
 for a, q in ((np.sqrt(c), 66), (np.repeat(np.clip(.5 + z / RANGE, 0, 1)[..., None], 3, -1), 68)):
     im = Image.fromarray((a * 255 + .5).astype(np.uint8)); b = io.BytesIO(); im.save(b, 'WEBP', quality=q, method=6); ims.append((im, base64.b64encode(b.getvalue()).decode())); print('KB', len(b.getvalue()) // 1024)
 line = "{tile:%g,range:%g,mean:[%.4f,%.4f,%.4f],c:'%s',h:'%s'}" % (TILE, RANGE, *c.mean((0, 1)), ims[0][1], ims[1][1])
-s = open(sys.argv[1]).read(); head, body, tail = re.fullmatch(r"(.*?const GroundData = \[\n)(.*?)(\n\];.*)", s, re.S).groups(); L = body.split(',\n')[:7]; assert len(L) == 7
-open(sys.argv[1], 'w').write(head.replace('cliff. tile', 'cliff, slope. tile') + ',\n'.join(L + [line]) + tail)
+s = open(sys.argv[1]).read(); head, body, tail = re.fullmatch(r"(.*?const GroundData = \[\n)(.*?)(\n\];.*)", s, re.S).groups(); L = body.split(',\n'); assert len(L) >= 7
+open(sys.argv[1], 'w').write(head.replace('cliff. tile', 'cliff, slope. tile') + ',\n'.join(L[:7] + [line] + L[8:]) + tail)
 if len(sys.argv) > 2:
     gx, gy = (np.roll(z, -1, 1) - np.roll(z, 1, 1)) / (2 * px), (np.roll(z, -1, 0) - np.roll(z, 1, 0)) / (2 * px); l = np.clip((-gx * .55 - gy * .5 + .62) / np.sqrt(gx ** 2 + gy ** 2 + 1), 0, 1)
     p = np.sqrt(np.clip(c * (.25 + 1.5 * l[..., None]), 0, 1)); Image.fromarray((np.concatenate([np.sqrt(c), p], 1)[::-1] * 255).astype(np.uint8)).save(sys.argv[2])

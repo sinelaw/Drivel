@@ -41,7 +41,7 @@ Every pull request is checked on GitHub: the cars against real figures, laps of 
 
 GitHub Pages publishes the `main` branch as it is, a minute or so after each change.
 
-`index.html` lists the game's files and their sizes for the loading screen. After changing files, run `node tools/sizes.js`.
+`index.html` lists the game's files and their sizes for the loading screen. After changing files, run `node tools/sizes.js`. It also renews the version shown in the bottom left corner of the game.
 
 ## Credits
 

@@ -1,5 +1,5 @@
 """Turns the scattered layers into game textures, and makes soil, rock and sand. python3 bake.py INDIR OUT.js [preview.png]
-Run cliff.py and then slope.py afterwards: they add the cliff and the steep bank of earth. Order: turf, forest floor, gravel, soil, rock, sand. Every layer: colour (square root of light) and height, tileable."""
+Run cliff.py, slope.py and then meadow.py afterwards: they add the cliff, the steep bank of earth and the hillside of grass. Order: turf, forest floor, gravel, soil, rock, sand. Every layer: colour (square root of light) and height, tileable."""
 import sys, io, base64, numpy as np
 from PIL import Image
 from scipy.ndimage import gaussian_filter as gf, map_coordinates
