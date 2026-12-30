@@ -140,7 +140,7 @@
       { float a = texture2D(map, vMapUv * .041 + .37).g, b = texture2D(map, vMapUv * .0093 + .11).g; diffuseColor.rgb *= 1. + ${amount.toFixed(3)} * ((a - .57) * 1.6 + (b - .57) * 2.4);
         gr = texture2D(grit, vMapUv * ${(3.4 / GRIT).toFixed(3)}); diffuseColor.rgb *= .62 + .76 * gr.b; worn = 1. - smoothstep(.09, .19, vColor.g); }`)
         .replace('#include <color_fragment>', `#include <color_fragment>
-      { float e = 10. - vE.x; vec2 gx = dFdx(vMapUv), gy = dFdy(vMapUv); if (e < 1.2) { vec4 n = textureGrad(noi, vMapUv * 1.4, gx * 1.4, gy * 1.4), m = textureGrad(noi, vMapUv * .23, gx * .23, gy * .23); float k = smoothstep(.20, -.06, e - (n.r - .5) * .9 - (m.g - .5) * .8) + .30 * smoothstep(1.2, 0., e) * smoothstep(.40, .75, n.b);
+      { float e = 10. - vE.x; vec2 gx = dFdx(vMapUv), gy = dFdy(vMapUv); if (e < 1.2) { vec4 n = textureGrad(noi, vMapUv * 1.4, gx * 1.4, gy * 1.4), m = textureGrad(noi, vMapUv * .23, gx * .23, gy * .23); float k = smoothstep(.34, -.10, e - (n.r - .5) * .34 - (m.g - .5) * .62 - (gr.b - .5) * .30) + .34 * smoothstep(1.2, 0., e) * smoothstep(.40, .75, n.b);
         diffuseColor.rgb = mix(diffuseColor.rgb, mix(vec3(.25, .22, .17), vec3(.48, .31, .16), vE.y) * (.45 + 1.1 * gr.b), min(k, 1.) * .92); worn *= 1. - min(k, 1.); } }`)
         .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor*=1.-(.10+.22*worn)*smoothstep(.35,.85,gr.a);')
         .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\n{ vec2 g=(gr.rg-.502)*1.5; normal=normalize(normal+(viewMatrix*vec4(g.x,0.,g.y,0.)).xyz); }');
