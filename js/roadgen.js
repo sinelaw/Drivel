@@ -351,7 +351,7 @@
     const put = (x, y, z, mu) => { const m = line.M; if (m && hypot(x - line.x[m - 1], y - line.y[m - 1]) < 1.2) return; line.x.push(x); line.y.push(y); line.z.push(z); line.mu.push(mu); line.off.push(0); line.k.push(0); line.seg.push(4); line.M++; };
     const onLane = (r, i, w) => { const o = (-T.hw[i] * 0.48 + clamp(T.sm[i] * w * 55, -0.9, T.hw[i] * 0.3)) * w; put(T.x[i] - T.ty[i] * o, T.y[i] + T.tx[i] * o, T.z[i] + T.bank[i] * o, r.cls === 2 ? 0.62 : 1); };
     /* Everyone goes the way the first of them took, so that a field of cars stays together. When the player comes by again, a new one is chosen. */
-    const choose = (J, from) => { if (planning) return pick(J, from); const told = bound.find(q => q.from === from); if (told) return told.out; const had = from.way; if (had && !(seat === 0 && from.old)) { if (seat === 0) from.old = true; return had; } from.old = seat === 0; const way = pick(J, from); from.way = way; return way; };
+    const choose = (J, from) => { const told = bound.find(q => q.from === from); if (told) return told.out; if (planning) return pick(J, from); const had = from.way; if (had && !(seat === 0 && from.old)) { if (seat === 0) from.old = true; return had; } from.old = seat === 0; const way = pick(J, from); from.way = way; return way; };
     const pick = (J, from) => { let sum = 0; const O = J.arms.filter(r => r !== from), W = O.map(r => { const N = goes(r), w = [3, 1.6, 0.5][r.l.cls] * (N.kind === 'end' ? 0.05 : 1) * (r === from.over ? 1.5 : 1); sum += w; return w; }); let t = hash(turns++, 4242) * sum; for (let n = 0; n < O.length; n++) if ((t -= W[n]) <= 0) return O[n]; return O[O.length - 1]; };
     const extend = to => {
       while (line.M < to) {
@@ -374,7 +374,11 @@
       for (let m = M - 2; m >= from; m--) { const dz = (line.z[m + 1] - line.z[m]) / max(1, line.seg[m]); v[m] = min(v[m], sqrt(v[m + 1] ** 2 + 2 * max(1, stop * line.mu[m] + 9.81 * dz) * line.seg[m])); }
     };
     const LS = spot();
-    const reroute = d => { const c = d.c; locate(c.p[0], c.p[1], 8, LS); ensure(c.p[0], c.p[1], 300); let r = run(LS.i), i = LS.i; if (r.kind) { const J = r.JA; let b = -9, A = J.arms[0]; for (const a of J.arms) { const q = a.c * cos(c.yaw) + a.s * sin(c.yaw); if (q > b) { b = q; A = a; } } r = A.l.run || r; i = A.end ? r.i1 - 6 : r.i0 + 6; } const w = cos(c.yaw) * T.tx[i] + sin(c.yaw) * T.ty[i] < 0 ? -1 : 1; for (const A of columns(line)) A.length = 0; line.M = 0; went = []; tip = { r, w, i: clamp(i, r.i0, r.i1) }; if (abs((w > 0 ? r.i1 : r.i0) - i) < 10 && (w > 0 ? r.JB : r.JA).kind !== 'joint') onLane(r, clamp(i - 4 * w, r.i0, r.i1), w); extend(300); d.m = 0; pace(d, 0); };
+    /* the road a car is on or nearest to, the node it is at and which way along it the car points */
+    const stance = c => { locate(c.p[0], c.p[1], 8, LS); ensure(c.p[0], c.p[1], 300); let r = run(LS.i), i = LS.i; if (r.kind) { const J = r.JA; let b = -9, A = J.arms[0]; for (const a of J.arms) { const q = a.c * cos(c.yaw) + a.s * sin(c.yaw); if (q > b) { b = q; A = a; } } r = A.l.run || r; i = A.end ? r.i1 - 6 : r.i0 + 6; } return { r, i: clamp(i, r.i0, r.i1), w: cos(c.yaw) * T.tx[i] + sin(c.yaw) * T.ty[i] < 0 ? -1 : 1 }; };
+    /* begins the line anew, from node i along its road (w: 1) or back (-1) */
+    const setOut = (r, i, w) => { for (const A of columns(line)) A.length = 0; line.M = 0; went = []; tip = { r, w, i }; if (abs((w > 0 ? r.i1 : r.i0) - i) < 10 && (w > 0 ? r.JB : r.JA).kind !== 'joint') onLane(r, clamp(i - 4 * w, r.i0, r.i1), w); };
+    const reroute = d => { const { r, i, w } = stance(d.c); setOut(r, i, w); extend(300); d.m = 0; pace(d, 0); };
     /* keep the plan long enough ahead of the car and short behind it */
     const steer = (d, near) => {
       if (route) {                                                               // in a race the way is given
@@ -398,6 +402,18 @@
       }
       sit(was); return best;
     };
+    /* The line of a given way: from node i, along its run (w: 1) or back (-1), by these turnings to node j. at: metres from its beginning. end: the point of the line that is beside node j; it goes on a little after that. Null if it never comes there */
+    const lead = (i, w, choices, j) => {
+      const was = seat, plan = { turns: newTurns(), ends: false }; let end = -1, made = newLine(); sit(9); route = null; line = T.line = made; bound = choices; planning = plan;
+      try {
+        setOut(run(i), i, w); const x = T.x[j], y = T.y[j];
+        for (let n = 0; n < 200 && end < 0 && tip; n++) { extend(line.M + 1); if (plan.turns.length < choices.length) continue; let b = 14 * 14; for (let m = choices.length ? plan.turns[choices.length - 1].m : 0; m < line.M; m++) { const q = (line.x[m] - x) ** 2 + (line.y[m] - y) ** 2; if (q < b) { b = q; end = m; } } }
+        if (end > line.M - 14) extend(line.M + 14);
+      } finally { planning = null; bound = []; went = []; tip = null; sit(was); }
+      if (end < 0) return null; const M = made.M = min(made.M, end + 14); for (const A of columns(made)) A.length = M; const at = [0]; for (let m = 1; m < M; m++) at.push(at[m - 1] + hypot(made.x[m] - made.x[m - 1], made.y[m] - made.y[m - 1])); made.at = at; made.turns = plan.turns.filter(q => q.m < end); return { line: made, end };
+    };
+    /** function newTurns() => Turn[] */
+    const newTurns = () => [];
     /* From now on the driver in this seat keeps to a course, or with null goes where the roads lead */
     const follow = (r /*: Line | Null */) => { route = r; line = T.line = r || newLine(); tip = null; const p = T.pace; if (p) p.v.length = 0; };
     /* The shortest way to drive from node i, along its run (w: 1) or back (-1), to node j without turning round, or null if it is longer than most. Only over roads that are laid. */
@@ -422,7 +438,7 @@
     /* ---- a good place to begin: on a main road by the sea, with mountains near ---- */
     { let best = -1e9, link0 /*: Link | Null */ = null; for (let a = -9; a <= 9; a++) for (let b = -9; b <= 9; b++) { const l = link(a, b, 0) || link(a, b, 1); if (!l || l.cls) continue; const mx = (l.A.x + l.B.x) / 2, my = (l.A.y + l.B.y) / 2, c = feelClimate(mx, my), w = (c[0] < 300 ? 3 : c[0] < 700 ? 1.5 : 0) + c[7] * (c[0] < 600 ? 1.2 : 0) + l.A.mtn + l.B.mtn - hypot(a, b) * 0.12 + sure(a, b).n * 0.15; if (w > best) { best = w; link0 = l; } } const B = link0; if (B) { ensure((B.A.x + B.B.x) / 2, (B.A.y + B.B.y) / 2, 300); const r = B.run; if (r) net.start = (r.i0 + min(60, r.n >> 2)) * DS; } }
     return Object.assign(T, { height, vis: (i, u, d) => height(i, u, d), inGap: _ => none(), locate, safe, ground, walls, place, seat: sit, steer: some(steer), speeds, ring: none(),
-      net: some(Object.assign(net, { slope, runOf, worn, zone: zoneAt, node, plane, goes, nat, noise, fbm, hash, land, prepare, ready, ensure, sweep, roadDist, sides, detail, open, surface, wear, sun, course, follow, way, bind })) });
+      net: some(Object.assign(net, { slope, runOf, worn, zone: zoneAt, node, plane, goes, nat, noise, fbm, hash, land, prepare, ready, ensure, sweep, roadDist, sides, detail, open, surface, wear, sun, course, follow, way, bind, stance, lead })) });
   }
   const api = { build, spot, newLine, KINDS, HW };
   root.RoadGen = api; if (typeof module !== 'undefined') module.exports = api;

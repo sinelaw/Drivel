@@ -388,13 +388,8 @@
     /* Keep the numbers small: move the origin along with the car. The step is a whole number of repeats of every pattern in the shaders. */
     const recentre = p => { if (hypot(p[0] - O[0], p[1] - O[1]) < 2400) return false; O[0] = round(p[0] / 1800) * 1800; O[1] = round(p[1] / 1800) * 1800; W.position.set(-O[0], 0, O[1]); W.updateMatrix(); W.updateMatrixWorld(true); return true; };
 
-    /* suggested line: the next 220 m */
-    const LEN = 110, P = new Float32Array((LEN + 1) * 6), C = new Float32Array((LEN + 1) * 6), pa = new THREE.BufferAttribute(P, 3), ca = new THREE.BufferAttribute(C, 3), strand = new THREE.BufferGeometry(), I = []; for (let i = 0; i < LEN; i++) { const k = i * 2; I.push(k, k + 2, k + 1, k + 1, k + 2, k + 3); } strand.setAttribute('position', pa); strand.setAttribute('color', ca); strand.setIndex(I);
-    const line = new THREE.Mesh(strand, new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide, transparent: true, opacity: 0.6, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4, depthWrite: false })); line.frustumCulled = false; line.visible = false; W.add(line);
-    const paintLine = (m0, v, speed) => {
-      const l = T.line, o = [l.x[m0], l.y[m0]]; let D = 0; line.position.set(o[0], o[1], 0); for (let k = 0; k <= LEN; k++) { const m = min(l.M - 1, m0 + k), a = max(0, m - 1), b = min(l.M - 1, m + 1), dx = l.x[b] - l.x[a], dy = l.y[b] - l.y[a], q0 = hypot(dx, dy) || 1; D += l.seg[m]; const can = sqrt(max(0, speed * speed - 17 * D)), over = can - v[m], c = over > 1 ? [0.75, 0.04, 0.02] : over > -2.5 && speed > v[m] ? [0.8, 0.42, 0.02] : [0.05, 0.42, 0.15];
-        for (let s = 0; s < 2; s++) { const e = s ? -0.17 : 0.17, q = (k * 2 + s) * 3; P[q] = l.x[m] - dy / q0 * e - o[0]; P[q + 1] = l.y[m] + dx / q0 * e - o[1]; P[q + 2] = l.z[m] + 0.03; C.set(c, q); } } pa.needsUpdate = ca.needsUpdate = true;
-    };
+    /* suggested line: the next 220 m. The same strip shows the way to a place */
+    const trail = new Guide.Ribbon(W), line = trail.mesh, paintLine = (m0, v, speed) => trail.paint(T, m0, v, speed, null);
 
     /* weather: what it does to the ground. Everything else about it is in weather.js */
     const TC = new THREE.Color(), tint = (m, a, b, k, f = 1) => m.color.set(a).lerp(TC.set(b), k).multiplyScalar(f); Sky.ground(road, 'croad', true); Sky.ground(worn, 'worn', true); Sky.ground(marking, 'marking', true, true); Sky.ground(earth, 'earth'); Sky.ground(rockMat, 'stone');                    // the stones borrow the earth's changes
@@ -404,7 +399,7 @@
     /* what a mirror leaves out: see Interior.Mirrors */
     let plain = 0; const unseen = () => [...lawn.rings, ...whole3.map(q => q.m), air.rain], flat = on => { kit.flat(on); if (on) { plain = near.value; near.value = -50; } else near.value = plain; };
     const follow = p => Sky.follow(sunL, p, air.dir);
-    return { W, U, land: none(), sky: air, water: some(water), line, boards: _ => { }, paintLine, tick: tickAll, settle, recentre, setExtras, unseen, flat, follow, dispose };
+    return { W, U, land: none(), sky: air, water: some(water), line, trail, boards: _ => { }, paintLine, tick: tickAll, settle, recentre, setExtras, unseen, flat, follow, dispose };
   }
   const Country = { make };
   window.Country = Country;

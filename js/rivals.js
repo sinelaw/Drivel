@@ -23,6 +23,22 @@
   const entry = (car, spec, colour, seat, pace) => ({ car, spec, colour, seat, pace, driver: none(), at: Track.spot(), lost: 0, idle: 0, born: 0, post: [0, 0, 0], lead: 0, style: 0.6, wait: false, astray: 0, road: NaN, turn: noTurn() });
   const PLACE = [0, 25, -20, 55, -45, 85], AFAR = 60, LOST = 1400;          // metres ahead of the player where each likes to be, at a middling speed, and how much farther ahead it starts to hold back; and how far off it is given up and put back near the player
   const n25 = t => t % 500 === 0;
+  /* Turns round in the road as anyone would: slow down, full lock to the left up to the edge, back on the other lock, and again until it points the other way. Only with the wheel, pedals and gears.
+     It starts when it has room: with another car close by, the one in front drives on a little and the one behind it stops. */
+  const about = (T, all, e, dt) => {
+    const net = T.net, c = e.car, d = e.driver, q = e.turn, L = e.at; if (!q || !d) return; q.t += dt; T.locate(c.p[0], c.p[1], 10, L, c.p[2]); const r = net ? net.runOf(L.i) : null, v = c.vb[0], C = cos(c.yaw), S = sin(c.yaw), half = c.spec.len / 2;
+    const gx = q.w * L.tx, gy = q.w * L.ty, h = atan2(gx * S - gy * C, gx * C + gy * S), y = q.w * L.d, edge = T.hw[L.i] - 0.1, stop = () => { c.in.throttle = 0; c.in.brake = 1; }, along = o => (o.car.p[0] - c.p[0]) * C + (o.car.p[1] - c.p[1]) * S, across = o => (o.car.p[1] - c.p[1]) * C - (o.car.p[0] - c.p[0]) * S;          // h: how far it has turned, to the left. y: metres to the left of the middle
+    if (abs(h) > 2.5 || q.t > 40) { if (c.gear < 0) { stop(); if (abs(v) < 0.5) c.shift(1); return; } e.turn = null; e.astray = 0; d.find(false); return; }
+    if (!q.on) {
+      const tight = !r || !!r.kind || L.i - r.i0 < 14 || r.i1 - L.i < 14, close = all.filter(o => o !== e && abs(o.car.p[2] - c.p[2]) < 4 && hypot(o.car.p[0] - c.p[0], o.car.p[1] - c.p[1]) < (o.turn ? 14 : 12 + o.car.speed)), ahead = close.some(o => o.turn && along(o) > 0);
+      if (!tight && !ahead && v < 4 && (!close.length || q.t > 15)) q.on = true; else { d.hold = min(d.hold, tight ? 7 : 3); d.drive(dt); if (ahead && !tight) stop(); return; }
+    }
+    if (!q.back && y + sin(h) * half > edge && h > 0.3) q.back = true; else if (q.back && y - sin(h) * half < -edge) q.back = false;
+    const s = q.back ? -1 : 1, near = all.some(o => { const a = along(o) * s; return o !== e && a > 0 && a < half + o.car.spec.len / 2 + 1.2 && abs(across(o)) < 2; });
+    q.shut = near ? q.shut + dt : 0; if (q.shut > 3 + e.seat * 0.7) { q.back = !q.back; q.shut = 0; }          // boxed in: out the other way
+    c.in.handbrake = 0; c.in.steer += clamp(s - c.in.steer, -3.5 * dt, 3.5 * dt); if (near || (c.gear > 0 ? 1 : -1) !== s || v * s < -0.3) { stop(); if (abs(v) < 0.5) c.shift(s); return; }
+    const miss = 2.6 - v * s; c.in.throttle = clamp(0.12 + miss * 0.25, 0, 0.6); c.in.brake = miss < -0.6 ? clamp(-miss * 0.25, 0, 0.6) : 0;
+  };
   class Field {
     /* player: their car. Its driver is told about the others too, while the autopilot has the wheel */
     constructor(T, player, n) {
@@ -65,7 +81,7 @@
     step(dt) {
       const T = this.T, n = this.tick++; if (n % 20 === 0) this.watch(dt * 20);
       for (const e of this.cars) {
-        const c = e.car, d = e.driver; T.seat(e.seat); if (this.going && e.turn) { if (n % 5 === 0) this.about(e, dt * 5); } else if (!this.going || e.wait) { c.in.throttle = 0; c.in.brake = 1; } else if (d && n % 5 === 0) d.drive(dt * 5);
+        const c = e.car, d = e.driver; T.seat(e.seat); if (this.going && e.turn) { if (n % 5 === 0) about(T, this.all, e, dt * 5); } else if (!this.going || e.wait) { c.in.throttle = 0; c.in.brake = 1; } else if (d && n % 5 === 0) d.drive(dt * 5);
         c.step(dt); if (n % 2 === 0) T.walls(c);
       }
       T.seat(0);
@@ -83,22 +99,6 @@
       if (!on && !back) { e.road = NaN; return; }
       if (back && back.far + 80 < far) { e.road = -back.far; if (p.speed > 3) e.astray += dt; if (e.astray > 1.2 && back.far > 20) e.turn = { w, on: false, back: false, t: 0, shut: 0 }; return; }
       e.astray = 0; e.road = -far; const r = net.runOf(L.i), left = r ? (w > 0 ? r.i1 - L.i : L.i - r.i0) * 2 : 0; if (on && left > 15 + max(0, c.speed ** 2 - 100) / 12 && net.bind(on.turns)) d.m = 0;          // too late to brake for another turning: it goes on, and turns round after it
-    }
-    /* Turns round in the road as anyone would: slow down, full lock to the left up to the edge, back on the other lock, and again until it points the other way. Only with the wheel, pedals and gears.
-       It starts when it has room: with another car close by, the one in front drives on a little and the one behind it stops. */
-    about(e, dt) {
-      const T = this.T, net = T.net, c = e.car, d = e.driver, q = e.turn, L = e.at; if (!q || !d) return; q.t += dt; T.locate(c.p[0], c.p[1], 10, L, c.p[2]); const r = net ? net.runOf(L.i) : null, v = c.vb[0], C = cos(c.yaw), S = sin(c.yaw), half = c.spec.len / 2;
-      const gx = q.w * L.tx, gy = q.w * L.ty, h = atan2(gx * S - gy * C, gx * C + gy * S), y = q.w * L.d, edge = T.hw[L.i] - 0.1, stop = () => { c.in.throttle = 0; c.in.brake = 1; }, along = o => (o.car.p[0] - c.p[0]) * C + (o.car.p[1] - c.p[1]) * S, across = o => (o.car.p[1] - c.p[1]) * C - (o.car.p[0] - c.p[0]) * S;          // h: how far it has turned, to the left. y: metres to the left of the middle
-      if (abs(h) > 2.5 || q.t > 40) { if (c.gear < 0) { stop(); if (abs(v) < 0.5) c.shift(1); return; } e.turn = null; e.astray = 0; d.find(false); return; }
-      if (!q.on) {
-        const tight = !r || !!r.kind || L.i - r.i0 < 14 || r.i1 - L.i < 14, close = this.all.filter(o => o !== e && abs(o.car.p[2] - c.p[2]) < 4 && hypot(o.car.p[0] - c.p[0], o.car.p[1] - c.p[1]) < (o.turn ? 14 : 12 + o.car.speed)), ahead = close.some(o => o.turn && along(o) > 0);
-        if (!tight && !ahead && v < 4 && (!close.length || q.t > 15)) q.on = true; else { d.hold = min(d.hold, tight ? 7 : 3); d.drive(dt); if (ahead && !tight) stop(); return; }
-      }
-      if (!q.back && y + sin(h) * half > edge && h > 0.3) q.back = true; else if (q.back && y - sin(h) * half < -edge) q.back = false;
-      const s = q.back ? -1 : 1, near = this.all.some(o => { const a = along(o) * s; return o !== e && a > 0 && a < half + o.car.spec.len / 2 + 1.2 && abs(across(o)) < 2; });
-      q.shut = near ? q.shut + dt : 0; if (q.shut > 3 + e.seat * 0.7) { q.back = !q.back; q.shut = 0; }          // boxed in: out the other way
-      c.in.handbrake = 0; c.in.steer += clamp(s - c.in.steer, -3.5 * dt, 3.5 * dt); if (near || (c.gear > 0 ? 1 : -1) !== s || v * s < -0.3) { stop(); if (abs(v) < 0.5) c.shift(s); return; }
-      const miss = 2.6 - v * s; c.in.throttle = clamp(0.12 + miss * 0.25, 0, 0.6); c.in.brake = miss < -0.6 ? clamp(-miss * 0.25, 0, 0.6) : 0;
     }
     /* Outside a race the others drive as the player does. Each has a place it likes, some ahead and some behind, and slowly finds the pace that keeps it there: more when it
        drops back, less when it gets away. Well ahead it goes no faster than the player has gone of late, and waits for one who has stopped. All of it is only how hard its driver tries. */
@@ -140,6 +140,6 @@
     }
     dispose() { this.cars = []; this.all = [this.player]; this.pairs = []; }
   }
-  const api = { Field, field };
+  const api = { Field, field, entry, about };
   root.Rivals = api; if (typeof module !== 'undefined') module.exports = api;
 })(typeof window !== 'undefined' ? window : globalThis);

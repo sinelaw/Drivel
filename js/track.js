@@ -316,7 +316,7 @@
   class Driver {
     style /*: { plan: () => Undefined, drive: (Number) => Undefined } | Null */ = null;          // another way to drive than along the line, see drifter.js
     slow /*: Boolean | Null */ = null;                                             // round the big jump (true) or over it, once decided
-    constructor(track, car, margin, pace = usual(track)) { this.t = track; this.c = car; this.margin = margin; this.pace = pace; this.v = track.speeds(car, margin, pace); this.m = 0; this.aside = 0; this.hold = 99; this.cap = 99; this.owed = 0; this.at = spot(); this.fr = { u: 0, d: 0, h: 0, p: [0, 0, 0], t: [0, 0, 0], n: [0, 0, 0], l: [0, 0, 0] }; }
+    constructor(track, car, margin, pace = usual(track)) { this.t = track; this.c = car; this.margin = margin; this.pace = pace; this.v = track.speeds(car, margin, pace); this.m = 0; this.aside = 0; this.hold = 99; this.cap = 99; this.end = 99; this.owed = 0; this.at = spot(); this.fr = { u: 0, d: 0, h: 0, p: [0, 0, 0], t: [0, 0, 0], n: [0, 0, 0], l: [0, 0, 0] }; }
     /* Only the target speeds change. The car gets there with its pedals. */
     setPace(p) { this.pace = p; const plan = this.t.pace; if (plan) { plan.ease = p; plan.grip = this.c.grip; plan.margin = this.margin; this.v.length = 0; this.find(true); } else this.v = this.t.speeds(this.c, this.margin, p); const s = this.style; if (s) s.plan(); }
     /* On the way to another pace: up in a couple of seconds, down slowly enough that it is no emergency stop. Returns the next step, or null when there. least: smaller steps are saved up until they make one. */
@@ -338,7 +338,7 @@
       }
       const o = this.round();
       const v = max(3, c.speed), look = 5 + v * 0.36, yaw = c.yaw; let m = this.m, acc = 0; while (acc < look && !T.rib[m * 2 % T.N]) { acc += l.seg[m]; m = (m + 1) % M; }
-      /* aside: metres to the left of the line, to get past another car. hold: no faster than this, behind one. Both are set in rivals.js */
+      /* aside: metres to the left of the line, to get past another car. hold: no faster than this, behind one. Both are set in rivals.js. end: no faster than this, to stop at the place it is being led to, see guide.js */
       const h = this.aside, m1 = h ? (m + 1) % M : m, hx = h ? l.x[m1] - l.x[m] : 0, hy = h ? l.y[m1] - l.y[m] : 0, hl = hypot(hx, hy) || 1;
       const w = ring && o ? ring.aside(m * 2) : 0, dx = l.x[m] + T.ty[m * 2] * w - hy / hl * h - c.p[0], dy = l.y[m] - T.tx[m * 2] * w + hx / hl * h - c.p[1], D = hypot(dx, dy), al = atan2(dy, dx) - yaw, a = atan2(sin(al), cos(al));
       const L = c.spec.wheelbase, kd = 2 * sin(a) / D, want = atan(kd * L) + kd * v * v * 0.0011;
@@ -346,7 +346,7 @@
       const st = (want + 0.055 * (kd * v - c.o[2]) + min(0, 0) + beta * 0.35 * smooth(0.05, 0.12, abs(beta))) / (c.spec.steerLock * PI / 180);
       c.in.steer += clamp(clamp(st, -1, 1) - c.in.steer, -dt * 3.5, dt * 3.5);
       let q = this.m, ah = 0; while (ah < v * 0.13) { ah += l.seg[q]; q = (q + 1) % M; }
-      const e = min(this.v[q] * (1 - 0.015 * abs(h)), this.hold, o ? sqrt(c.spec.real.skid[0] * c.grip * 6.4 / 0.0057) : 99, (this.cap || 99) * (1 + 0.25 * over(this.pace))) - c.speed, side = min(1, abs(c.gs[1]) / (c.spec.real.skid[0] * c.grip));
+      const e = min(this.v[q] * (1 - 0.015 * abs(h)), this.hold, this.end, o ? sqrt(c.spec.real.skid[0] * c.grip * 6.4 / 0.0057) : 99, (this.cap || 99) * (1 + 0.25 * over(this.pace))) - c.speed, side = min(1, abs(c.gs[1]) / (c.spec.real.skid[0] * c.grip));
       c.in.throttle = clamp(e * 0.6 + 0.25, 0, min(1 - 0.55 * side ** 3, T.loops.length ? 1 : 0.45 + 1.1 * this.pace)); c.in.brake = e < -0.5 ? clamp(-(e + 0.5) * 0.33, 0, 1) : 0; if (c.in.brake > 0) c.in.throttle = 0;
       if (c.gear < 1) c.shift(1);
     }

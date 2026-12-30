@@ -27,12 +27,13 @@
   js/physics.js 39966 14830
   js/body.js 2877 1301
   js/hands.js 6359 2700
-  js/roadgen.js 66982 24016
-  js/track.js 42551 15547
+  js/roadgen.js 68702 24481
+  js/track.js 42657 15586
   js/drifter.js 7773 3290
+  js/guide.js 22602 8823
   js/wear.js 21404 8515
   js/contact.js 8110 3275
-  js/rivals.js 19067 7222
+  js/rivals.js 19056 7272
   js/race.js 6110 2595
   js/rewind.js 8202 3445
   js/course.js 6549 2773
@@ -43,10 +44,10 @@
   js/thunder.js 9241 4044
   js/weather.js 17087 6703
   js/sky.js 29954 12086
-  js/world.js 44423 15464
+  js/world.js 44537 15499
   js/sea.js 15862 7021
   js/dive.js 17689 6996
-  js/country.js 79015 28056
+  js/country.js 77724 27626
   js/figure.js 26660 9437
   js/people.js 16816 7053
   js/cardata.js 2666384 1346224
@@ -62,8 +63,9 @@
   js/rain.js 9987 4243
   js/audio.js 15134 5489
   js/dial.js 7903 2870
+  js/pointer.js 5033 2350
   js/menu.js 8890 3632
-  js/main.js 73049 25879
+  js/main.js 81886 28792
 </script>
 <script>
 /* Fetches the game's files, shows how much has really arrived, and picks up where it stopped when the connection drops. */
@@ -126,9 +128,12 @@
   <div id="drift" class="figures score" hidden><b id="dnow">0</b><p><span>Best</span> <i id="dbest">0</i></p></div>
   <div id="pace" class="figures" hidden><label for="prange">Pace<b id="pword">Brisk</b></label><div class="fader"><input type="range" id="prange" min="0" max="150" step="1" value="50" aria-orientation="vertical"></div></div>
   <div id="race" class="figures score" hidden><b id="rplace">1/4</b><p id="rleft"></p><p id="rgap"></p></div>
+  <div id="way" class="figures" hidden><svg id="warrow" viewBox="0 0 40 40" aria-hidden="true"><path/></svg><div><b id="wnext"></b><p id="wto"></p></div><button id="wend" class="round" aria-label="End directions"><svg viewBox="0 0 22 22"><path d="M5 5l12 12M17 5L5 17"/></svg></button></div>
+  <div id="pin" aria-hidden="true" hidden><i></i><span id="pfar"></span></div>
   <div id="lights" class="lights" aria-hidden="true" hidden><i></i><i></i><i></i><i></i><i></i></div>
   <div id="msg" class="say" role="status"></div>
 </div>
+<div id="spot" class="card" role="menu" hidden></div>
 <div id="touch" hidden>
   <div id="tsteer" class="rail"><i></i><u></u></div>
   <button id="tdown" class="round" aria-label="Shift down"><svg viewBox="0 0 22 22"><path d="M4 11h14"/></svg></button><button id="tup" class="round" aria-label="Shift up"><svg viewBox="0 0 22 22"><path d="M4 11h14M11 4v14"/></svg></button>
@@ -177,8 +182,8 @@
   </details>
   <div id="go"><button id="drive" class="start" disabled>Preparing the track</button><button id="watch" class="quiet" disabled>Watch a lap</button><button id="rnew" class="quiet" hidden>Restart</button><button id="rleave" class="quiet" hidden>Leave race</button></div>
   <details id="keys" data-in="setup"><summary>Controls</summary>
-    <dl id="ktouch"><dt>Left pad</dt><dd>Put your thumb down and slide it to steer</dd><dt>Right slider</dt><dd>Up for gas, down for brake, middle to coast. Farther presses harder. Copper means the tyres are at their limit</dd><dt>Reverse</dt><dd>Hold the slider down when stopped, then up to drive off forwards</dd><dt>Handbrake</dt><dd>Hold to lock the rear wheels</dd><dt>Rewind</dt><dd>In a race, turns back time by 2 seconds. Hold it to go farther</dd><dt>Back button</dt><dd>Pause</dd><dt>+ and −</dt><dd>Shift, when automatic gears are off</dd><dt>Launch control</dt><dd>At a stop, hold gas and brake with two fingers, then let go of the brake</dd><dt>Pace</dt><dd>While the autopilot drives, slide it up or down to choose how hard. In the red it is faster than the bends allow, and at the very top it crashes a lot</dd></dl>
-    <dl id="kkeys"><dt>W A S D or arrows</dt><dd>Drive. Tap to steer a little, hold to turn hard. Hold brake when stopped to reverse</dd><dt>Space</dt><dd>Handbrake</dd><dt>Q, E</dt><dd>Shift down, up (manual gears)</dd><dt>C</dt><dd>Camera: chase, driver, bonnet, trackside</dd><dt>T</dt><dd>Tyre telemetry</dd><dt>L</dt><dd>Suggested line</dd><dt>O</dt><dd>Autopilot</dd><dt>Comma, full stop</dt><dd>Autopilot slower, faster. The red part is too fast for the bends</dd><dt>R</dt><dd>Reset: back to the road</dd><dt>Backspace</dt><dd>In a race, turns back time by 2 seconds. Hold it to go farther</dd><dt>P or Esc</dt><dd>Pause. From there you can also leave a race</dd><dt>Brake + throttle at a stop</dt><dd>Launch control: release the brake to go</dd><dt>Gamepad</dt><dd>Left stick, triggers, bumpers to shift, left face button to rewind a race</dd></dl>
+    <dl id="ktouch"><dt>Left pad</dt><dd>Put your thumb down and slide it to steer</dd><dt>Right slider</dt><dd>Up for gas, down for brake, middle to coast. Farther presses harder. Copper means the tyres are at their limit</dd><dt>Reverse</dt><dd>Hold the slider down when stopped, then up to drive off forwards</dd><dt>Handbrake</dt><dd>Hold to lock the rear wheels</dd><dt>Rewind</dt><dd>In a race, turns back time by 2 seconds. Hold it to go farther</dd><dt>Back button</dt><dd>Pause</dd><dt>+ and −</dt><dd>Shift, when automatic gears are off</dd><dt>Tap the view</dt><dd>What is there, and directions to it</dd><dt>Launch control</dt><dd>At a stop, hold gas and brake with two fingers, then let go of the brake</dd><dt>Pace</dt><dd>While the autopilot drives, slide it up or down to choose how hard. In the red it is faster than the bends allow, and at the very top it crashes a lot</dd></dl>
+    <dl id="kkeys"><dt>W A S D or arrows</dt><dd>Drive. Tap to steer a little, hold to turn hard. Hold brake when stopped to reverse</dd><dt>Space</dt><dd>Handbrake</dd><dt>Q, E</dt><dd>Shift down, up (manual gears)</dd><dt>Click on the view</dt><dd>What is there, and directions to it</dd><dt>C</dt><dd>Camera: chase, driver, bonnet, trackside</dd><dt>T</dt><dd>Tyre telemetry</dd><dt>L</dt><dd>Suggested line</dd><dt>O</dt><dd>Autopilot</dd><dt>Comma, full stop</dt><dd>Autopilot slower, faster. The red part is too fast for the bends</dd><dt>R</dt><dd>Reset: back to the road</dd><dt>Backspace</dt><dd>In a race, turns back time by 2 seconds. Hold it to go farther</dd><dt>P or Esc</dt><dd>Pause. From there you can also leave a race</dd><dt>Brake + throttle at a stop</dt><dd>Launch control: release the brake to go</dd><dt>Gamepad</dt><dd>Left stick, triggers, bumpers to shift, left face button to rewind a race</dd></dl>
   </details>
 </main>
 <p id="leaving" role="status" hidden>Press back again to leave the game</p>

@@ -168,6 +168,7 @@
     /* suggested line, coloured by what the car should be doing there */
     const LM = T.line.M, line = strip(LM, 2, (r, c) => { const m = r % LM, i = m * 2, d = T.line.off[m] + (c ? 0.17 : -0.17); return { p: pos(i, d, T.height(i, 0, d) + 0.02), c: [0.1, 0.5, 0.2], skip: T.rib[i] > 0 || T.rib[(i + 2) % N] > 0 || !!T.inGap(i) }; }, new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, opacity: 0.6, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4, depthWrite: false }), false); line.visible = false;
     const paintLine = (m0, v, speed) => { const c = line.geometry.attributes.color; if (!c) return; let d = 0; for (let k = 0; k < 110; k++) { const m = (m0 + k) % LM; d += T.line.seg[m]; const can = sqrt(max(0, speed * speed - 2 * 8.5 * d)), over = can - v[m]; const col = over > 1 ? [0.75, 0.04, 0.02] : over > -2.5 && speed > v[m] ? [0.8, 0.42, 0.02] : [0.05, 0.42, 0.15]; for (const r of m === 0 ? [0, LM] : [m]) for (const k of [r * 2, r * 2 + 1]) c.setXYZ(k, col[0], col[1], col[2]); } c.needsUpdate = true; };
+    const trail = new Guide.Ribbon(W);                                           // and the way to a place
 
     /* weather: what it does to the ground. Everything else about it is in weather.js */
     const tint = (m, a, b, k, f = 1) => m.color.set(a).lerp(TC.set(b), k).multiplyScalar(f), TC = new THREE.Color(), soak = !!T.def.soaked;
@@ -178,7 +179,7 @@
     /* what a mirror leaves out: see Interior.Mirrors */
     const unseen = () => [...lawn.rings, air.rain], flat = on => nat.forest.flat(on);
     const follow = p => Sky.follow(sunL, p, air.dir);
-    return { W, U: nat.U, land: some(land), sky: air, water: none(), line, boards, paintLine, tick, settle: (c, ms) => { }, recentre: _ => false, setExtras, unseen, flat, follow, dispose };
+    return { W, U: nat.U, land: some(land), sky: air, water: none(), line, trail, boards, paintLine, tick, settle: (c, ms) => { }, recentre: _ => false, setExtras, unseen, flat, follow, dispose };
   }
 
   /* The big jump: a ramp and a landing between concrete walls, nineteen buses side by side in the gap, and the road round it for slow cars */
