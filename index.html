@@ -69,7 +69,7 @@
   js/atlas.js 12591 4985
   js/pointer.js 5033 2350
   js/menu.js 8969 3651
-  js/main.js 87698 30522
+  js/main.js 87832 30577
 </script>
 <script>
 /* Fetches the game's files, shows how much has really arrived, and picks up where it stopped when the connection drops. */
@@ -168,12 +168,12 @@
     <div id="mates" class="row" role="radiogroup" aria-labelledby="lmates"><span id="lmates">Companions</span><label class="plate"><input type="radio" name="mates" id="mates-0" value="0"><b>0</b></label><label class="plate"><input type="radio" name="mates" id="mates-1" value="1"><b>1</b></label><label class="plate"><input type="radio" name="mates" id="mates-3" value="3"><b>3</b></label><label class="plate"><input type="radio" name="mates" id="mates-5" value="5"><b>5</b></label></div>
     <div id="rivals" class="row" role="radiogroup" aria-labelledby="lrivals"><span id="lrivals">Rivals</span><label class="plate"><input type="radio" name="rivals" id="rivals-1" value="1"><b>1</b></label><label class="plate"><input type="radio" name="rivals" id="rivals-3" value="3"><b>3</b></label><label class="plate"><input type="radio" name="rivals" id="rivals-5" value="5"><b>5</b></label></div>
     <div id="races" class="row" role="radiogroup" aria-labelledby="lraces"><span id="lraces">Distance</span><label class="plate"><input type="radio" name="races" id="races-1" value="1"><b></b></label><label class="plate"><input type="radio" name="races" id="races-2" value="2"><b></b></label><label class="plate"><input type="radio" name="races" id="races-3" value="3"><b></b></label></div>
+    <label class="switch wide"><span>Easy mode<small>Slows for bends and holds you on the road</small></span><input type="checkbox" id="oeasy"></label>
   </fieldset>
   <fieldset id="weathers" data-in="weather"><legend>Weather</legend></fieldset>
   <fieldset id="cars" data-in="car"><legend>Car</legend></fieldset>
   <section id="spec" data-in="car" aria-live="polite"></section>
   <fieldset id="opts" data-in="setup"><legend>Setup</legend>
-    <label class="switch wide"><span>Easy mode<small>Slows for bends and holds you on the road</small></span><input type="checkbox" id="oeasy"></label>
     <label class="switch">Automatic gears<input type="checkbox" id="oauto" checked></label>
     <label class="switch">Anti-lock brakes<input type="checkbox" id="oabs" checked></label>
     <label class="switch">Traction control<input type="checkbox" id="otc" checked></label>
