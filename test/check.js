@@ -36,6 +36,6 @@ if (!part || part === 'guide') { const s = run('guide.js'); ok('directions lead 
 /* Airdrops onto roads, open land, slopes and the sea */
 if (!part || part === 'airdrop') { const s = run('airdrop.js'); ok('airdropped cars fall and land by themselves', s.includes('all passed'), s.split('\n').filter(l => l.startsWith('FAIL')).join('; ')); }
 if (!part || part === 'grip') { const s = run('grip.js'); ok('extra grip, and no car rolls over with it', s.includes('all passed'), s.split('\n').filter(l => l.startsWith('FAIL')).join('; ')); }
-/* Safety walls, with extra grip: players who hold gas and wheel, or press keys at random, in the dry, the wet and on snow */
-if (!part || part === 'easy') for (const [car, track, sky] of [['mx5', 'forest', 'clear'], ['mus', 'drift', 'storm'], ['gt3', 'stunt', 'clear'], ['ctr', 'endless', 'snow']]) { const s = run('easy.js', car, track, sky, '40'); ok(`safety walls keep the ${car} on the road: ${track}, ${sky}`, (s.match(/^ok /gm) || []).length === 4 && !s.includes('FAIL'), s.split('\n').filter(l => l.startsWith('FAIL')).join('; ')); }
+/* Easy: players who hold gas and wheel, or press keys at random, in the dry, the wet and on snow */
+if (!part || part === 'easy') for (const [car, track, sky] of [['mx5', 'forest', 'clear'], ['mus', 'drift', 'storm'], ['gt3', 'stunt', 'clear'], ['ctr', 'endless', 'snow']]) { const s = run('easy.js', car, track, sky, '40'); ok(`easy keeps the ${car} on the road: ${track}, ${sky}`, (s.match(/^ok /gm) || []).length === 4 && !s.includes('FAIL'), s.split('\n').filter(l => l.startsWith('FAIL')).join('; ')); }
 console.log(bad ? bad + ' failed' : 'all passed'); process.exit(bad ? 1 : 0);

@@ -1,4 +1,4 @@
-/* Extra grip: with it no car rolls over or lifts two wheels on a flat road, whatever the driver does with wheel, brake and handbrake, and every car really corners harder. node test/grip.js */
+/* The extra grip of arcade and easy: with it no car rolls over or lifts two wheels on a flat road, whatever the driver does with wheel, brake and handbrake, and every car really corners harder. node test/grip.js */
 const { Car } = require('../js/physics.js'), CARS = require('../js/cars.js'), Hands = require('../js/hands.js'), Easy = require('../js/easy.js'); let bad = 0;
 const flat = (x, y, i, g) => { g.z = 0; g.nx = 0; g.ny = 0; g.nz = 1; g.mu = 1; g.surf = 0; g.rib = 0; g.h = 0; };
 function drive(s, extra) {

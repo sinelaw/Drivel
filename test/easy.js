@@ -1,4 +1,4 @@
-/* Safety walls, with extra grip: whatever the player does with keys, the car stays on the road. Players who only press gas, who hold the wheel to one side, and who push the keys at random. node test/easy.js [car|all] [track|all] [weather] [seconds] [all: show every line] */
+/* Easy, with its walls and extra grip: whatever the player does with keys, the car stays on the road. Players who only press gas, who hold the wheel to one side, and who push the keys at random. node test/easy.js [car|all] [track|all] [weather] [seconds] [all: show every line] */
 const { Car } = require('../js/physics.js'), CARS = require('../js/cars.js'), Track = require('../js/track.js'), Hands = require('../js/hands.js'), Easy = require('../js/easy.js'), Weather = require('../js/weather.js'); let bad = 0;
 const [, , one = 'all', where = 'all', sky = 'clear', secs = '90'] = process.argv;
 const PLAYERS = {
