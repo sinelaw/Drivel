@@ -33,9 +33,9 @@
     for (const n of [1, 2, 3]) { const l = Racing.LAPS[n], k = Racing.KM[n]; label(n).textContent = road ? opt.mph ? (k / 1.609344).toFixed(1) + ' mi' : `${k} km` : l === 1 ? '1 lap' : `${l} laps`; }
     $('prace').textContent = as === 'race' ? 'Racing' : 'Roving'; };
   /* the switches: the name of each, how it stands, and how to set it */
-  /* Easy mode starts with the driver's blackout and knock-out off. They can still be turned on, and the player's own choice returns when easy mode ends. sight: that choice */
-  const setLevel = l => { opt.level = l; const v = l === 'easy', k = opt.sight; if (v && !k) { opt.sight = some({ black: opt.black }); opt.black = false; } else if (!v && k) { opt.black = opt.black || k.black; opt.sight = none(); } };
-  if (opt.level === 'easy' && !opt.sight) { setLevel('easy'); saveKept('opt', opt); }
+  /* Easy and arcade start with the driver's blackout and knock-out off. They can still be turned on, and the player's own choice returns with real. sight: that choice */
+  const setLevel = l => { opt.level = l; const v = l !== 'real', k = opt.sight; if (v && !k) { opt.sight = some({ black: opt.black }); opt.black = false; } else if (!v && k) { opt.black = opt.black || k.black; opt.sight = none(); } };
+  if (opt.level !== 'real' && !opt.sight) { setLevel(opt.level); saveKept('opt', opt); }
   const flags = [
     { id: 'oauto', on: () => opt.auto, set: v => { opt.auto = v; } }, { id: 'oabs', on: () => opt.abs, set: v => { opt.abs = v; } }, { id: 'otc', on: () => opt.tc, set: v => { opt.tc = v; } }, { id: 'oesc', on: () => opt.esc, set: v => { opt.esc = v; } },
     { id: 'oline', on: () => opt.line, set: v => { opt.line = v; } }, { id: 'osound', on: () => opt.sound, set: v => { opt.sound = v; } }, { id: 'omph', on: () => opt.mph, set: v => { opt.mph = v; } }, { id: 'oblack', on: () => opt.black, set: v => { opt.black = v; } }, { id: 'ofx', on: () => opt.fx, set: v => { opt.fx = v; } }];
