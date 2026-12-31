@@ -322,6 +322,7 @@
 
   Texture: new (image?: E) => Texture, CanvasTexture: new (canvas: C) => Texture,
   DataTexture: new (data?: Numbers | Null, w?: Number, h?: Number, format?: Number, type?: Number) => Texture,
+  Data3DTexture: new (data?: Numbers | Null, w?: Number, h?: Number, depth?: Number) => Texture,
   DataArrayTexture: new (data?: Numbers | Null, w?: Number, h?: Number, depth?: Number) => Texture,
   WebGLRenderTarget: new (w?: Number, h?: Number, options?: RenderTargetOptions) => RenderTarget, WebGLCubeRenderTarget: new (size?: Number, options?: RenderTargetOptions) => RenderTarget,
 

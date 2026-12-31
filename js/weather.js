@@ -34,7 +34,7 @@
 
   /* Weather that stands somewhere. Between fair skies there are round places of storm, rain, fog and snow, some kilometres apart, and all of them drift with the wind.
      R: smallest and largest radius, m. foot, top: height of the cloud. murk, thick: colour of the rain or fog and its extinction per metre. light: what is left of the daylight on the land below. */
-  const FAIR = { ...mix(CLEAR, type('blustery').p, .5), rays: 1 }, GRID = 3500, NEAR = 6, STEPS = 8, SUNX = .940, SUNY = -.342, RISE = .295;
+  const FAIR = { ...mix(CLEAR, type('blustery').p, .5), rays: 1, lo: .66 }, GRID = 3500, NEAR = 6, STEPS = 8, SUNX = .940, SUNY = -.342, RISE = .295;
   /** type Kind = { R: Number[], foot: Number, top: Number, murk: Number[], thick: Number, light: Number, streak: Number, anvil: Number, say: String } */
   /** const CELL: Dict<Kind> */
   const CELL = {
@@ -116,6 +116,6 @@
     tick(dt, p) { this.t += dt; const news = this.type === 'mixed' ? this.place(p[0], p[1], p[2], dt) : null; this.blow(); return news; }   // news: a line for the driver when the weather changes
   }
   const climate = kind => { const c = new Climate(), T = none(); c.set(kind, T, floor(random() * 1e6)); return c; };
-  const api = { TYPES, CLEAR, type, climate, hollow, smooth, POOL, PN, SUNX, SUNY, STEPS };
+  const api = { TYPES, CELL, CLEAR, type, climate, hollow, smooth, POOL, PN, SUNX, SUNY, STEPS };
   root.Weather = api; if (typeof module !== 'undefined') module.exports = api;
 })(typeof window !== 'undefined' ? window : globalThis);
