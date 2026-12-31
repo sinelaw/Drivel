@@ -1,4 +1,5 @@
-/* Easy mode keeps the car on the road with a force field along both edges (drawn in field.js). It is a wall like the others in the physics, only a slippery one: where a corner of the body
+/* Two kinds of help, each with a switch of its own. Extra grip gives the tyres more than real ones have (Easy.GRIP, car.extra in physics.js).
+   Safety walls keep the car on the road with a force field along both edges (drawn in field.js). It is a wall like the others in the physics, only a slippery one: where a corner of the body
    meets it, it pushes back, and the car slides on along it. Inside the walls nothing is touched: steering, gas and brakes stay the player's own.
    Loops have rails of their own. A car that is off the road, after an airdrop for one, is left alone until it drives back on. */
 (function (root) {
@@ -28,5 +29,5 @@
       return hit;
     }
   }
-  Easy.GAP = GAP; Easy.LANE = LANE; root.Easy = Easy; if (typeof module !== 'undefined') module.exports = Easy;
+  Easy.GRIP = 1.5; Easy.GAP = GAP; Easy.LANE = LANE; root.Easy = Easy; if (typeof module !== 'undefined') module.exports = Easy;
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -23,7 +23,7 @@ function play(renderer) {
   const left = loadKept('journey', none()), again = left && left.seed && left.track === opt.track ? left : null;
   let { T, scene, world, marks, puffs, debris, dive } = lay(again ? again.seed : newSeed()), { car, model } = fetchCar();
   let people = none();
-  /* easy mode: the walls that keep the player on the road (easy.js), and how they look (field.js) */
+  /* safety walls: those that keep the player on the road (easy.js), and how they look (field.js) */
   let easy = new Easy(T, car), wall = new Field(world.W, world.U.time), helps = false;
   /* The other cars: how they drive is in rivals.js, and here is what they look like */
   let others = none(), views = [];
@@ -71,7 +71,7 @@ function play(renderer) {
   /* a time of NaN: there is none yet */
   const lap = { t: 0, on: false, valid: true, back: false, auto: false, prev: 0, last: NaN, trace: [0], best: NaN, ref: [0] }, L = Track.spot(), keys = new Set(), fresh = new Set(), lifted = new Set(), touch = { steer: 0, gas: 0, brake: 0, hand: 0, ui: coarse };
   /* soaked: the road is wet, from rain or because the course is watered */
-  const soaked = () => climate.p.water > 0.5 || !!T.def.soaked && !white(), white = () => climate.p.snow > 0.5, grip = () => min(T.def.grip || 1, climate.p.grip), kind = () => opt.weather === 'clear' || opt.weather === 'rain' && T.def.soaked ? '' : '.' + (opt.weather === 'rain' ? 'wet' : opt.weather), bestKey = () => 'best.' + opt.car + (opt.track === 'forest' ? '' : opt.track === 'stunt' ? '.stunt2' : '.' + opt.track) + kind(), driftKey = () => 'drift.' + opt.track + '.' + opt.car + kind();
+  const soaked = () => climate.p.water > 0.5 || !!T.def.soaked && !white(), white = () => climate.p.snow > 0.5, grip = () => min(T.def.grip || 1, climate.p.grip), kind = () => opt.weather === 'clear' || opt.weather === 'rain' && T.def.soaked ? '' : '.' + (opt.weather === 'rain' ? 'wet' : opt.weather), helped = () => opt.grip ? '.grip' : '', bestKey = () => 'best.' + opt.car + (opt.track === 'forest' ? '' : opt.track === 'stunt' ? '.stunt2' : '.' + opt.track) + kind() + helped(), driftKey = () => 'drift.' + opt.track + '.' + opt.car + kind() + helped();
   /* The autopilot plans for the grip there is, and slows for deep water, gusts and what it can see */
   let planned = 0; const planning = f => { const g = car.grip; car.grip = g * climate.p.plan; const q = f(); car.grip = g; planned = g * climate.p.plan; return q; };
   /* How hard the autopilot drives, 0 to 1 and a little beyond, set by the slider that shows while it does. The endless road and the circuits each keep their own. */
@@ -85,7 +85,7 @@ function play(renderer) {
   /* On the endless road the drawing origin (T.O) moves along with the car, so that numbers stay small. */
   const v3 = (x, y, z) => new THREE.Vector3(x - T.O[0], z, T.O[1] - y), v3of = p => v3(p[0], p[1], p[2]);
 
-  /* menu. Easy mode stands among these choices too, but has no name: it changes nothing about who drives, so the drive goes on */
+  /* menu. The walls and extra grip stand among these choices too, but have no name: they change nothing about who drives, so the drive goes on */
   $('drives').addEventListener('change', e => { const v = e.target.value, n = e.target.name; if (!n) return; if (n === 'mates') opt.mates = Number(v); if (n === 'rivals') opt.count = Number(v); if (n === 'races') opt.size = Number(v); const as = n === 'drives' ? v : drives(); opt.race = as === 'race' ? opt.size : 0; opt.rivals = opt.race ? opt.count : opt.mates; saveKept('opt', opt); syncMenu(); newField(); });
   /* Other cars or another race: on a circuit everyone goes to the grid, on the endless roads it starts from here */
   const newField = () => { if (mode === 'pause' && (T.endless || !opt.race)) { callUp(); const field = others; if (opt.race) setRace(); else if (field) field.join(); } else { spawn(); mode = 'menu'; invite(); } };
@@ -109,7 +109,7 @@ function play(renderer) {
     P.setProperty('--y', br > 0.02 ? `calc(58.5% + ${br.toFixed(3)}*(41.5% - 18px))` : gas > 0.02 ? `calc(51.5% - ${gas.toFixed(3)}*(51.5% - 18px))` : '55%'); $('tgas').style.setProperty('--f', gas.toFixed(3)); $('tbrake').style.setProperty('--f', br.toFixed(3)); $('thand').classList.toggle('on', i.handbrake > 0.5);
   };
   $('cars').addEventListener('change', e => { opt.car = e.target.value; carAids(); saveKept('opt', opt); syncMenu(); showSpec(); const d = T.endless && mode === 'pause' ? some(keep()) : none(); spawn(); mode = 'menu'; if (d) { restore(d); remember(); } invite(); });
-  for (const { id, set } of flags) $(id).addEventListener('change', e => { set(e.target.checked); saveKept('opt', opt); for (const f of flags) $(f.id).checked = f.on(); $('unit').textContent = opt.mph ? 'mph' : 'km/h'; showDrives(); applyAids(); if (id === 'ofx') { smooth = new Smooth(lowest); saveKept('level', 0); applyFx(); } });
+  for (const { id, set } of flags) $(id).addEventListener('change', e => { set(e.target.checked); saveKept('opt', opt); for (const f of flags) $(f.id).checked = f.on(); $('unit').textContent = opt.mph ? 'mph' : 'km/h'; showDrives(); applyAids(); if (id === 'ogrip') { newLap(true); loadBest(); } if (id === 'ofx') { smooth = new Smooth(lowest); saveKept('level', 0); applyFx(); } });
   $('gfx').addEventListener('change', e => { opt.gfx = e.target.value; saveKept('opt', opt); if (opt.gfx === 'auto') smooth = new Smooth(lowest, smooth.level); applyFx(); });
   /* The same race from its start or, when it is over, another one: on the endless roads that begins from here */
   const rerun = () => { const r = race, field = others, c = r && r.phase !== 'done' ? r.course : null; if (T.endless && field) { if (c) field.stand(car, { x: c.x[0], y: c.y[0], z: c.z[0], yaw: atan2(c.y[1] - c.y[0], c.x[1] - c.x[0]) }); setRace(); } else { spawn(); mode = 'menu'; } if (mode !== 'drive') start(pilot); $('view').focus(); };
@@ -305,7 +305,7 @@ function play(renderer) {
 
   /* one slice of simulated time */
   function advance(dt) {
-    controls(dt); helps = opt.easy && !pilot; if (!helps) easy.on = false; const free = helps && leaving(); if (winding) { wind(dt); return; } if (still > 0 || backing && tape) { still -= dt; return; } const news = climate.tick(dt, car.p); if (news) say(news, 2.5); forecast(); if (pilot) { const p = driver.towards(pace(), dt); if (p !== null) planning(() => driver.setPace(p)); } const water = car.sea; if (water) water.t = world.U.time.value; acc = min(acc + dt, 0.1); let hit = 0, n = 0, knock = 0; const field = others, r = race, S = sound, things = world.things, all = field ? field.all.map(e => e.car) : [car];
+    controls(dt); helps = opt.walls && !pilot; car.extra = opt.grip && !pilot ? Easy.GRIP : 1; if (!helps) easy.on = false; const free = helps && leaving(); if (winding) { wind(dt); return; } if (still > 0 || backing && tape) { still -= dt; return; } const news = climate.tick(dt, car.p); if (news) say(news, 2.5); forecast(); if (pilot) { const p = driver.towards(pace(), dt); if (p !== null) planning(() => driver.setPace(p)); } const water = car.sea; if (water) water.t = world.U.time.value; acc = min(acc + dt, 0.1); let hit = 0, n = 0, knock = 0; const field = others, r = race, S = sound, things = world.things, all = field ? field.all.map(e => e.car) : [car];
     if (field) { field.player.driver = pilot ? some(driver) : null; field.hit = field.loud = 0; if (!r && !field.going && (pilot || car.speed > 0.8)) field.going = true; }                 // they start when the player does
     while (acc >= 0.001) { if (pilot && n % 5 === 0) atHelm(0.005); if (r && r.held) car.in.brake = 1; if (field) field.touch(0.001); if (things) things.step(0.001, all); car.step(0.001); if (car.rub) { car.scrape = max(car.scrape, car.rub); car.rub = 0; } if (field) field.step(0.001); if (T.net) for (const w of car.w) if (w.g.hole && w.Fz > 0) knock = max(knock, abs(w.cv)); if (n % 2 === 0) { hit = max(hit, T.walls(car)); if (helps) hit = max(hit, easy.field(free)); } body.step(0.001, car.v, car.R); acc -= 0.001; n++; lap.t += 0.001; }
     if (body.out > 0 && !fainted) { if (opt.black) say(body.why === 'hit' ? 'Knocked out by the impact' : 'Blacked out: too much g for too long', 3.5); fainted = true; } else if (body.out <= 0 && fainted) { fainted = false; if (opt.black && !pilot) say('You’re coming round', 1.8); }
@@ -462,7 +462,7 @@ function play(renderer) {
       const gas = pilot ? car.in.throttle : touch.gas, br = pilot ? car.in.brake : touch.brake, past = d => car.w.some(q => d * q.kap > q.kpk * 1.15), mv = abs(car.vb[0]) > 3;
       $('tbrake').classList.toggle('slip', br > 0 && mv && (car.absOn > 0.5 || past(-1))); $('tgas').classList.toggle('slip', gas > 0 && (car.tcOn > 0.5 || past(1)));
     }
-    $('labs').className = car.absOn > 0.5 ? 'on' : ''; $('ltc').className = car.tcOn > 0.5 ? 'on' : ''; $('lesc').className = car.escOn > 0.4 ? 'on' : ''; $('lauto').className = pilot ? 'on' : ''; $('leasy').hidden = !opt.easy || pilot; $('leasy').className = easy.push > 0 ? 'on' : '';
+    $('labs').className = car.absOn > 0.5 ? 'on' : ''; $('ltc').className = car.tcOn > 0.5 ? 'on' : ''; $('lesc').className = car.escOn > 0.4 ? 'on' : ''; $('lauto').className = pilot ? 'on' : ''; $('leasy').hidden = !opt.walls || pilot; $('leasy').className = easy.push > 0 ? 'on' : '';
     if (T.endless) drawRoadMap(); else { map.clearRect(0, 0, 280, 280); map.drawImage(base, 0, 0); for (const o of views) { const [a, b] = mp(o.car.p[0], o.car.p[1]); dot(a, b, 7, C('copper')); } const w = led(); if (w) { const [a, b] = mp(w.line.x[w.end], w.line.y[w.end]); dot(a, b, 9, WAY); } const [a, b] = mp(car.p[0], car.p[1]); map.beginPath(); map.arc(a, b, 10, 0, 7); map.fillStyle = C('garnet-lit'); map.fill(); map.lineWidth = 4; map.strokeStyle = '#fff'; map.stroke(); }
     if (opt.tele && !document.body.classList.contains('touch')) drawTele();
   }
