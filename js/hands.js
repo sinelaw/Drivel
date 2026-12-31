@@ -23,6 +23,9 @@
     static geometry(car) { const s = car.spec, R = car.R, u = car.v, v = max(1, abs(R[0] * u[0] + R[3] * u[1] + R[6] * u[2])); return atan(s.wheelbase * s.real.skid[0] * 9.81 * car.grip * car.extra / (v * v)); }
     static most(car) { const s = car.spec; return min(s.steerLock * PI / 180, Hands.geometry(car) + (s.tyre.apkF * PI / 180) * 1.05); }
     static angle(car, reach) { const most = Hands.most(car), soft = min(most, Hands.geometry(car)), r = abs(reach); return sign(reach) * (r * soft + r ** 3 * (most - soft)); }
+    /* A thumb on the pad, d from -1 to 1, as a share of the most the front tyres can use. The middle is gentle. The added grip of the easier levels makes a car answer each degree more strongly,
+       so there the thumb follows the same curve as a held key: even steps of cornering force at any speed, and the sharpest angles only near the edge of the pad. */
+    static thumb(car, d) { return sign(d) * (car.extra > 1 ? Hands.angle(car, abs(d) ** 1.6) / Hands.most(car) : abs(d) ** 1.35); }
     /* The reach that would hold the wheel where it is. The keys start from there when a thumb, a stick, the autopilot or a reset moved it, so taking over is no jerk. */
     take(car) { const a = abs(car.in.steer) * car.spec.steerLock * PI / 180; let lo = 0, hi = 1; for (let i = 0; i < 12; i++) { const m = (lo + hi) / 2; if (Hands.angle(car, m) < a) lo = m; else hi = m; } this.reach = sign(car.in.steer) * hi; this.speed = 0; this.held = 0; this.side = 0; }
     /* key: 1 left, -1 right, 0 none */
