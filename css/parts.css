@@ -48,13 +48,13 @@
 .strip .icon+span{position:absolute;z-index:1;top:calc(100% + var(--space-2));left:50%;transform:translateX(-50%);padding:var(--space-1) var(--space-2);border-radius:var(--radius-plate);background:color-mix(in srgb,var(--leather-deep) 66%,transparent);white-space:nowrap;line-height:1.2;pointer-events:none;opacity:0}
 .strip button:focus-visible .icon+span,.strip button:active .icon+span{opacity:1}@media(hover:hover){.strip button:hover .icon+span{opacity:1}}
 
-/* steering: a turned knob on an engraved rail. --r turns the knob with the wheels */
+/* steering: a turned knob on an engraved rail. --r turns the knob with the wheels. --left and --right: how much of each end is red, because the tyres have no grip left for it. past: the knob is in the red */
 .rail{position:relative;height:104px}
-.rail::after{content:"";position:absolute;left:8px;right:8px;top:51px;height:2px;border-radius:2px;background:var(--ivory);opacity:.75;box-shadow:0 1px 4px #000b}
+.rail::after{content:"";position:absolute;left:8px;right:8px;top:49px;height:6px;border-radius:3px;background:linear-gradient(var(--garnet-lit),var(--garnet-lit)) 0 50%/var(--left,0px) 6px no-repeat,linear-gradient(var(--garnet-lit),var(--garnet-lit)) 100% 50%/var(--right,0px) 6px no-repeat,linear-gradient(var(--ivory),var(--ivory)) 50% 50%/100% 2px no-repeat;opacity:.9;box-shadow:0 1px 4px #000b}
 .rail u{position:absolute;left:8px;right:8px;top:40px;height:24px;background:linear-gradient(90deg,var(--ivory) 0 1.5px,#0000 0) 0 50%/calc((100% - 1.5px)/8) 9px repeat-x,linear-gradient(var(--ivory),var(--ivory)) 50% 50%/1.5px 24px no-repeat;opacity:.75;filter:drop-shadow(0 1px 2px #000a)}
 .rail i{position:absolute;z-index:1;left:50%;top:18px;width:68px;height:68px;margin-left:-34px}
 .rail i::before{content:"";position:absolute;inset:0;border-radius:50%;transform:rotate(var(--r,0deg));background:linear-gradient(var(--ink),var(--ink)) 50% 5px/3px 14px no-repeat,radial-gradient(circle,var(--leather) 0 29%,#0007 30% 32%,#fff5 33% 34%,#0000 35%),conic-gradient(from 20deg,var(--nickel-shade),var(--enamel) 9%,var(--nickel) 18%,var(--nickel-shade) 27%,var(--nickel) 38%,var(--enamel) 47%,var(--nickel-shade) 58%,var(--nickel) 68%,var(--enamel) 77%,var(--nickel-shade) 88%,var(--nickel) 95%,var(--nickel-shade));box-shadow:inset 0 0 0 1px #fff8,inset 0 0 0 4px #0002}
-.rail i::after{content:"";position:absolute;inset:0;border-radius:50%;box-shadow:0 3px 10px #0009}
+.rail i::after{content:"";position:absolute;inset:0;border-radius:50%;box-shadow:0 3px 10px #0009}.rail.past i::after{box-shadow:0 0 0 5px var(--garnet-lit),0 3px 10px #0009}
 
 /* slide: a setting between two ends, with its value beside its name. --f is how far, 0 to 1, and the tick marks the usual */
 .slide{display:grid;grid-template-columns:1fr auto;gap:0 var(--space-3);font:400 16px/1.2 var(--font-text);color:var(--ivory)}.slide output{color:var(--sage);font-variant-numeric:tabular-nums}
