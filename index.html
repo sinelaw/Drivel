@@ -37,7 +37,7 @@ addEventListener('beforeinstallprompt', e => { if (/Android/.test(navigator.user
   lib/three.min.js 669649 167103
   js/cars.js 26020 8432
   js/float.js 10585 4294
-  js/physics.js 40795 15143
+  js/physics.js 41110 15277
   js/body.js 2877 1301
   js/hands.js 8638 3508
   js/roadgen.js 70127 25076
@@ -90,7 +90,7 @@ addEventListener('beforeinstallprompt', e => { if (/Android/.test(navigator.user
   js/icons.js 3585 1719
   js/menu.js 9878 3979
   js/install.js 1953 1019
-  js/main.js 91528 31779
+  js/main.js 91717 31841
 </script>
 <script>
 /* Fetches the game's files, shows how much has really arrived, and picks up where it stopped when the connection drops. */
@@ -140,7 +140,7 @@ addEventListener('beforeinstallprompt', e => { if (/Android/.test(navigator.user
   }).catch(e => { clearInterval(beat); $('lsize').textContent = 'The game could not load'; $('lnote').textContent = e.message; $('lagain').hidden = false; });
 })();
 </script>
-<p id="version" data-id="138b222">31 Dec 2026, 138b222</p>
+<p id="version" data-id="9af4edd">31 Dec 2026, 9af4edd</p>
 <script>
 /* Asks the server which version is the newest, at the start, every ten minutes and whenever the player comes back to the page: a browser can go on with an old page for a while. If there is a newer one, the menu offers it: the installed game has no reload button of its own */
 (() => {
