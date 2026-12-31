@@ -31,6 +31,7 @@ The page loads its fonts from the internet.
 - `js/atlas.js`: the large map. `js/airdrop.js` puts the car in the air above a place on it, and the physics does the rest. `node test/airdrop.js` drops every car, and `node test/atlas.js` tries the map in a browser.
 - `js/easy.js`: the three levels. Real, the usual one, is the plain simulation. Arcade has tyres with 2.2 times the grip and no driver blackout, and easy has that and walls: a force field at each edge of the road pushes the car back in the physics. `js/field.js` draws the field. `node test/easy.js` tries it with players who steer badly, and `node test/grip.js` checks that no car rolls over with the added grip.
 - `js/smooth.js`: the Auto setting for the graphics. It lowers them when pictures come late and raises them again when they come on time. `node test/smooth.js` tries it on machines of different speed.
+- `js/install.js`: offers phones to install the game: Chrome's own window on Android, and a card that says where to tap on an iPhone. `app/` holds the name, icons and pictures for it, and `node tools/app.js` makes those. `node test/install.js` checks it.
 - `js/hands.js`: how keys, thumbs and sticks turn the wheel. `node test/keys.js` checks the keys.
 
 ## Checks and publishing

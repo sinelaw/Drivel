@@ -44,6 +44,8 @@ jobs:
         run: node test/touch.js
       - name: Icons, and the words that go with them
         run: node test/icons.js
+      - name: Offers phones to install the game
+        run: node test/install.js
       - name: Goes on with an endless drive after the page was closed
         run: node test/resume.js
       - uses: actions/upload-artifact@v7
