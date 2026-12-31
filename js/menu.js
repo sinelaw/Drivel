@@ -12,8 +12,9 @@
   const saveKept = (k, v) => { try { localStorage.setItem('drivel.' + k, JSON.stringify(v)); } catch (e) { } };
   const coarse = matchMedia('(pointer: coarse)').matches, low = coarse || (navigator.hardwareConcurrency || 8) <= 4;
   /* feel: the keyboard steering sliders. kept: the player's own choice of aids while a drift car has them off. skies: set once the changing weather has been offered. wet: how rain was kept before there was other weather */
-  const opt = Object.assign({ car: 'mx5', track: 'forest', auto: true, abs: true, tc: true, esc: true, easy: false, line: false, weather: '', sound: true, mph: false, tele: true, cam: 0, fx: true, gfx: 'auto', black: true, rivals: 0, race: 0, mates: -1, count: 3, size: 2, feel: { ...Hands.USUAL }, kept: none(), sight: none(), skies: 0, wet: false }, loadKept('opt', {}));
+  const opt = Object.assign({ car: 'mx5', track: 'forest', auto: true, abs: true, tc: true, esc: true, level: '', line: false, weather: '', sound: true, mph: false, tele: true, cam: 0, fx: true, gfx: 'auto', black: true, rivals: 0, race: 0, mates: -1, count: 3, size: 2, feel: { ...Hands.USUAL }, kept: none(), sight: none(), skies: 0, wet: false }, loadKept('opt', {}));
   if (!Weather.TYPES[opt.weather]) opt.weather = opt.wet ? 'rain' : 'clear'; opt.wet = false; if (!opt.skies) { opt.skies = 1; if (opt.weather === 'clear') opt.weather = 'mixed'; saveKept('opt', opt); }
+  if (!['easy', 'arcade', 'real'].includes(opt.level)) opt.level = loadKept('opt', { easy: false }).easy ? 'easy' : 'real';      // easy: a switch, before there were levels
   if (!['auto', 'high', 'medium', 'low'].includes(opt.gfx)) opt.gfx = 'auto'; if (!Track.TRACKS.some(t => t.id === opt.track)) opt.track = 'forest'; if (!CARS.some(c => c.id === opt.car)) opt.car = 'mx5'; if (![0, 1, 3, 5].includes(opt.rivals)) opt.rivals = 0; if (![1, 2, 3].includes(opt.race) || !opt.rivals) opt.race = 0; if (![1, 3, 5].includes(opt.count)) opt.count = 3; if (![1, 2, 3].includes(opt.size)) opt.size = 2; if (![0, 1, 3, 5].includes(opt.mates)) opt.mates = opt.race ? 0 : opt.rivals; opt.race = 0; opt.rivals = opt.mates;          // a race is only ever by choice: each visit starts roving
   const hands = new Hands(), hex = c => c.toString(16).padStart(6, '0'), label = n => { const e = $(`races-${n}`).nextElementSibling; if (!e) throw new Error('no label'); return e; }, weatherOf = () => Weather.TYPES[opt.weather] || { name: '', note: '' };
 
@@ -28,16 +29,16 @@
   const showSpec = () => { const c = carOf(), swap = c.swap, kw = max(...c.engine.curve.map(([r, t]) => r <= c.engine.redline ? r * t / 9549 : 0)); $('spec').innerHTML = `<p>${c.blurb} ${swap ? 'Based on the ' + c.basis + ', with ' + swap + '.' : 'Built from ' + c.basis + ' figures.'}</p><dl><div><dt>Power</dt><dd>${Math.round(kw * 1.341)} hp</dd></div><div><dt>Weight</dt><dd>${c.mass - 80} kg</dd></div><div><dt>0–100 km/h</dt><dd>${RESULT[c.id]} s</dd></div><div><dt>Engine</dt><dd>${c.engineName}</dd></div></dl>`; };
   /* Roving, with companions or alone, or racing. mates: how many companions. count, size: how many rivals, and how far. Each is kept while the other mode is on. rivals, race: what holds now */
   const drives = () => opt.race ? 'race' : 'rove';
-  const showDrives = () => { const as = drives(), road = opt.track === 'endless'; $('drives-' + as).checked = $(`mates-${opt.mates}`).checked = $(`rivals-${opt.count}`).checked = $(`races-${opt.size}`).checked = true; $('mates').hidden = as === 'race'; $('rivals').hidden = $('races').hidden = as !== 'race';
+  const showDrives = () => { const as = drives(), road = opt.track === 'endless'; $('drives-' + as).checked = $(`mates-${opt.mates}`).checked = $(`rivals-${opt.count}`).checked = $(`races-${opt.size}`).checked = $('levels-' + opt.level).checked = true; $('mates').hidden = as === 'race'; $('rivals').hidden = $('races').hidden = as !== 'race';
     for (const n of [1, 2, 3]) { const l = Racing.LAPS[n], k = Racing.KM[n]; label(n).textContent = road ? opt.mph ? (k / 1.609344).toFixed(1) + ' mi' : `${k} km` : l === 1 ? '1 lap' : `${l} laps`; }
     $('prace').textContent = as === 'race' ? 'Racing' : 'Roving'; };
   /* the switches: the name of each, how it stands, and how to set it */
   /* Easy mode starts with the driver's blackout and knock-out off. They can still be turned on, and the player's own choice returns when easy mode ends. sight: that choice */
-  const goEasy = v => { opt.easy = v; const k = opt.sight; if (v && !k) { opt.sight = some({ black: opt.black }); opt.black = false; } else if (!v && k) { opt.black = opt.black || k.black; opt.sight = none(); } };
-  if (opt.easy && !opt.sight) { goEasy(true); saveKept('opt', opt); }
+  const setLevel = l => { opt.level = l; const v = l === 'easy', k = opt.sight; if (v && !k) { opt.sight = some({ black: opt.black }); opt.black = false; } else if (!v && k) { opt.black = opt.black || k.black; opt.sight = none(); } };
+  if (opt.level === 'easy' && !opt.sight) { setLevel('easy'); saveKept('opt', opt); }
   const flags = [
     { id: 'oauto', on: () => opt.auto, set: v => { opt.auto = v; } }, { id: 'oabs', on: () => opt.abs, set: v => { opt.abs = v; } }, { id: 'otc', on: () => opt.tc, set: v => { opt.tc = v; } }, { id: 'oesc', on: () => opt.esc, set: v => { opt.esc = v; } },
-    { id: 'oeasy', on: () => opt.easy, set: goEasy }, { id: 'oline', on: () => opt.line, set: v => { opt.line = v; } }, { id: 'osound', on: () => opt.sound, set: v => { opt.sound = v; } }, { id: 'omph', on: () => opt.mph, set: v => { opt.mph = v; } }, { id: 'oblack', on: () => opt.black, set: v => { opt.black = v; } }, { id: 'ofx', on: () => opt.fx, set: v => { opt.fx = v; } }];
+    { id: 'oline', on: () => opt.line, set: v => { opt.line = v; } }, { id: 'osound', on: () => opt.sound, set: v => { opt.sound = v; } }, { id: 'omph', on: () => opt.mph, set: v => { opt.mph = v; } }, { id: 'oblack', on: () => opt.black, set: v => { opt.black = v; } }, { id: 'ofx', on: () => opt.fx, set: v => { opt.fx = v; } }];
   /* The keyboard steering sliders. The middle of each is the usual, and the ends a quarter and four times that. */
   hands.feel = Object.assign({ ...Hands.USUAL }, opt.feel); const feel = hands.feel;
   const feels = [{ id: 'ftap', on: () => feel.tap, set: v => { feel.tap = v; } }, { id: 'fwait', on: () => feel.wait, set: v => { feel.wait = v; } }, { id: 'ffast', on: () => feel.fast, set: v => { feel.fast = v; } }, { id: 'fback', on: () => feel.back, set: v => { feel.back = v; } }];
@@ -48,6 +49,6 @@
   $('tabs').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; for (const t of $('tabs').children) t.removeAttribute('aria-current'); b.setAttribute('aria-current', 'true'); $('menu').dataset.tab = b.dataset.tab || ''; $('menu').scrollTop = 0; });
   const syncMenu = () => { $('car-' + opt.car).checked = $('track-' + opt.track).checked = $('weather-' + opt.weather).checked = true; showDrives(); for (const f of flags) $(f.id).checked = f.on(); $('unit').textContent = opt.mph ? 'mph' : 'km/h'; showSpec(); showPicks(); $('tnote').textContent = trackOf().blurb; };
   syncMenu();
-  const Menu = { $, coarse, low, opt, hands, hex, carOf, flags, drives, showDrives, showPicks, showSpec, syncMenu };
+  const Menu = { $, coarse, low, opt, hands, hex, carOf, flags, setLevel, drives, showDrives, showPicks, showSpec, syncMenu };
   window.Menu = Menu; window.loadKept = loadKept; window.saveKept = saveKept;
 })();

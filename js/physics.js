@@ -40,7 +40,7 @@
     sea /*: {t: Number, level: (Number, Number, Number, Number) => Number} | Null */ = null;      // the open water, see float.js
     things /*: Things | Null */ = null;                                             // rocks and plants that it can run into, see smash.js
     constructor(spec, ground) {
-      this.spec = spec; this.ground = ground; this.grip = 1; this.wind = [0, 0]; this.rub = 0;       // wind: m/s over the ground. rub: how hard it rubs along another car, 0 to 1
+      this.spec = spec; this.ground = ground; this.grip = 1; this.extra = 1; this.wind = [0, 0]; this.rub = 0;       // grip: what the weather leaves of it. extra: 1 for real tyres, more for the easier levels. wind: m/s over the ground. rub: how hard it rubs along another car, 0 to 1
       this.aids = { abs: true, tc: true, esc: true, auto: true };
       this.in = { throttle: 0, brake: 0, steer: 0, handbrake: 0, clutch: 0 };
       const s = spec, m = this.m = s.mass, L = s.wheelbase;
@@ -195,7 +195,7 @@
       // Stability control compares yaw rate with what the steering asks for and brakes one wheel to correct.
       this.esc.fill(0); let on = 0;
       if (a.esc && v > 8) {
-        const L = this.spec.wheelbase, lim = 1.02 * this.grip * w[2].mu * G / v;
+        const L = this.spec.wheelbase, lim = 1.02 * this.grip * this.extra * w[2].mu * G / v;
         const want = clamp(v * this.steer / (L * (1 + v * v / 1500)), -lim, lim), err = this.o[2] - want;
         const beta = atan2(this.vb[1] - this.b * this.o[2], v);
         const over = err * sign(this.o[2]);
@@ -225,7 +225,7 @@
 
       let Fx = 0, Fy = 0, Fzb = 0, Mx = 0, My = 0, Mz = 0, stq = 0;
       const arbF = s.arbF * (w[0].c - w[1].c), arbR = s.arbR * (w[2].c - w[3].c);
-      const wet = this.grip, film = this.film, sea = this.sea, shove = this.righting, things = this.things;
+      const wet = this.grip, extra = this.extra, low = 1 / extra, film = this.film, sea = this.sea, shove = this.righting, things = this.things;
 
       for (let i = 0; i < 4; i++) {
         const q = w[i], g = q.g, zh = q.hub + q.c;
@@ -272,7 +272,7 @@
           const kx = (q.kap + vsx * tau * 6) / q.kpk, ky = (q.alp - vy * tau * 6) / apk;
           rho = hypot(kx, ky);
           const temp = 1 - 0.085 * min(1, ((q.T - 82) / 60) ** 2) - 0.16 * smooth(125, 190, q.T);
-          mu = q.mu * g.mu * wet * temp * (1 - lift) * clamp(1 - 0.13 * (load - 1), 0.55, 1.16);  // load sensitivity
+          mu = q.mu * g.mu * wet * extra * temp * (1 - lift) * clamp(1 - 0.13 * (load - 1), 0.55, 1.16);  // load sensitivity
           if (rho > 1e-6) {
             const slide = 1 - 0.08 * smooth(4, 30, abs(rho > 3 ? hypot(vsx, vy) : 0));
             const F = mu * Fz * MF(rho) * slide;
@@ -294,10 +294,11 @@
         const link = -q.side * iy * q.rc / abs(q.y) - (i < 2 ? 1 : -1) * ix * s.anti;
         let up = Fs + link;
 
+        /* low: with grip beyond the real, a car would roll over in a bend. So it then leans and pitches as if its weight sat lower, by as much as the grip is raised */
         /* Hub moves on its own mass. Hanging at the end of its travel, as in a jump, it hangs from the body: the spring can't push the two apart any more */
         let cdd = (Fz * n2 + Ftx * fz + Fty * lz - up) / s.unsprung - G * R[8] - this.azb; if (q.c <= -0.11 && cdd < 0) { up += cdd * s.unsprung; cdd = 0; }
         Fx += ix; Fy += iy; Fzb += up;
-        Mx += q.y * up - rcz * iy; My += rcz * ix - q.x * up; Mz += rcx * iy - rcy * ix + mz;
+        Mx += q.y * up - rcz * low * iy; My += rcz * low * ix - q.x * up; Mz += rcx * iy - rcy * ix + mz;
         q.cv += clamp(cdd, -4000, 4000) * dt; q.c += q.cv * dt;
         if (q.c < -0.11) { q.c = -0.11; if (q.cv < 0) q.cv = 0; }
         if (q.c > s.travel + 0.05) { q.c = s.travel + 0.05; if (q.cv > 0) q.cv = 0; }

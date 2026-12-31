@@ -46,6 +46,23 @@ jobs:
         run: node test/icons.js
       - name: Goes on with an endless drive after the page was closed
         run: node test/resume.js
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: pictures
+          path: shots/
+          if-no-files-found: ignore
+  world:
+    name: World in a browser
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+      - run: npm install --no-audit --no-fund
+      - run: npx playwright install --with-deps chromium
       - name: A fall into the sea
         run: node test/sea.js
       - name: Trees break and rocks hold
@@ -55,6 +72,6 @@ jobs:
       - uses: actions/upload-artifact@v7
         if: always()
         with:
-          name: pictures
+          name: pictures-world
           path: shots/
           if-no-files-found: ignore
