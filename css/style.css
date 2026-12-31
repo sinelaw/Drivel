@@ -135,3 +135,8 @@ body.menu #result{display:none}#result{position:fixed;left:50%;top:50%;transform
 /* phones: the whole mode tab fits above the start button, so the levels stand in one line, bars beside names */
 @media(max-width:640px) and (orientation:portrait),(max-height:520px){#drives #levels{margin-top:var(--space-1);padding-top:var(--space-3)}#levels>span{display:none}#levels b{display:flex;align-items:center;justify-content:center;gap:6px}#levels .bars{width:22px;height:22px;margin:0}}
 @media(max-width:640px) and (orientation:portrait){#menu{height:min(100%,max(68%,480px))}}
+/* how to put the game on an iPhone's home screen: over the view, clear of the menu */
+#install{position:fixed;z-index:3;top:calc(12px + var(--st));right:calc(12px + var(--sr));width:min(380px,calc(100vw - 24px));display:flex;align-items:flex-start;gap:var(--space-3);padding:var(--space-4) 52px var(--space-4) var(--space-4)}body:not(.menu) #install{display:none}
+#install img{flex:none;border-radius:12px}#install p{margin:0;line-height:1.5}#install b{display:block;font:400 21px/1.2 var(--font-title);margin-bottom:var(--space-1)}#install span{white-space:nowrap;font-weight:500}#install span .icon{width:20px;height:20px;margin-right:4px;vertical-align:-4px}
+#install button{position:absolute;right:4px;top:4px;width:44px;height:44px;min-height:0;display:grid;place-items:center;padding:0;border:0;background:none;color:var(--ivory);cursor:pointer}
+@media(orientation:landscape) and (max-width:860px){#install{width:min(380px,calc(100vw - 484px - var(--sl) - var(--sr)))}#install img{display:none}}

@@ -1,7 +1,7 @@
 /* Takes the pictures on the loading screen, art/hill-wide.webp and art/hill-tall.webp, with the game's own graphics: node tools/poster.js
    The autopilot drives a car flat out over a hilltop on the endless roads. It comes up the hill at more than 200 km/h, and from there on the physics alone moves it: at that speed it leaves the ground by itself.
    Just after that time stands still, and the game draws the moment several times larger than the picture needs, which smooths every edge.
-   It gives the same picture every time, as long as the game itself has not changed: the lightning bolts are kept as the numbers under dice.
+   It gives the same picture every time, but for a few stray pixels, as long as the game itself has not changed: the lightning bolts are kept as the numbers under dice.
    --try draws them small and fast, into shots/. Needs playwright. Afterwards run node tools/sizes.js */
 const { chromium } = require('playwright'), http = require('http'), fs = require('fs'), path = require('path'), root = path.join(__dirname, '..'), types = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css' }, small = process.argv.includes('--try');
 /* The hill. land: which endless roads, x, y: its top, runs: how far before it the car sets off, v: at how many m/s at first. from, to: how far past the top it may be in the picture, in metres, and high: how high every tyre has to be over the road, in centimetres */

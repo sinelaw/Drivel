@@ -5,6 +5,15 @@
 <title>Drivel driving simulator</title>
 <meta name="claude:search" content="A 3D car driving simulator in the browser, set in a pine forest under snowy mountains. Pick one of eight cars and one of four tracks: a forest circuit, a stunt park with jumps and loops, a wet drift course, and an endless road over mountain passes, sea cliffs, beaches and desert. Drive in clear, blustery, rainy, foggy, snowy or changing weather, or a thunderstorm with lightning. Realistic tyre, suspension, engine and aerodynamic physics, tyre telemetry, lap timing, autopilot, and keyboard, gamepad or touch controls. A racing sim in the spirit of TORCS.">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<link rel="manifest" href="app/manifest.json">
+<link rel="icon" href="app/icon-192.png">
+<link rel="apple-touch-icon" href="app/icon-apple.png">
+<meta name="theme-color" content="#16241e">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Drivel">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<script>/* Chrome's offer to install the game can come before the game has loaded: kept for js/install.js. Computers keep what their browser does by itself */
+addEventListener('beforeinstallprompt', e => { if (/Android/.test(navigator.userAgent)) { e.preventDefault(); window.installOffer = e; } });</script>
 <!-- the fonts must not hold up the first picture on a slow connection -->
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Jost:wght@300;400;500;600&family=Marcellus&display=swap" media="print" onload="this.media='all'">
 <link rel="stylesheet" href="css/tokens.css">
@@ -77,8 +86,9 @@
   js/field.js 5299 2492
   js/atlas.js 12591 4985
   js/pointer.js 5033 2350
-  js/icons.js 3332 1614
+  js/icons.js 3585 1719
   js/menu.js 9800 3963
+  js/install.js 1928 1012
   js/main.js 91241 31672
 </script>
 <script>
@@ -129,7 +139,7 @@
   }).catch(e => { clearInterval(beat); $('lsize').textContent = 'The game could not load'; $('lnote').textContent = e.message; $('lagain').hidden = false; });
 })();
 </script>
-<p id="version" data-id="2cbb291">31 Dec 2026, 2cbb291</p>
+<p id="version" data-id="c445376">31 Dec 2026, c445376</p>
 <script>
 /* Asks the server which version is the newest, at the start and whenever the player comes back to the page: a browser can go on with an old page for a while */
 (() => {
@@ -221,6 +231,7 @@
     <dl id="kkeys"><dt>W A S D or arrows</dt><dd>Drive. Tap to steer a little, hold to turn hard. Hold brake when stopped to reverse</dd><dt>Space</dt><dd>Handbrake</dd><dt>Q, E</dt><dd>Shift down, up (manual gears)</dd><dt>Click on the view</dt><dd>What is there, and directions to it</dd><dt>M, or click on the map</dt><dd>A large map. Click a place on it for directions or to be dropped there</dd><dt>C</dt><dd>Camera: chase, driver, bonnet, trackside</dd><dt>T</dt><dd>Tyre telemetry</dd><dt>L</dt><dd>Suggested line</dd><dt>O</dt><dd>Autopilot</dd><dt>Comma, full stop</dt><dd>Autopilot slower, faster. The red part is too fast for the bends</dd><dt>R</dt><dd>Reset: back to the road</dd><dt>Backspace</dt><dd>In a race, turns back time by 2 seconds. Hold it to go farther</dd><dt>P or Esc</dt><dd>Pause. From there you can also leave a race</dd><dt>Brake + throttle at a stop</dt><dd>Launch control: release the brake to go</dd><dt>Gamepad</dt><dd>Left stick, triggers, bumpers to shift, left face button to rewind a race</dd></dl>
   </details>
 </main>
+<aside id="install" class="card" aria-labelledby="ititle" hidden><img src="app/icon-192.png" alt="" width="52" height="52"><p><b id="ititle">Play full screen</b>Tap <span data-icon="share">Share</span>, in the toolbar or under •••, then <span data-icon="add">Add to Home Screen</span></p><button id="ino" data-icon="close" aria-label="Not now"></button></aside>
 <p id="leaving" role="status" hidden>Press back again to leave the game</p>
 </body>
 </html>
