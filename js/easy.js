@@ -29,5 +29,5 @@
       return hit;
     }
   }
-  Easy.GRIP = 1.5; Easy.GAP = GAP; Easy.LANE = LANE; root.Easy = Easy; if (typeof module !== 'undefined') module.exports = Easy;
+  Easy.GRIP = 2.2; Easy.GAP = GAP; Easy.LANE = LANE; root.Easy = Easy; if (typeof module !== 'undefined') module.exports = Easy;
 })(typeof window !== 'undefined' ? window : globalThis);

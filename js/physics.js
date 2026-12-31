@@ -225,7 +225,7 @@
 
       let Fx = 0, Fy = 0, Fzb = 0, Mx = 0, My = 0, Mz = 0, stq = 0;
       const arbF = s.arbF * (w[0].c - w[1].c), arbR = s.arbR * (w[2].c - w[3].c);
-      const wet = this.grip, extra = this.extra, low = 1 / extra, film = this.film, sea = this.sea, shove = this.righting, things = this.things;
+      const wet = this.grip, extra = this.extra, low = extra ** -1.3, film = this.film, sea = this.sea, shove = this.righting, things = this.things;
 
       for (let i = 0; i < 4; i++) {
         const q = w[i], g = q.g, zh = q.hub + q.c;
@@ -294,7 +294,7 @@
         const link = -q.side * iy * q.rc / abs(q.y) - (i < 2 ? 1 : -1) * ix * s.anti;
         let up = Fs + link;
 
-        /* low: with grip beyond the real, a car would roll over in a bend. So it then leans and pitches as if its weight sat lower, by as much as the grip is raised */
+        /* low: with grip beyond the real, a car would roll over in a bend. So it then leans and pitches as if its weight sat lower, by a little more than the grip is raised, so that the softest cars keep their inner wheels down too */
         /* Hub moves on its own mass. Hanging at the end of its travel, as in a jump, it hangs from the body: the spring can't push the two apart any more */
         let cdd = (Fz * n2 + Ftx * fz + Fty * lz - up) / s.unsprung - G * R[8] - this.azb; if (q.c <= -0.11 && cdd < 0) { up += cdd * s.unsprung; cdd = 0; }
         Fx += ix; Fy += iy; Fzb += up;
