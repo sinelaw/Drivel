@@ -130,6 +130,7 @@ body.menu #result{display:none}#result{position:fixed;left:50%;top:50%;transform
 .tabs .icon{display:block;width:22px;height:22px;margin-bottom:var(--space-1)}#weathers .icon{position:absolute;right:var(--space-3);top:10px}#drives b .icon{display:inline-block;width:22px;height:22px;margin-right:var(--space-2);vertical-align:-5px}#ktouch .icon{width:20px;height:20px;margin-right:6px;vertical-align:-5px}
 @media(min-width:900px) and (min-height:521px){.tabs button{display:grid;grid-template-columns:auto 1fr;column-gap:var(--space-3);align-content:center}.tabs .icon{grid-row:span 2;width:28px;height:28px;margin:0;align-self:center}}
 @media(max-width:400px){#weathers .icon{right:var(--space-2);top:7px;width:20px;height:20px}}
+#update{flex:none;min-height:46px;font-size:19px}
 /* which version this is, always in sight but never in the way */
 #version{position:fixed;left:calc(6px + var(--sl));bottom:1px;z-index:60;margin:0;font:400 11px/1.2 var(--font-text);color:var(--ivory);opacity:.6;text-shadow:0 0 3px #000;pointer-events:none;white-space:nowrap}
 /* phones: the whole mode tab fits above the start button, so the levels stand in one line, bars beside names */
