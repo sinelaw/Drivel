@@ -15,8 +15,8 @@
     }
     /* how far to the right of the middle the road round the big jump lies, 0 where there is none */
     shift(i, u = 0) { const ring = this.t.ring; return ring && ring.big && this.t.near[i] ? ring.aside(i + u) : 0; }
-    /* Where the field stands: not at loops */
-    stands(i) { const T = this.t; return !!T.endless || !T.rib[i] && !T.loops.some(q => i > q.a - 12 && i < q.b + 12); }
+    /* Where the field stands: not at loops. It takes over where the walls beside a loop's ends stop, flush with them, so that no car is already behind it */
+    stands(i) { const T = this.t; return !!T.endless || !T.rib[i] && !T.loops.some(q => i > q.a - 12 && i < q.b + 6); }
 
     /* The push of the field, every 2 ms like that of the walls. free: the directions lead over open land. Returns the hardest impact speed */
     field(free) {
