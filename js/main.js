@@ -274,8 +274,14 @@ function play(renderer) {
   const freeSteer = fingers($('tsteer'), on => {
     const el = $('tsteer'), first = !on.has(steerId); el.classList.toggle('on', on.size > 0); if (!on.size) { steerId = -1; touch.steer = 0; knob.style.transform = ''; knob.style.setProperty('--r', '0deg'); return; }
     const b = el.getBoundingClientRect(), half = b.width / 2, reach = min(half * 0.84, 84), id = first ? [...on.keys()][0] : steerId, finger = on.get(id); if (!finger) return; if (!first) origin += centre - b.left - half; centre = b.left + half; steerId = id; const x = finger.clientX - b.left - half; if (first) origin = clamp(x, -half * 0.3, half * 0.3);
-    const d = clamp((x - origin) / reach, -1, 1); touch.steer = -sign(d) * abs(d) ** 1.35; knob.style.transform = `translateX(${clamp(origin + d * reach, -half + 34, half - 34)}px)`; knob.style.setProperty('--r', `${d * 115}deg`);
+    const d = clamp((x - origin) / reach, -1, 1); touch.steer = -d; knob.style.transform = `translateX(${clamp(origin + d * reach, -half + 34, half - 34)}px)`; knob.style.setProperty('--r', `${d * 115}deg`);
   });
+  /* The ends of the rail turn red where the tyres would have no more grip at this moment. The knob gets a red ring when the thumb asks for more than they can give. */
+  let redL = 0, redR = 0, tooFar = false;
+  const showRoom = dt => {
+    const el = $('tsteer'), half = el.offsetWidth / 2, end = half - 34, reach = min(half * 0.84, 84), at = steerId < 0 ? 0 : origin, [l, r] = pilot ? [1, 1] : hands.room(car, dt), wide = (d, o) => d >= 1 ? 0 : max(0, Math.round(half - 8 - min(o + d * reach, end)));
+    const a = wide(l, -at), b = wide(r, at); if (a !== redL) el.style.setProperty('--left', `${redL = a}px`); if (b !== redR) el.style.setProperty('--right', `${redR = b}px`); const t = touch.steer, over = !pilot && (t > 0 ? t > l : -t > r); if (over !== tooFar) el.classList.toggle('past', tooFar = over);
+  };
   /* One slider for both pedals: above the middle is gas, below it is brake, with a narrow band between where the car coasts.
      Let go and it springs back to the middle. Two fingers can hold both ends at once, for launch control. */
   const freePedals = fingers($('tpedals'), on => {
@@ -292,7 +298,7 @@ function play(renderer) {
   const gamepad = () => { try { return navigator.getGamepads().find(g => !!g && g.connected); } catch (e) { return null; } };
   function controls(dt) {
     const k = (...c) => c.some(x => keys.has(x)), i = car.in; let st = (k('KeyA', 'ArrowLeft') ? 1 : 0) - (k('KeyD', 'ArrowRight') ? 1 : 0), gas = k('KeyW', 'ArrowUp') ? 1 : 0, br = k('KeyS', 'ArrowDown') ? 1 : 0, hb = max(k('Space') ? 1 : 0, touch.hand), analog = false; fresh.clear(); for (const c of lifted) keys.delete(c); lifted.clear();
-    if (touch.steer) { st = touch.steer; analog = true; } gas = max(gas, touch.gas); br = max(br, touch.brake);
+    if (touch.steer) { st = Hands.thumb(car, touch.steer); analog = true; } gas = max(gas, touch.gas); br = max(br, touch.brake);
     const gp = gamepad();
     if (gp) { const x = gp.axes[0] || 0, b = n => gp.buttons[n]?.value || 0; if (abs(x) > 0.06) { st = -sign(x) * ((abs(x) - 0.06) / 0.94) ** 1.6; analog = true; } gas = max(gas, b(7)); br = max(br, b(6)); hb = max(hb, b(0)); const press = (n, f) => { if (b(n) <= 0.5) held.delete(n); else if (!held.has(n)) { held.add(n); f(); } }; press(4, () => man(-1)); press(5, () => man(1)); press(3, nextCamera); press(2, rewind); press(1, () => reset(false)); }
     if (opt.black && body.out > 0) { if (!pilot) i.throttle = i.brake = i.steer = i.handbrake = 0; return; }      // nobody is holding the controls
@@ -482,7 +488,7 @@ function play(renderer) {
     const S = sound, sea = dive, crowd = people;
     if (T.endless && world.recentre(car.p)) camInit = camInit && opt.cam !== 3;
     if (mode === 'drive') { advance(dt); if (winding) world.ruins(); else effects(dt); } pose(); cameraTick(dt); if (mode !== 'drive') { pictures.tick(dt, orbit); climate.tick(dt, car.p); } skyTick(dt); if (sea) sink(sea, dt);
-    if (mode === 'drive') { if (pilot && touch.ui) ghost(); if (led()) leadOn(dt); else if (world.line.visible) { driver.find(true); world.paintLine(driver.m, driver.v, car.speed); } if (!touch.ui) { gauges(); sight(dt); } else { beat = !beat; if (beat) gauges(); else sight(dt * 2); } showWay(dt); if (msgT > 0 && (msgT -= dt) <= 0) $('msg').classList.remove('on'); if (S) S.update(car, dt, opt.sound, opt.black ? body.loss : 0, opt.cam === 1, sea ? sea.under : 0); if (S && views.length && opt.sound) { camera.getWorldDirection(ahead); S.others(views.map(o => ({ car: o.car, d: o.d, x: clamp(((o.at.z - camera.position.z) * ahead.x - (o.at.x - camera.position.x) * ahead.z) / (o.d + 1) , -1, 1) })).sort((a, b) => a.d - b.d), low ? 1 : 2); } if (S) { const R = roar || new Sky.Voices(S); roar = R; R.update(climate, world.sky, car.speed, opt.cam === 1); } }
+    if (mode === 'drive') { if (pilot && touch.ui) ghost(); if (led()) leadOn(dt); else if (world.line.visible) { driver.find(true); world.paintLine(driver.m, driver.v, car.speed); } if (!touch.ui) { gauges(); sight(dt); } else { beat = !beat; if (beat) gauges(); else { sight(dt * 2); showRoom(dt * 2); } } showWay(dt); if (msgT > 0 && (msgT -= dt) <= 0) $('msg').classList.remove('on'); if (S) S.update(car, dt, opt.sound, opt.black ? body.loss : 0, opt.cam === 1, sea ? sea.under : 0); if (S && views.length && opt.sound) { camera.getWorldDirection(ahead); S.others(views.map(o => ({ car: o.car, d: o.d, x: clamp(((o.at.z - camera.position.z) * ahead.x - (o.at.x - camera.position.x) * ahead.z) / (o.d + 1) , -1, 1) })).sort((a, b) => a.d - b.d), low ? 1 : 2); } if (S) { const R = roar || new Sky.Voices(S); roar = R; R.update(climate, world.sky, car.speed, opt.cam === 1); } }
     wall.tick(T, easy, car, mode === 'drive' && helps && easy.on, dt); world.tick(camera.position, dt, footprint()); if (crowd) crowd.tick(camera, v3of(car.p), dt); const inner = model.room, room = model.group.visible && inner && inner.group.visible ? inner : null; if (room) { model.group.updateMatrixWorld(true); room.light(renderer, model.group, world.sky.dir || Nature.SUN); Interior.live(room, car, opt.mph, dt); if (mirrors.of !== room.group) mirrors.fit(room); }
     glare.draw(scene, camera, world.sky); if (room) mirrors.draw(scene, model.group, camera, unseen, level);
   }
