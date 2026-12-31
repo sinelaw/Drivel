@@ -265,12 +265,15 @@ class Car:
             g = np.concatenate([g for g, _, _ in s.pane]); return dict(p=b(np.round(g[:, :3] * 5000), '<i2'), n=b(np.round(g[:, 3:6] * 127), 'i1'), w=b(np.round(g[:, 6:9] * 1000), 'i1'), k=b(np.concatenate([np.full(len(g), k) for g, _, k in s.pane]), 'u1'), i=b(np.concatenate(I2), '<u2'))
         out = dict(L=s.L, over=s.over, p=b(np.round(P * 5000), '<i2'), n=b(np.round(N * 127), 'i1'), w=b(np.round(W * 1000), 'i1'), i=b(I, '<u2'), trim=tr(s.trim), one=tr(s.one), pane=panes(), art=art, **s.meta()); print(s.id, 'panes', sum(len(j) for _, j, _ in s.pane), 'verts', len(P), 'tris', len(I), 'trim tris', sum(len(i) for t in T for i in t.I), 'KB', len(json.dumps(out)) // 1024, flush=True); return out
     belt = .90; cut = .55; floor = .16; view = None; plate = None; well = None; exhaust = []; cock = 0
-    def meta(s): return dict(arch=[s.RF, s.RR], fb=s.frontbox, rb=s.rearbox, open=s.open, floor=s.floor, view=s.view, plate=s.plate_at(), exhaust=s.exhaust, cock=s.cock, cut=s.cut, **({'well': s.well} if s.well else {}), **({'round': s.round} if s.round else {}))
+    def meta(s): return dict(arch=[s.RF, s.RR], fb=s.frontbox, rb=s.rearbox, open=s.open, floor=s.floor, view=s.view, plate=s.plate_at(), exhaust=s.exhaust, cock=s.cock, cut=s.cut, **({'well': s.well} if s.well else {}), **({'round': s.round} if s.round else {}), ends=s.ends)
     def plate_at(s):
         y, z = np.meshgrid(np.linspace(0, .235, 7), s.plate[1] + np.linspace(-.06, .06, 5)); return [round(float(s.R(y, z).max()) + .007, 4), s.plate[1], 0]
     def lips(s, r=.010, inset=.004, col=(255, 255, 255), kind=6):
-        """rolled edge round each wheel opening"""
+        """the edge of each wheel opening: the sheet folded inwards, r wide where it turns. ends: how far below the axle's height each opening goes on, in radians, for the lining behind it"""
+        s.ends = []
         for dw, R, H in ((s.dF, s.RF, s.HF), (s.dR, s.RR, s.HR)):
-            a = np.linspace(-.45, np.pi + .45, 40); d = dw - np.cos(a) * R; z = H + np.sin(a) * R; k = z > s.B(d, .8) + .012; d, z = d[k], z[k]; y = np.full(len(d), s.beside)
+            a = np.linspace(-.60, np.pi + .60, 64); d = dw - np.cos(a) * R; z = H + np.sin(a) * R; k = z > s.B(d, .8) + .016; a, d, z = a[k], d[k], z[k]; y = np.full(len(d), s.beside)
             for _ in range(60): y = y - np.maximum(s.field(d + 0, y, z) * .8, 0)
-            s.trim.tube(np.c_[d, y - inset, z], r, col, kind, 6, up=(0, 1, 0))
+            k = y > np.median(y) - .12; a, d, z, y = a[k], d[k], z[k], y[k]; s.ends.append(round(float(-min(a[0], np.pi - a[-1])), 3)); n = np.c_[-np.cos(a), 0 * a, np.sin(a)]; p = np.c_[d, y, z]; G = []
+            for out, up in ((.75 * r, -.002), (.5 * r, .0012), (.1 * r, .0022), (-.25 * r, .0008), (-.42 * r, -.0030), (-.48 * r, -.012), (-.48 * r, -.030)): G.append(p + n * out + [0, up - inset * 0, 0])
+            G = np.array(G); s.trim.grid(G, col, kind, flip=np.cross(G[2, 8] - G[1, 8], G[2, 9] - G[2, 8])[1] < 0)
