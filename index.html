@@ -34,17 +34,18 @@
   js/easy.js 3455 1627
   js/smooth.js 2433 1100
   js/airdrop.js 2616 1274
-  js/wear.js 21426 8520
+  js/blur.js 12316 5043
+  js/wear.js 22162 8887
   js/contact.js 8496 3408
   js/rivals.js 19119 7279
   js/race.js 6110 2595
   js/rewind.js 8512 3553
   js/course.js 6549 2773
-  js/nature.js 33085 13242
+  js/nature.js 33291 13332
   js/grounddata.js 3284163 2473846
   js/stone.js 5748 2618
   js/smash.js 24698 9404
-  js/ground.js 37108 14025
+  js/ground.js 37651 14271
   js/forest.js 63351 23094
   js/thunder.js 9241 4044
   js/weather.js 17090 6697
@@ -74,8 +75,8 @@
   js/atlas.js 12591 4985
   js/pointer.js 5033 2350
   js/icons.js 3332 1614
-  js/menu.js 9800 3963
-  js/main.js 91241 31672
+  js/menu.js 9878 3979
+  js/main.js 91528 31779
 </script>
 <script>
 /* Fetches the game's files, shows how much has really arrived, and picks up where it stopped when the connection drops. */
@@ -125,7 +126,7 @@
   }).catch(e => { clearInterval(beat); $('lsize').textContent = 'The game could not load'; $('lnote').textContent = e.message; $('lagain').hidden = false; });
 })();
 </script>
-<p id="version" data-id="cd37d65">31 Dec 2026, cd37d65</p>
+<p id="version" data-id="7801159">31 Dec 2026, 7801159</p>
 <script>
 /* Asks the server which version is the newest, at the start and whenever the player comes back to the page: a browser can go on with an old page for a while */
 (() => {
@@ -198,6 +199,7 @@
     <label class="switch">Miles per hour<input type="checkbox" id="omph"></label>
     <label class="switch">Driver blackout<input type="checkbox" id="oblack" checked></label>
     <label class="switch">Glare, mist and grass<input type="checkbox" id="ofx" checked></label>
+    <label class="switch">Motion blur<input type="checkbox" id="oblur" checked></label>
   </fieldset>
   <fieldset id="gfx" data-in="setup"><legend>Graphics</legend>
     <label class="plate"><input type="radio" name="gfx" id="gfx-auto" value="auto"><b>Auto</b></label><label class="plate"><input type="radio" name="gfx" id="gfx-high" value="high"><b>High</b></label><label class="plate"><input type="radio" name="gfx" id="gfx-medium" value="medium"><b>Medium</b></label><label class="plate"><input type="radio" name="gfx" id="gfx-low" value="low"><b>Low</b></label>

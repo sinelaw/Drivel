@@ -168,8 +168,8 @@
      On the way to the page: shrink the frame, spread the bright parts, and streak light away from the sun. Trees and hills block it because they are in the frame. */
   class Glare {
     bufs /*: { w: Number, h: Number, frame: RenderTarget, pick: RenderTarget, across: RenderTarget, glow: RenderTarget, rays: RenderTarget } | Null */ = null;
-    constructor(renderer /*: Renderer */) {
-      this.r = renderer; this.on = true; const cam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1), page = new THREE.PlaneGeometry(2, 2); this.v = new THREE.Vector3(); this.sz = new THREE.Vector2();
+    constructor(renderer /*: Renderer */, low = false) {
+      this.r = renderer; this.on = true; this.motion = new Blur(renderer); const TAPS = Blur.SEEN(low ? 10 : 14), cam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1), page = new THREE.PlaneGeometry(2, 2); this.v = new THREE.Vector3(); this.sz = new THREE.Vector2();
       const none = () => { let value /*: Texture | Null */ = null; return { value }; };
       /* one step: draws the picture src into dst, or onto the page. U holds what the step needs besides the picture and one step of p across it */
       const VS = 'varying vec2 u;void main(){u=uv;gl_Position=vec4(position.xy,0.,1.);}', mk = (vs, fs, U, solid) => {
@@ -183,22 +183,22 @@
       this.pick = mk(VS, 'uniform vec2 p;uniform vec4 sun;void main(){vec3 c=(texture2D(t,u+p).rgb+texture2D(t,u-p).rgb+texture2D(t,u+vec2(p.x,-p.y)).rgb+texture2D(t,u+vec2(-p.x,p.y)).rgb)*.25;float l=dot(c,vec3(.3,.5,.2));vec2 d=(u-sun.xy)*vec2(sun.w,1.);gl_FragColor=vec4(c*smoothstep(.80,1.,l),smoothstep(.60,.96,l)*exp(-dot(d,d)*5.));}', { sun: this.sun }, false);
       this.blur = mk(VS, 'uniform vec2 p;void main(){vec4 c=texture2D(t,u)*.20;c+=(texture2D(t,u+p*1.4)+texture2D(t,u-p*1.4))*.17;c+=(texture2D(t,u+p*3.3)+texture2D(t,u-p*3.3))*.12;c+=(texture2D(t,u+p*5.6)+texture2D(t,u-p*5.6))*.07;c+=(texture2D(t,u+p*9.)+texture2D(t,u-p*9.))*.04;gl_FragColor=c;}', {}, false);
       this.rays = mk(VS, 'uniform vec4 sun;void main(){vec2 d=(sun.xy-u)*.058,q=u+d*fract(sin(dot(gl_FragCoord.xy,vec2(12.99,78.23)))*43758.5);float s=0.,w=1.;for(int i=0;i<16;i++){s+=texture2D(t,q).a*w;w*=.94;q+=d;}gl_FragColor=vec4(s/11.);}', { sun: this.sun }, false);
-      this.mix = mk('varying vec2 u;varying float vis;uniform sampler2D k;uniform vec4 sun;void main(){u=uv;vis=0.;for(int i=0;i<9;i++){vec2 o=vec2(mod(float(i),3.)-1.,floor(float(i)/3.)-1.)*.006;vis+=texture2D(k,sun.xy+o/vec2(sun.w,1.)).a;}vis=smoothstep(.15,.9,vis/9.);gl_Position=vec4(position.xy,0.,1.);}', BEND + TOUCH + `uniform sampler2D b,f;uniform vec4 sun;varying float vis;float ring(vec2 q,float r,float w){return smoothstep(w,0.,abs(length(q)-r));}
+      this.mix = mk('varying vec2 u;varying float vis;uniform sampler2D k;uniform vec4 sun;void main(){u=uv;vis=0.;for(int i=0;i<9;i++){vec2 o=vec2(mod(float(i),3.)-1.,floor(float(i)/3.)-1.)*.006;vis+=texture2D(k,sun.xy+o/vec2(sun.w,1.)).a;}vis=smoothstep(.15,.9,vis/9.);gl_Position=vec4(position.xy,0.,1.);}', BEND + TOUCH + TAPS + `uniform sampler2D b,f;uniform vec4 sun;varying float vis;float ring(vec2 q,float r,float w){return smoothstep(w,0.,abs(length(q)-r));}
         void main(){ vec2 e=bend(u),A=vec2(sun.w,1.),d=(u-sun.xy)*A,c=(vec2(.5)-sun.xy)*A,g; float l=length(d); vec3 o=texture2D(t,e).rgb*.62+vec3(1.,.72,.42)*texture2D(b,u).r*.80*sun.z; float v=vis*sun.z;
           o+=v*(vec3(1.,.70,.40)*exp(-l*5.5)*.42+vec3(1.,.85,.65)*exp(-l*l*180.)*.5+vec3(1.,.6,.3)*exp(-abs(d.y)*70.)*exp(-abs(d.x)*3.)*.16+vec3(.55,.30,.16)*ring(d,.34,.05)*.10);
-          g=d-c*1.35;o+=v*vec3(.10,.22,.16)*smoothstep(.055,.045,length(g))*.30; g=d-c*1.75;o+=v*vec3(.28,.14,.07)*smoothstep(.105,.085,length(g))*.22; g=d-c*2.3;o+=v*vec3(.10,.12,.28)*ring(g,.13,.035)*.35; o=clamp(o,0.,1.); gl_FragColor=vec4(finish(o+texture2D(f,e).rgb*(1.-o)),1.); }`, { lens: this.lens, b: none(), f: none(), k: none(), sun: this.sun }, true);
-      this.copy = mk(VS, BEND + TOUCH + 'void main(){gl_FragColor=vec4(finish(texture2D(t,bend(u)).rgb),1.);}', { lens: this.lens }, true); this.old = new THREE.Color(); this.haze = new THREE.Color(); this.dir = new THREE.Vector3();
+          g=d-c*1.35;o+=v*vec3(.10,.22,.16)*smoothstep(.055,.045,length(g))*.30; g=d-c*1.75;o+=v*vec3(.28,.14,.07)*smoothstep(.105,.085,length(g))*.22; g=d-c*2.3;o+=v*vec3(.10,.12,.28)*ring(g,.13,.035)*.35; o=clamp(o,0.,1.); gl_FragColor=vec4(finish(o+seen(f,e)*(1.-o)),1.); }`, { ...Blur.U, lens: this.lens, b: none(), f: none(), k: none(), sun: this.sun }, true);
+      this.copy = mk(VS, BEND + TOUCH + TAPS + 'void main(){gl_FragColor=vec4(finish(seen(t,bend(u))),1.);}', { ...Blur.U, lens: this.lens }, true); this.old = new THREE.Color(); this.haze = new THREE.Color(); this.dir = new THREE.Vector3();
     }
     /* the buffers, made anew when the page changes its size */
     size() {
       const s = this.r.getDrawingBufferSize(this.sz), w = s.x, h = s.y, B = this.bufs; if (B && B.w === w && B.h === h) return B; if (B) for (const b of [B.frame, B.pick, B.across, B.glow, B.rays]) b.dispose();
-      const frame = new THREE.WebGLRenderTarget(w, h, { samples: 4, colorSpace: THREE.SRGBColorSpace }); frame.isXRRenderTarget = true; frame.texture.internalFormat = 'RGBA8';   // the flag makes three.js tone map into it as it does for the page
+      const frame = new THREE.WebGLRenderTarget(w, h, { samples: 4, colorSpace: THREE.SRGBColorSpace }); frame.isXRRenderTarget = true; frame.texture.internalFormat = 'RGBA8'; frame.depthTexture = new THREE.DepthTexture(w, h, THREE.UnsignedIntType);   // the flag makes three.js tone map into it as it does for the page
       const t = n => new THREE.WebGLRenderTarget(max(2, w / n | 0), max(2, h / n | 0), { depthBuffer: false }), N = { w, h, frame, pick: t(4), across: t(8), glow: t(8), rays: t(8) }; this.bufs = N; return N;
     }
     draw(scene, camera, sky) {
       const r = this.r, alpha = r.getClearAlpha(), look = camera.getWorldDirection(this.dir), k = max(0, SUN.dot(look)), B = this.size(), { w, h } = B; this.lens.value.w = w / h;
       r.getClearColor(this.old); this.haze.setRGB(lerp(0.60, 0.84, k), lerp(0.66, 0.80, k), lerp(0.74, 0.75, k)); const air = sky.haze; if (air) this.haze.lerp(air, sky.mixH);
-      r.setClearColor(this.haze, 1); r.setRenderTarget(B.frame); r.render(scene, camera); r.setRenderTarget(null); r.setClearColor(this.old, alpha);
+      r.setClearColor(this.haze, 1); r.setRenderTarget(B.frame); r.render(scene, camera); this.motion.end(B.frame, camera); r.setRenderTarget(null); r.setClearColor(this.old, alpha);
       if (!this.on) { this.copy.run(B.frame.texture, null, 0, 0); return; }
       const v = this.v.copy(SUN).multiplyScalar(1000).add(camera.position).project(camera), front = SUN.dot(look) > 0.05, x = v.x / 2 + 0.5, y = v.y / 2 + 0.5, off = max(abs(v.x), abs(v.y)), S = this.sun.value; S.set(x, y, front ? (1 - smooth(1.0, 1.7, off)) * sky.rays : 0, w / h);
       const ac = r.autoClear; r.autoClear = false; this.pick.run(B.frame.texture, B.pick, 1 / w, 1 / h); this.blur.run(B.pick.texture, B.across, 4 / w * 1.6, 0); this.blur.run(B.across.texture, B.glow, 0, 4 / h * 1.6); if (S.z > 0) this.rays.run(B.pick.texture, B.rays, 0, 0);

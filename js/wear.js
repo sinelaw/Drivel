@@ -135,10 +135,13 @@
   /* Asphalt is never one even grey: blotches a hand to a few metres across, faint on a well-kept circuit and strong on an old road */
   function mottle(mat, amount, noi /*: { value: Texture | Null } */, low) {
     mat.onBeforeCompile = sh => {
-      Object.assign(sh.uniforms, { grit: { value: gravel(low) }, noi }); sh.vertexShader = 'attribute vec2 edge;varying vec2 vE;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvE=edge;');
-      sh.fragmentShader = 'uniform sampler2D grit,noi;varying vec2 vE;vec4 gr;float worn;\n' + sh.fragmentShader.replace('#include <map_fragment>', `#include <map_fragment>
+      Object.assign(sh.uniforms, { grit: { value: gravel(low) }, noi, drift: Blur.DRIFT }); sh.vertexShader = 'attribute vec2 edge;varying vec2 vE;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvE=edge;');
+      sh.fragmentShader = `uniform vec4 drift;vec2 dU,dA,dB;vec4 drag(sampler2D t,vec2 p,float k){ if(dU==vec2(0.))return texture2D(t,p*k); vec4 c=vec4(0.); for(int i=0;i<${low ? 6 : 10};i++)c+=textureGrad(t,(p+dU*((float(i)+.5)/${low ? 6 : 10}.-.5))*k,dA*k,dB*k); return c/${low ? 6 : 10}.; }\n` + 'uniform sampler2D grit,noi;varying vec2 vE;vec4 gr;float worn;\n' + sh.fragmentShader.replace('#include <map_fragment>', `
+      /* how far the road moved under this pixel while the light was gathered, as a step across its pictures: see blur.js */
+      { dA=dFdx(vMapUv); dB=dFdy(vMapUv); dU=vec2(0.); vec3 a=dFdx(vRel),b=dFdy(vRel); float D=length(vRel); if(D<drift.w){ float aa=dot(a,a),bb=dot(b,b),ab=dot(a,b),p=dot(a,drift.xyz),q=dot(b,drift.xyz),n=aa*bb-ab*ab; if(n>0.)dU=(dA*(p*bb-q*ab)+dB*(q*aa-p*ab))/n*(1.-smoothstep(drift.w*.6,drift.w,D)); } }
+      diffuseColor*=drag(map,vMapUv,1.);
       { float a = texture2D(map, vMapUv * .041 + .37).g, b = texture2D(map, vMapUv * .0093 + .11).g; diffuseColor.rgb *= 1. + ${amount.toFixed(3)} * ((a - .57) * 1.6 + (b - .57) * 2.4);
-        gr = texture2D(grit, vMapUv * ${(3.4 / GRIT).toFixed(3)}); diffuseColor.rgb *= .62 + .76 * gr.b; worn = 1. - smoothstep(.09, .19, vColor.g); }`)
+        gr = drag(grit, vMapUv, ${(3.4 / GRIT).toFixed(3)}); diffuseColor.rgb *= .62 + .76 * gr.b; worn = 1. - smoothstep(.09, .19, vColor.g); }`)
         .replace('#include <color_fragment>', `#include <color_fragment>
       { float e = 10. - vE.x; vec2 gx = dFdx(vMapUv), gy = dFdy(vMapUv); if (e < 1.2) { vec4 n = textureGrad(noi, vMapUv * 1.4, gx * 1.4, gy * 1.4), m = textureGrad(noi, vMapUv * .23, gx * .23, gy * .23); float k = smoothstep(.34, -.10, e - (n.r - .5) * .34 - (m.g - .5) * .62 - (gr.b - .5) * .30) + .34 * smoothstep(1.2, 0., e) * smoothstep(.40, .75, n.b);
         diffuseColor.rgb = mix(diffuseColor.rgb, mix(vec3(.25, .22, .17), vec3(.48, .31, .16), vE.y) * (.45 + 1.1 * gr.b), min(k, 1.) * .92); worn *= 1. - min(k, 1.); } }`)
