@@ -40,7 +40,7 @@
     const skyMat = new THREE.ShaderMaterial({ side: THREE.BackSide, depthWrite: false, uniforms: { ...Nature.AIRU, wet: { value: 0 }, lo: { value: 0 }, band: { value: 3.4 }, shaft: { value: 0 }, zen: { value: new THREE.Vector3() }, cloudD: { value: new THREE.Vector3() }, cloudL: { value: new THREE.Vector3() } }, vertexShader: 'varying vec3 d;void main(){d=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}', fragmentShader: Nature.SKY });
     const box = new THREE.Mesh(new THREE.SphereGeometry(50, 32, 24), skyMat), sky = new THREE.Scene(); sky.add(box);
     const cube = new THREE.WebGLCubeRenderTarget(low ? 512 : 1024, { type: THREE.HalfFloatType }), cc = new THREE.CubeCamera(0.1, 100, cube), pm = new THREE.PMREMGenerator(renderer);
-    const noiseT = Nature.noise(), dome = Sky.dome(scene, noiseT);
+    const noiseT = Nature.noise(), dome = Sky.dome(renderer, scene, noiseT, low);
     const sunL = new THREE.DirectionalLight(0xffe2b8, 3.4), hemi = new THREE.HemisphereLight(0xc9d2e2, 0x7a6f4c, 0.55); scene.add(sunL, sunL.target, hemi);
     sunL.castShadow = true; sunL.shadow.mapSize.set(low ? 1536 : 2048, low ? 1152 : 2048); Sky.shade(sunL);
     const fog = new THREE.Fog(0xffffff, 1, 0); scene.fog = fog;   // read by the haze in nature.js
