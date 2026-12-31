@@ -225,7 +225,7 @@
         let near = 1e9, e = 0, nx = 0, ny = 0, m = (i - 3 + N) % N, ax = T.x[m] - T.ty[m] * q * W[m], ay = T.y[m] + T.tx[m] * q * W[m];
         for (let k = 0; k < 7; k++) {
           m = (m + 1) % N; const bx = T.x[m] - T.ty[m] * q * W[m], by = T.y[m] + T.tx[m] * q * W[m], sx = bx - ax, sy = by - ay, len = hypot(sx, sy); if (len < 0.01) continue;
-          const u = clamp(((x - ax) * sx + (y - ay) * sy) / (len * len), 0, 1), far = hypot(x - ax - sx * u, y - ay - sy * u); if (far < near) { near = far; nx = q * sy / len; ny = -q * sx / len; e = -(x - ax) * nx - (y - ay) * ny; } ax = bx; ay = by;
+          const u = clamp(((x - ax) * sx + (y - ay) * sy) / (len * len), 0, 1), far = hypot(x - ax - sx * u, y - ay - sy * u); if (far < near + 1e-6) { const vx = q * sy / len, vy = -q * sx / len, deep = -(x - ax) * vx - (y - ay) * vy; if (far < near - 1e-6 || deep < e) { nx = vx; ny = vy; e = deep; } near = min(near, far); } ax = bx; ay = by;      // nearest to a post where two stretches meet: through the wall only if behind both
         }
         if (e > 0) hit = max(hit, car.collide(c, nx, ny, e, 0));
       }
@@ -284,11 +284,13 @@
     const L = specs.map((q, k) => ({ v: q.v, from: q.from, shift: q.shift || 0, lean: q.lean || 0, turns: q.turns || 1, rb: q.rb || 26, rt: q.rt || 13, k, c: near(q.at), end: 0, out: 0 })), out = [], RB = [], loops = [], lerp = (a, b, u) => a + (b - a) * u, S = (a, b, v) => smooth(a, b, v);
     const dir = L.map(q => { const a = P[(q.c + N0 - 6) % N0], b = P[(q.c + 6) % N0], l = hypot(b[0] - a[0], b[1] - a[1]); return [(b[0] - a[0]) / l, (b[1] - a[1]) / l]; });
     const off = i => { let k = 0; while (k < L.length && i >= L[k].c) k++; const was = k ? L[k - 1].out : 0, end = k ? L[k - 1].end : -999, next = k < L.length ? L[k].from : 0; return k < L.length ? (was === next ? was : lerp(was, next, S(L[k].c - 80, L[k].c - 16, i))) : lerp(was, 0, S(end + 16, end + 80, i)); };
+    /* A loop never lets the car out quite in line with the road it joins. The road starts where the loop ends, in its direction, and eases over to its own line in the next EASE points: d metres to the side at first, turned by k */
+    const EASE = 24, ease = { from: 0, d: 0, k: 0, gap: 0 }, eased = i => { const s = (i - ease.from) * ds + ease.gap, u = s / (EASE * ds); return u >= 1 ? 0 : (1 - u) ** 2 * (ease.d * (1 + 2 * u) + ease.k * s); };
     const side = (i, o) => { const a = P[(i + N0 - 1) % N0], b = P[(i + 1) % N0], l = hypot(b[0] - a[0], b[1] - a[1]); return [P[i % N0][0] - (b[1] - a[1]) / l * o, P[i % N0][1] + (b[0] - a[0]) / l * o, P[i % N0][2]]; };
     const lay = pts => { const acc = [0]; for (let i = 1; i < pts.length; i++) acc.push(acc[i - 1] + hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1])); const n = round(acc[acc.length - 1] / ds); let j = 0; for (let i = 0; i < n; i++) { const s = i * acc[acc.length - 1] / n; while (j < acc.length - 2 && acc[j + 1] < s) j++; const u = (s - acc[j]) / (acc[j + 1] - acc[j]); out.push(pts[j].map((v, k) => lerp(v, pts[j + 1][k], u))); } };
     let run = [P[0]], from = 1;
     for (const q of L) {
-      for (let i = from; i < q.c; i++) run.push(side(i, off(i)));
+      for (let i = from; i < q.c; i++) run.push(side(i, off(i) + eased(i)));
       const t = dir[q.k], l = [-t[1], t[0]], b = P[q.c], P0 = [b[0] + l[0] * q.from, b[1] + l[1] * q.from, b[2]]; run.push(P0); lay(run);
       /* the shape: heading angle f against distance c round the barrel */
       const { rb, rt } = q, round1 = 2 * PI * q.turns, C = [[0, 0, 0, 0]]; { let f = 0, a = 0, z = 0, c = 0; const h = 0.002; while (f < round1) { const r = rt + (rb - rt) * ((1 + cos(f)) / 2) ** 2; a += cos(f) * h * r; z += sin(f) * h * r; c += h * r; f += h; C.push([c, f, a, z]); } }
@@ -303,8 +305,9 @@
       loops.push({ k: q.k, a: a0, b: a0 + n, v: q.v, fast: FASTLOOP, t, l, base: P0[2], ec, ea, lean: q.lean, turns: q.turns, shift: q.shift || (E[0] - P0[0]) * l[0] + (E[1] - P0[1]) * l[1], mid });
       const  fwd = (E[0] - b[0]) * t[0] + (E[1] - b[1]) * t[1]; run = [[E[0], E[1], P0[2]]]; from = q.c; while (((P[from % N0][0] - b[0]) * t[0] + (P[from % N0][1] - b[1]) * t[1]) < fwd + 1) from++;
       q.end = q.lean ? from : q.c; q.out = q.lean ? (E[0] - P[from % N0][0]) * l[0] + (E[1] - P[from % N0][1]) * l[1] : q.from + q.shift;      // how far to the side of the circuit it lets the car out
+      const A = side(from, q.out), B = side(from + 1, q.out), g = hypot(B[0] - A[0], B[1] - A[1]), hx = (B[0] - A[0]) / g, hy = (B[1] - A[1]) / g; ease.from = from; ease.gap = (A[0] - E[0]) * hx + (A[1] - E[1]) * hy; ease.d = (E[1] - A[1]) * hx - (E[0] - A[0]) * hy; ease.k = (hx * t[1] - hy * t[0]) / (hx * t[0] + hy * t[1]);
     }
-    for (let i = from; i < N0; i++) run.push(side(i, off(i))); run.push(P[0]); lay(run); return { P: out, RB, loops };
+    for (let i = from; i < N0; i++) run.push(side(i, off(i) + eased(i))); run.push(P[0]); lay(run); return { P: out, RB, loops };
   }
 
   /* The autopilot's pace runs from 0, a gentle outing, to 1, all the grip it dares to use, and on to TOP, where it takes bends faster than the tyres can hold and runs wide. Past WILD it crashes a good deal. On the endless road it normally tours at a half, on a circuit it races. */
