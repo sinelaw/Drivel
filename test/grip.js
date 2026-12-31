@@ -13,5 +13,5 @@ function drive(s, extra) {
   }
   return r;
 }
-for (const s of CARS) { const a = drive(s, 1), b = drive(s, Easy.GRIP), good = b.up > 0.95 && b.lift < 0.3 && b.side > a.side * 1.3; if (!good) bad++; console.log(good ? 'ok  ' : 'FAIL', s.id, `${a.side.toFixed(2)} g sideways as real, ${b.side.toFixed(2)} g with extra grip, two wheels up ${b.lift.toFixed(1)} s`); }
+for (const s of CARS) { const a = drive(s, 1), b = drive(s, Easy.GRIP), good = b.up > 0.95 && b.lift < 0.3 && b.side > a.side * 1.8; if (!good) bad++; console.log(good ? 'ok  ' : 'FAIL', s.id, `${a.side.toFixed(2)} g sideways as real, ${b.side.toFixed(2)} g with extra grip, two wheels up ${b.lift.toFixed(1)} s`); }
 console.log(bad ? bad + ' failed' : 'all passed'); process.exit(bad ? 1 : 0);
