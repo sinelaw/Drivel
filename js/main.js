@@ -274,7 +274,7 @@ function play(renderer) {
   const freeSteer = fingers($('tsteer'), on => {
     const el = $('tsteer'), first = !on.has(steerId); el.classList.toggle('on', on.size > 0); if (!on.size) { steerId = -1; touch.steer = 0; knob.style.transform = ''; knob.style.setProperty('--r', '0deg'); return; }
     const b = el.getBoundingClientRect(), half = b.width / 2, reach = min(half * 0.84, 84), id = first ? [...on.keys()][0] : steerId, finger = on.get(id); if (!finger) return; if (!first) origin += centre - b.left - half; centre = b.left + half; steerId = id; const x = finger.clientX - b.left - half; if (first) origin = clamp(x, -half * 0.3, half * 0.3);
-    const d = clamp((x - origin) / reach, -1, 1); touch.steer = -sign(d) * abs(d) ** 1.35; knob.style.transform = `translateX(${clamp(origin + d * reach, -half + 34, half - 34)}px)`; knob.style.setProperty('--r', `${d * 115}deg`);
+    const d = clamp((x - origin) / reach, -1, 1); touch.steer = -d; knob.style.transform = `translateX(${clamp(origin + d * reach, -half + 34, half - 34)}px)`; knob.style.setProperty('--r', `${d * 115}deg`);
   });
   /* One slider for both pedals: above the middle is gas, below it is brake, with a narrow band between where the car coasts.
      Let go and it springs back to the middle. Two fingers can hold both ends at once, for launch control. */
@@ -292,7 +292,7 @@ function play(renderer) {
   const gamepad = () => { try { return navigator.getGamepads().find(g => !!g && g.connected); } catch (e) { return null; } };
   function controls(dt) {
     const k = (...c) => c.some(x => keys.has(x)), i = car.in; let st = (k('KeyA', 'ArrowLeft') ? 1 : 0) - (k('KeyD', 'ArrowRight') ? 1 : 0), gas = k('KeyW', 'ArrowUp') ? 1 : 0, br = k('KeyS', 'ArrowDown') ? 1 : 0, hb = max(k('Space') ? 1 : 0, touch.hand), analog = false; fresh.clear(); for (const c of lifted) keys.delete(c); lifted.clear();
-    if (touch.steer) { st = touch.steer; analog = true; } gas = max(gas, touch.gas); br = max(br, touch.brake);
+    if (touch.steer) { st = Hands.thumb(car, touch.steer); analog = true; } gas = max(gas, touch.gas); br = max(br, touch.brake);
     const gp = gamepad();
     if (gp) { const x = gp.axes[0] || 0, b = n => gp.buttons[n]?.value || 0; if (abs(x) > 0.06) { st = -sign(x) * ((abs(x) - 0.06) / 0.94) ** 1.6; analog = true; } gas = max(gas, b(7)); br = max(br, b(6)); hb = max(hb, b(0)); const press = (n, f) => { if (b(n) <= 0.5) held.delete(n); else if (!held.has(n)) { held.add(n); f(); } }; press(4, () => man(-1)); press(5, () => man(1)); press(3, nextCamera); press(2, rewind); press(1, () => reset(false)); }
     if (opt.black && body.out > 0) { if (!pilot) i.throttle = i.brake = i.steer = i.handbrake = 0; return; }      // nobody is holding the controls
