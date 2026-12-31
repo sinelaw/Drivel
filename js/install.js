@@ -8,7 +8,7 @@
 
   /* A tap on a button that starts the drive waits for the answer, so that the car does not set off behind the window */
   document.addEventListener('click', e => {
-    const offer = window.installOffer, at = e.target; if (!offer || !e.isTrusted || !document.body.classList.contains('menu') || !(at instanceof Element) || !due()) return;
+    const offer = window.installOffer, at = e.target; if (!offer || !e.isTrusted || !document.body.classList.contains('menu') || !(at instanceof Element) || at.closest('#update') || !due()) return;
     const go = at.closest('#go button'); if (go) { e.preventDefault(); e.stopPropagation(); }
     window.installOffer = null; asked = true; const on = () => { if (go instanceof HTMLElement) go.click(); };
     offer.prompt().then(done).catch(() => { }).then(on);
