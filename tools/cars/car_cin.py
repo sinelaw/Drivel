@@ -14,7 +14,7 @@ class Body(Car):
     def S(s, d, z): return s.pl(d) - s.sec(z) + s.arch(d, z, (.016, .016), .09) - .007 * ss(.722, .708, z) * ss(.45, .8, d) * ss(2.75, 2.4, d)
     def T(s, d, y): y = np.abs(y); return s.tc(d) - .112 * (y / .62) ** 2.6 + .008 * bell(y, 0, .10) * ss(.05, .3, d) * ss(.85, .7, d)
     def F0(s, y, z): y = np.abs(y); return s.fb(y) + s.fv(z)
-    def F(s, y, z): return s.F0(y, z)
+    def F(s, y, z): return s.F0(y, z) + well(s, y, z, .452, .645, .072, .06)[2]
     def R0(s, y, z): y = np.abs(y); return s.L - s.rb(y) - s.rv(z)
     def R(s, y, z): return s.R0(y, z) + .006 * ss(.004, -.010, sdp(s.lid, np.abs(y), z))
     def B(s, d, y): return .222 + .10 * ss(2.62, 2.80, d) + .10 * ss(.26, .10, d)

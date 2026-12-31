@@ -110,7 +110,7 @@ def frame(a):
 
 class Car:
     id = ''; L = 4.5; over = .9; wb = 2.6; RF = .39; RR = .39; HF = .35; HR = .35; TOP = 1.4; r_ts = .10; r_f = .10; r_r = .08; r_c = .10; r_cw = .10; r_j = .03; r_b = .03; tris = 9000; open = None; frontbox = None; rearbox = None; rearview = False; under = True; beside = 1.10; cabin = True
-    def __init__(s): s.art = []; s.lens = []; s.trim = Trim(); s.one = Trim(); s.dF, s.dR = s.over, s.over + s.wb; s.setup()
+    def __init__(s): s.art = []; s.round = []; s.lens = []; s.trim = Trim(); s.one = Trim(); s.dF, s.dR = s.over, s.over + s.wb; s.setup()
     # drawing: v is s, t, f or r
     def fill(s, v, P, c, r=.5, m=0, g=0, clip=None): s.art.append([v, 0, P, 0, c, r, m, g, clip])
     def line(s, v, P, w, c='#060708', r=.7, m=0, g=0, clip=None, curved=True, closed=False): s.art.append([v, 2 if closed else 1, smooth(P, 6, closed) if curved and len(P) > 2 else np.array(P, float), w, c, r, m, g, clip])
@@ -265,7 +265,7 @@ class Car:
             g = np.concatenate([g for g, _, _ in s.pane]); return dict(p=b(np.round(g[:, :3] * 5000), '<i2'), n=b(np.round(g[:, 3:6] * 127), 'i1'), w=b(np.round(g[:, 6:9] * 1000), 'i1'), k=b(np.concatenate([np.full(len(g), k) for g, _, k in s.pane]), 'u1'), i=b(np.concatenate(I2), '<u2'))
         out = dict(L=s.L, over=s.over, p=b(np.round(P * 5000), '<i2'), n=b(np.round(N * 127), 'i1'), w=b(np.round(W * 1000), 'i1'), i=b(I, '<u2'), trim=tr(s.trim), one=tr(s.one), pane=panes(), art=art, **s.meta()); print(s.id, 'panes', sum(len(j) for _, j, _ in s.pane), 'verts', len(P), 'tris', len(I), 'trim tris', sum(len(i) for t in T for i in t.I), 'KB', len(json.dumps(out)) // 1024, flush=True); return out
     belt = .90; cut = .55; floor = .16; view = None; plate = None; well = None; exhaust = []; cock = 0
-    def meta(s): return dict(arch=[s.RF, s.RR], fb=s.frontbox, rb=s.rearbox, open=s.open, floor=s.floor, view=s.view, plate=s.plate_at(), exhaust=s.exhaust, cock=s.cock, cut=s.cut, **({'well': s.well} if s.well else {}))
+    def meta(s): return dict(arch=[s.RF, s.RR], fb=s.frontbox, rb=s.rearbox, open=s.open, floor=s.floor, view=s.view, plate=s.plate_at(), exhaust=s.exhaust, cock=s.cock, cut=s.cut, **({'well': s.well} if s.well else {}), **({'round': s.round} if s.round else {}))
     def plate_at(s):
         y, z = np.meshgrid(np.linspace(0, .235, 7), s.plate[1] + np.linspace(-.06, .06, 5)); return [round(float(s.R(y, z).max()) + .007, 4), s.plate[1], 0]
     def lips(s, r=.010, inset=.004, col=(255, 255, 255), kind=6):

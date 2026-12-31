@@ -90,11 +90,17 @@ def rim(c, v, P, r=.007, col=(228, 230, 232), kind=0, out=0., off=.002, step=3):
     for a, b in zip(P[:-1], P[1:]):
         n = max(1, int(np.hypot(*(b - a)) / .05)); q += [a + (b - a) * t / n for t in range(1, n + 1)]
     q = np.array(q); f = (lambda y, z: (c.F0(y, z)) - out) if v == 'f' else (lambda y, z: (c.R0(y, z)) + out); c.trim.tube(np.c_[f(q[:, 0], q[:, 1]), q], r, col, kind, 6)
-def round_lamp(c, p, r, axis, ring=(228, 230, 232), glass=(200, 210, 216), deep=.0, kind=3, bulge=.45, lit=True):
-    """a round lamp standing in its own chrome ring"""
+def round_lamp(c, p, r, axis, ring=(228, 230, 232), glass=(200, 210, 216), deep=.0, kind=3, bulge=.45, lit=True, cup=.53):
+    """a round lamp standing in its own chrome ring. lit: a headlamp. It is a bowl of mirror with a bulb in it, cup times its radius deep, so the body needs a hollow there: see well(). Its ribbed glass is made by carmodel.js"""
     p, x = np.array(p, float), np.array(axis, float); x /= np.linalg.norm(x)
+    if lit:
+        c.trim.lathe(p, x, [[-.05, r * 1.10], [.0, r * 1.14], [.010, r * 1.13], [.018, r * 1.07], [.018, r * 1.00], [.006, r * .95]], ring, 0, 32)
+        c.trim.lathe(p, x, [[.006, r * .96]] + [[-u * cup * r, v * r] for u, v in ((.30, .88), (.64, .70), (.87, .48), (.98, .26), (1., .02))], (255, 228, 184), 9, 28); c.trim.ball(p - x * r * cup * .56, r * .17, (255, 246, 226), 4, nu=12, nv=8)
+        c.round.append([round(float(v), 4) for v in (*(p + x * .006), *x, r * .97, bulge)]); return
     c.trim.lathe(p, x, [[-.05, r * 1.10], [.0, r * 1.13], [.014, r * 1.09], [.016, r * .98], [.004, r * .95]], ring, 0, 26); c.trim.ball(p + x * .002, (r * bulge, r * .97, r * .97), glass, kind, axis=x, cap=.5, nu=26, nv=6)
-    if lit: c.trim.ball(p + x * r * bulge + x * .001, (.003, r * .34, r * .34), (255, 250, 236), 4, axis=x, cap=.5, nu=14, nv=2)
+def well(c, y, z, y0, z0, r, deep, d0=None, lean=0., soft=.06):
+    """for F(): the hollow behind a headlamp at y0, z0, as [how much of it counts here, how far back it is]. With d0 the body round the lamp is a flat face at d0 too, which leans back towards the outside"""
+    q = hyp(np.abs(y) - y0, z - z0); return ss(r * 1.2 + soft, r * 1.12, q), (d0 or 0) + lean * (np.abs(y) - y0), deep * ss(r * 1.04, r * .90, q)
 def handle(c, d0, d1, z, col=(228, 230, 232), kind=0, r=.008, rise=.004, out=.010):
     d = np.linspace(d0, d1, 5); c.trim.tube([[q, float(c.S(np.array(q), np.array(z))) + out * np.sin(np.pi * (.12 + .76 * k / 4)), z + rise * k / 4] for k, q in enumerate(d)], r, col, kind, 6)
 def wing(c, d0, d1, w, z, th, col=(255, 255, 255), kind=6, rake=.03, n=7, bow=0., plan=0.):

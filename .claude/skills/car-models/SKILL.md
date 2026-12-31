@@ -34,6 +34,7 @@ Measure these on the photograph and on the model:
 
 - Windows are holes with a pane set in, pillars have thickness, and a cabin shows behind the glass. A fill in the `GLASS` colour becomes such a window by itself. Leave paint, not only black trim, between the windows and the roof.
 - Lamps are a dark housing (`bucket()`), lamps standing in it (`pod()`) and a cover (`Car.lamp()`).
+- Round headlamps (`round_lamp()`) are a mirror bowl with a bulb, a chrome ring and ribbed glass. The bowl needs a hollow in the body: add `well()` to the front surface `F()`. The glass is made in `js/carmodel.js`.
 - Tail light strips are red bars standing in a housing 5 cm deep (`strip()`), with a dim ring round its edge. Red that is not a little blue turns orange when the brakes light it.
 - Louvres are slats in body colour over an open recess (`louvres()`, `Car.vent()`).
 - Grilles are pressed in, with real bars. Bumpers, mirrors, handles, wipers and exhausts are separate trim parts.
