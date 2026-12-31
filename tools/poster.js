@@ -4,8 +4,8 @@
    It gives the same picture every time, as far as the eye can tell, as long as the game itself has not changed: the lightning bolts are kept as the numbers under dice.
    --try draws them small and fast, into shots/. Needs playwright. Afterwards run node tools/sizes.js */
 const { chromium } = require('playwright'), http = require('http'), fs = require('fs'), path = require('path'), root = path.join(__dirname, '..'), types = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css' }, small = process.argv.includes('--try');
-/* The hill. land: which endless roads, x, y: its top, runs: how far before it the car sets off, v: at how many m/s at first. from, to: how far past the top it may be in the picture, in metres, and high: how high every tyre has to be over the road, in centimetres */
-const HILL = { car: 'mx5', land: 17, x: -2999, y: 1358, runs: [100, 120, 150, 180], v: 60, from: 1, to: 11, high: 10 };
+/* The hill. paint: the car's colour here, the red of the hot hatch, because its own silver is pale against the storm. land: which endless roads, x, y: its top, runs: how far before it the car sets off, v: at how many m/s at first. from, to: how far past the top it may be in the picture, in metres, and high: how high every tyre has to be over the road, in centimetres */
+const HILL = { car: 'mx5', paint: 0xb30d0d, land: 17, x: -2999, y: 1358, runs: [100, 120, 150, 180], v: 60, from: 1, to: 11, high: 10 };
 /* The thunderstorm of the game's changing weather, put where the picture needs it. turn: radians to the left of straight behind the car, far: metres */
 const STORM = { turn: -.12, far: 1700 };
 /* at: the eye, to: what it looks at, both in metres from the middle of the car: ahead, left, up. bolt: where the game's dice stand as it strikes, which decides its place and shape, and how many seconds ago that was. light: the exposure, .92 in the game. over: how many times larger it is drawn. open: for how many seconds light is gathered, times: how many drawings are averaged */
@@ -17,7 +17,7 @@ const srv = http.createServer((q, r) => { const f = path.join(root, q.url === '/
 
 /* in the page: the drive over the hill, again and again a little faster, until the car flies straight and level enough */
 function drive(o) {
-  const S = sim, T = S.T, c = S.car, L = Track.spot(), at = () => { T.locate(c.p[0], c.p[1], 11, L, c.p[2]); return L.s - top; }; T.net.ensure(o.x, o.y, 900); T.locate(o.x, o.y, 10, L); const top = L.s, hill = L.i;
+  const S = sim, T = S.T, c = S.car, L = Track.spot(), at = () => { T.locate(c.p[0], c.p[1], 11, L, c.p[2]); return L.s - top; }; T.net.ensure(o.x, o.y, 900); T.locate(o.x, o.y, 10, L); const top = L.s, hill = L.i; S.model.paint.color.setHex(o.paint);
   /* how high each tyre is over the road, cm */
   const high = () => c.w.map(w => { const R = c.R, g = {}, x = c.p[0] + R[0] * w.x + R[1] * w.y, y = c.p[1] + R[3] * w.x + R[4] * w.y; T.ground(x, y, 11, g, c.p[2]); return Math.round((c.p[2] + R[6] * w.x + R[7] * w.y + R[8] * (w.hub + w.c) - w.R - g.z) * 100); });
   const pace = document.getElementById('prange'); pace.value = pace.max; pace.dispatchEvent(new Event('input', { bubbles: true })); S.start(true); for (let i = 0; i < 400; i++) S.quick(1 / 60);          // the autopilot takes a moment to get into that mood
