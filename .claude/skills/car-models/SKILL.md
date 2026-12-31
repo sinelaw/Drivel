@@ -27,6 +27,7 @@ Measure these on the photograph and on the model:
 ## 3. Edges and surfaces
 
 - A body is a side, top, front and rear surface that meet at an edge radius (`r_ts`, `r_f`, `r_r`, `r_c`, `r_cw`). Real edges are tight: most cars here use 2 to 5 cm, and only the round old ones more.
+- The top of a wheel opening has to stay on the side of the body. If the fender rounds over less than about 5 cm above it, the opening cuts into the fender's top and gapes from the front: raise the fender in `T()` there. `lips()` folds the edge inwards.
 - Give long panels a crease (`ridge()`) that runs somewhere, such as along the shoulder or from a lamp. Let it fade out with `ss()`.
 - Keep creases out of windows and lamps (`flat()`).
 
