@@ -86,7 +86,7 @@
     /* sky and light, as on the circuits */
     const skyMat = new THREE.ShaderMaterial({ side: THREE.BackSide, depthWrite: false, uniforms: { ...Nature.AIRU, wet: { value: 0 }, lo: { value: 0 }, band: { value: 3.4 }, shaft: { value: 0 }, zen: { value: new THREE.Vector3() }, cloudD: { value: new THREE.Vector3() }, cloudL: { value: new THREE.Vector3() } }, vertexShader: 'varying vec3 d;void main(){d=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}', fragmentShader: Nature.SKY }), sky = new THREE.Scene(); sky.add(new THREE.Mesh(new THREE.SphereGeometry(50, 32, 24), skyMat));
     const cube = new THREE.WebGLCubeRenderTarget(low ? 512 : 1024, { type: THREE.HalfFloatType, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter }), cc = new THREE.CubeCamera(0.1, 100, cube), pm = new THREE.PMREMGenerator(renderer);
-    const dome = Sky.dome(scene, U.noi);
+    const dome = Sky.dome(renderer, scene, U.noi, low);
     const sunL = new THREE.DirectionalLight(0xffe2b8, 3.4), hemi = new THREE.HemisphereLight(0xd3d6da, 0x807552, 0.55); scene.add(sunL, sunL.target, hemi);
     sunL.castShadow = true; sunL.shadow.mapSize.set(low ? 1536 : 2048, low ? 1152 : 2048); Sky.shade(sunL); const fog = new THREE.Fog(0xffffff, HAZE, 0); scene.fog = fog;
 

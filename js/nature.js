@@ -41,13 +41,14 @@
       for(int i=0;i<6;i++){ if(float(i)>=lid.y)break; k*=mix(1.,wxC[i].x,inCell(i,p)); } return k; }
     float snowAt(vec3 r){ if(lid.y<.5)return wx.y; float k=0.,D=dot(r.xz,r.xz); if(gapD>0.&&D<gapD*gapD)return k; vec2 p=r.xz+cameraPosition.xz; for(int i=0;i<6;i++){ if(float(i)>=lid.y)break; if(wxC[i].y>0.)k=max(k,wxC[i].y*inCell(i,p)); } return k; }
     float strand(vec2 p){ vec2 i=floor(p),f=p-i; f=f*f*(3.-2.*f); vec4 h=fract(sin(vec4(0.,1.,57.,58.)+mod(i.x,512.)+mod(i.y,64.)*57.)*4375.85); return mix(mix(h.x,h.y,f.x),mix(h.z,h.w,f.x),f.y); }
-    vec3 veil1(vec3 c,vec3 r,int i,float top){ vec4 A=wxA[i],B=wxB[i]; float L=max(length(r.xz),.5),g=r.y/L; vec2 d=r.xz/L,o=A.xy-cameraPosition.xz; float b=dot(o,d),q=A.z*A.z-dot(o,o)+b*b; if(q<=0.)return c;
-      float s=sqrt(q),t0=max(b-s,0.),t1=min(b+s,L),h=top-cameraPosition.y; if(g>1e-4)t1=min(t1,h/g); else if(g<-1e-4)t0=max(t0,h/g); else if(h<0.)return c; if(t1<=t0)return c;
+    vec4 veilOf(vec3 r,int i,float top){ vec4 A=wxA[i],B=wxB[i]; float L=max(length(r.xz),.5),g=r.y/L; vec2 d=r.xz/L,o=A.xy-cameraPosition.xz; float b=dot(o,d),q=A.z*A.z-dot(o,o)+b*b; if(q<=0.)return vec4(0.,0.,0.,1.);
+      float s=sqrt(q),t0=max(b-s,0.),t1=min(b+s,L),h=top-cameraPosition.y; if(g>1e-4)t1=min(t1,h/g); else if(g<-1e-4)t0=max(t0,h/g); else if(h<0.)return vec4(0.,0.,0.,1.); if(t1<=t0)return vec4(0.,0.,0.,1.);
       float u=t0-b,w=t1-b,m=B.a*sqrt(1.+g*g)*(q*(w-u)-(w*w*w-u*u*u)/3.)/(A.z*A.z),far=smoothstep(0.,700.,t0);
       vec3 rc=B.rgb*(1.12-.30*dot(d,SUN.xz));
       if(wxC[i].z>0.&&far>0.){ float y=cameraPosition.y+g*b,e=o.y*d.x-o.x*d.y,x=e+y*.22+A.z*7.,k=far*wxC[i].z,fine=smoothstep(5200.,1500.,t0);
         float n=.62*strand(vec2(x/520.,y/2600.))+.38*strand(vec2(x/170.,y/1500.+3.)),f=strand(vec2(x/58.,y/700.+7.))-.5; m*=max(.10,1.+k*((n-.5)*2.3+f*.85*fine))*mix(1.,smoothstep(1.,.62,abs(e)/A.z+(n-.5)*.35)*(1.-.75*smoothstep(.45,1.,(cameraPosition.y+g*t0)/(wxD[i].x+60.))),far); rc*=(1.-.24*far*smoothstep(.40,.60,wxC[i].x))*(1.+k*(.52*(1.-wxC[i].x)*smoothstep(700.,0.,y)-.10-(n-.5)*.45-f*.22*fine)); rc=mix(rc,rc*vec3(.86,.97,1.10),k*.8); }
-      vec3 a=airCol(vec3(d.x,0.,d.y),0.); return mix(mix(c,min(c,vec3(1.4)),1.-exp(-m*14.)),mix(a,rc,exp(-t0*.00006)),1.-exp(-m)); }
+      vec3 a=airCol(vec3(d.x,0.,d.y),0.); float k=exp(-m); return vec4(mix(a,rc,exp(-t0*.00006))*(1.-k),k); }
+    vec3 veil1(vec3 c,vec3 r,int i,float top){ vec4 k=veilOf(r,i,top); return mix(min(c,vec3(1.4)),c,pow(k.a,14.))*k.a+k.rgb; }
     vec3 veil(vec3 c,vec3 r){ if(lid.y<.5)return c; float D=dot(r.xz,r.xz); if(gapD>0.&&D<gapD*gapD)return c; if(gapE>0.&&D<gapE*gapE){ int i=int(lid.y)-1; return veil1(c,r,i,wxA[i].w); }
       for(int i=0;i<6;i++){ if(float(i)>=lid.y)break; c=veil1(c,r,i,wxA[i].w); } return c; }
   `;
@@ -75,10 +76,13 @@
     void main(){ vec3 v=normalize(d); float y=max(v.y,0.),s=max(dot(v,SUN),0.);
       vec3 c=mix(airCol(normalize(vec3(v.x,0.,v.z)),wet),mix(vec3(.055,.17,.46),zen,wet),1.-pow(1.-y,mix(3.4,band,wet)));
       c+=(1.-wet)*(vec3(1.,.62,.30)*pow(s,10.)*.45+vec3(1.,.75,.45)*pow(s,90.)*.9);
+      { vec3 pale=mix(vec3(.80,.86,.92),vec3(1.10,.90,.68),s*s); c=mix(c,pale,pow(1.-y,5.)*smoothstep(-.01,.07,y)*.46*max(0.,1.-wet*1.15)); }
       vec2 q=v.xz/(y+.10)*.95+vec2(3.1,1.7), l=normalize(SUN.xz)*.16; float a=cloud(q),b=cloud(q+l),lw=mix(.50,lo,wet);
       float m=smoothstep(lw,lw+.30,a)*smoothstep(.03,.20,y); float lit=clamp(.55+(a-b)*4.2,0.,1.);
       vec3 cl=mix(vec3(.36,.38,.52),vec3(1.45,1.12,.82),lit)+vec3(1.3,.75,.35)*pow(s,7.)*(1.-smoothstep(lw+.05,lw+.34,a)*.8); cl=mix(cl,mix(cloudD,cloudL,lit)+gapC*pow(s,12.)*lit*pow(1.-y,4.)*1.2,wet);
-      vec2 w=vec2(q.x*.35+q.y*.12,q.y*1.5)*.8; float ci=smoothstep(.45,.95,fb(w+fb(w)))*smoothstep(.05,.3,y)*(1.-wet); c=mix(c,vec3(1.15,.95,.82),ci*.45);
+      vec2 w=vec2(q.x*.35+q.y*.12,q.y*1.5)*.8; float ci=smoothstep(.45,.95,fb(w+fb(w)))*smoothstep(.05,.3,y)*(1.-wet); c=mix(c,vec3(1.15,.95,.82),ci*.30);
+      /* high ice clouds: long fibres that a wind up there has combed one way and curled, in patches with blue between them */
+      { vec2 u=v.xz/(y+.24)*mat2(.80,.60,-.60,.80); u+=(vec2(fb(u*.45+3.),fb(u*.45+31.))-.5)*.9; float patchy=smoothstep(.47,.74,fb(u*.62+17.)),hair=fb(vec2(u.x*.55,u.y*3.4)),fine=fb(vec2(u.x*1.3+5.,u.y*13.+hair*1.2)); float k=patchy*smoothstep(.30,.95,hair*.62+fine*.50)*smoothstep(.02,.16,y)*max(0.,1.-wet*1.2); c=mix(c,mix(vec3(.96,.97,1.0),vec3(1.30,1.08,.84),s*s),k*.85); }
       c=mix(c,cl,m*.92); c+=(1.-wet)*vec3(46.,33.,19.)*smoothstep(.99955,.99985,dot(v,SUN))*(1.-m*.85);
       float az=atan(v.z,v.x); c*=1.-shaft*wet*.55*smoothstep(.42,.75,n(vec2(az*7.+y*2.,3.))*.7+n(vec2(az*31.+y*9.,1.))*.3)*smoothstep(.30,.02,y);
       c=mix(c,airCol(v,wet),1.-exp(-fogK*120./(y+.03)));
@@ -198,7 +202,7 @@
     draw(scene, camera, sky) {
       const r = this.r, alpha = r.getClearAlpha(), look = camera.getWorldDirection(this.dir), k = max(0, SUN.dot(look)), B = this.size(), { w, h } = B; this.lens.value.w = w / h;
       r.getClearColor(this.old); this.haze.setRGB(lerp(0.60, 0.84, k), lerp(0.66, 0.80, k), lerp(0.74, 0.75, k)); const air = sky.haze; if (air) this.haze.lerp(air, sky.mixH);
-      r.setClearColor(this.haze, 1); r.setRenderTarget(B.frame); r.render(scene, camera); this.motion.end(B.frame, camera); r.setRenderTarget(null); r.setClearColor(this.old, alpha);
+      sky.gather(camera, w, h); r.setClearColor(this.haze, 1); r.setRenderTarget(B.frame); r.render(scene, camera); sky.gather(null, 0, 0); this.motion.end(B.frame, camera); r.setRenderTarget(null); r.setClearColor(this.old, alpha);
       if (!this.on) { this.copy.run(B.frame.texture, null, 0, 0); return; }
       const v = this.v.copy(SUN).multiplyScalar(1000).add(camera.position).project(camera), front = SUN.dot(look) > 0.05, x = v.x / 2 + 0.5, y = v.y / 2 + 0.5, off = max(abs(v.x), abs(v.y)), S = this.sun.value; S.set(x, y, front ? (1 - smooth(1.0, 1.7, off)) * sky.rays : 0, w / h);
       const ac = r.autoClear; r.autoClear = false; this.pick.run(B.frame.texture, B.pick, 1 / w, 1 / h); this.blur.run(B.pick.texture, B.across, 4 / w * 1.6, 0); this.blur.run(B.across.texture, B.glow, 0, 4 / h * 1.6); if (S.z > 0) this.rays.run(B.pick.texture, B.rays, 0, 0);
