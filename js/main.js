@@ -8,7 +8,7 @@ function play(renderer) {
   /** function some<a>(x: a) => a | Null */
   const some = x => x;
   const pen = c => { const g = c.getContext('2d'); if (!g) throw new Error('no canvas to draw on'); return g; };
-  const camera = new THREE.PerspectiveCamera(50, 1, 0.15, 9500), glare = new Nature.Glare(renderer), mirrors = new Interior.Mirrors(renderer, low), climate = Weather.climate(opt.weather), body = new Body();
+  const camera = new THREE.PerspectiveCamera(50, 1, 0.15, 9500), glare = new Nature.Glare(renderer, low), mirrors = new Interior.Mirrors(renderer, low), climate = Weather.climate(opt.weather), body = new Body();
   let mode = 'menu', pilot = false, acc = 0, orbit = 0.4, roar /*: Voices | Null */ = null, sound /*: Sound | Null */ = null;
   /* one circuit with its scenery, the marks and smoke on it, its weather, and what is under water */
   const newSeed = () => 1 + floor(Math.random() * 1e6);
@@ -490,6 +490,7 @@ function play(renderer) {
     if (mode === 'drive') { advance(dt); if (winding) world.ruins(); else effects(dt); } pose(); cameraTick(dt); if (mode !== 'drive') { pictures.tick(dt, orbit); climate.tick(dt, car.p); } skyTick(dt); if (sea) sink(sea, dt);
     if (mode === 'drive') { if (pilot && touch.ui) ghost(); if (led()) leadOn(dt); else if (world.line.visible) { driver.find(true); world.paintLine(driver.m, driver.v, car.speed); } if (!touch.ui) { gauges(); sight(dt); } else { beat = !beat; if (beat) gauges(); else { sight(dt * 2); showRoom(dt * 2); } } showWay(dt); if (msgT > 0 && (msgT -= dt) <= 0) $('msg').classList.remove('on'); if (S) S.update(car, dt, opt.sound, opt.black ? body.loss : 0, opt.cam === 1, sea ? sea.under : 0); if (S && views.length && opt.sound) { camera.getWorldDirection(ahead); S.others(views.map(o => ({ car: o.car, d: o.d, x: clamp(((o.at.z - camera.position.z) * ahead.x - (o.at.x - camera.position.x) * ahead.z) / (o.d + 1) , -1, 1) })).sort((a, b) => a.d - b.d), low ? 1 : 2); } if (S) { const R = roar || new Sky.Voices(S); roar = R; R.update(climate, world.sky, car.speed, opt.cam === 1); } }
     wall.tick(T, easy, car, mode === 'drive' && helps && easy.on, dt); world.tick(camera.position, dt, footprint()); if (crowd) crowd.tick(camera, v3of(car.p), dt); const inner = model.room, room = model.group.visible && inner && inner.group.visible ? inner : null; if (room) { model.group.updateMatrixWorld(true); room.light(renderer, model.group, world.sky.dir || Nature.SUN); Interior.live(room, car, opt.mph, dt); if (mirrors.of !== room.group) mirrors.fit(room); }
+    glare.motion.begin({ camera, W: world.W, cars: [{ group: model.group, own: true, spec: car.spec, w: car.w }, ...views.map(o => ({ group: o.model.group, own: false, spec: o.car.spec, w: o.car.w }))], dt, on: opt.blur && mode === 'drive', whole: level < 2, pan: opt.cam === 3 });
     glare.draw(scene, camera, world.sky); if (room) mirrors.draw(scene, model.group, camera, unseen, level);
   }
   /* everything about the sea that depends on where the eye is. Below the surface no rain falls and the sun has no glare, and the headlamps show */
