@@ -37,7 +37,7 @@ addEventListener('beforeinstallprompt', e => { if (/Android/.test(navigator.user
   lib/three.min.js 669649 167103
   js/cars.js 26020 8432
   js/float.js 10585 4294
-  js/physics.js 40795 15143
+  js/physics.js 41110 15277
   js/body.js 2877 1301
   js/hands.js 8638 3508
   js/roadgen.js 70127 25076
@@ -89,8 +89,8 @@ addEventListener('beforeinstallprompt', e => { if (/Android/.test(navigator.user
   js/pointer.js 5033 2350
   js/icons.js 3585 1719
   js/menu.js 9878 3979
-  js/install.js 1928 1012
-  js/main.js 91528 31779
+  js/install.js 1953 1019
+  js/main.js 91717 31841
 </script>
 <script>
 /* Fetches the game's files, shows how much has really arrived, and picks up where it stopped when the connection drops. */
@@ -140,13 +140,19 @@ addEventListener('beforeinstallprompt', e => { if (/Android/.test(navigator.user
   }).catch(e => { clearInterval(beat); $('lsize').textContent = 'The game could not load'; $('lnote').textContent = e.message; $('lagain').hidden = false; });
 })();
 </script>
-<p id="version" data-id="ea7be34">31 Dec 2026, ea7be34</p>
+<p id="version" data-id="70c2aa6">31 Dec 2026, 70c2aa6</p>
 <script>
-/* Asks the server which version is the newest, at the start and whenever the player comes back to the page: a browser can go on with an old page for a while */
+/* Asks the server which version is the newest, at the start, every ten minutes and whenever the player comes back to the page: a browser can go on with an old page for a while. If there is a newer one, the menu offers it: the installed game has no reload button of its own */
 (() => {
   const el = document.getElementById('version'), own = el.dataset.id; let at = -1e9;
-  const ask = async () => { if (document.hidden || performance.now() - at < 60000) return; at = performance.now(); try { const m = /id="version" data-id="(\w+)"/.exec(await (await fetch(location.pathname, { cache: 'no-store' })).text()); if (m && m[1] !== own) el.textContent = `Old version, ${own}. Reload the page for ${m[1]}`; } catch (e) { } };
-  addEventListener('visibilitychange', ask); setTimeout(ask, 3000);
+  const ask = async () => { if (document.hidden || performance.now() - at < 60000) return; at = performance.now(); try { const m = /id="version" data-id="(\w+)"/.exec(await (await fetch(location.pathname, { cache: 'no-store' })).text()); if (m && m[1] !== own) { el.textContent = `Old version, ${own}. The newest is ${m[1]}`; document.getElementById('update').hidden = false; } } catch (e) { } };
+  addEventListener('visibilitychange', ask); setTimeout(ask, 3000); setInterval(ask, 600000);
+  /* a reload can still take styles that the browser kept, so those are fetched first. Without a connection the old version stays, as it could not load again */
+  document.addEventListener('click', async e => {
+    const b = e.target.closest('#update'); if (!b || b.disabled) return; b.disabled = true; b.textContent = 'Updating';
+    try { for (const r of await Promise.all([location.pathname, ...[...document.querySelectorAll('link[href^="css/"]')].map(l => l.href)].map(u => fetch(u, { cache: 'reload' })))) if (!r.ok) throw Error(r.status); location.reload(); }
+    catch (e) { b.disabled = false; b.textContent = 'No connection. Try again'; }
+  });
 })();
 </script>
 <canvas id="view" tabindex="0" aria-label="Driving view"></canvas>
@@ -189,6 +195,7 @@ addEventListener('beforeinstallprompt', e => { if (/Android/.test(navigator.user
     <!-- the menu shows one section at a time, and these open them -->
     <nav id="tabs" class="tabs" aria-label="Menu sections"><button data-tab="track" data-icon="track" aria-current="true">Track<span id="ptrack"></span></button><button data-tab="race" data-icon="wheel">Mode<span id="prace"></span></button><button data-tab="car" data-icon="car">Car<span id="pcar"></span></button><button data-tab="weather" data-icon="weather">Weather<span id="pweather"></span></button><button data-tab="setup" data-icon="sliders">Setup<span>Controls</span></button></nav>
   </header>
+  <button id="update" class="start" hidden>Update to the new version</button>
   <fieldset id="tracks" data-in="track"><legend>Track</legend></fieldset>
   <p id="tnote" data-in="track"></p>
   <button id="anew" data-in="track" class="quiet" hidden>Start somewhere new</button>

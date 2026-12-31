@@ -508,17 +508,17 @@ function play(renderer) {
   /* Where the driver is, and how the car moves there. It is used when a new version of the page reloads it, when the phone took the graphics memory away, and to go on with
      a drive on the endless roads another day. There it is written down every 2 seconds, because a phone can close the page without a word. */
   const seedNow = () => { const net = T.net; return net ? net.seed : 0; };
-  const keep = () => ({ track: opt.track, seed: seedNow(), car: car.spec.id, ...car.keep(), sea: car.hull.keep(), land: landAt(), sky: climate.keep(), far: trip.far, own: trip.own, turn: car.in.steer });
+  const keep = () => ({ track: opt.track, seed: seedNow(), car: car.spec.id, ...car.keep(), sea: car.hull.keep(), land: landAt(), sky: climate.keep(), far: trip.far, own: trip.own, turn: car.in.steer, gas: car.in.throttle, brake: car.in.brake, acc });
   const landAt = () => { const g = { ...car.gg }; T.ground(car.p[0], car.p[1], 11, g, car.p[2]); return g.z; };
   let unsaved = 0; const remember = () => { unsaved = 0; if (T.endless && mode !== 'menu' && !gone && [...car.p, ...car.v, ...car.q, ...car.o].every(Number.isFinite)) saveKept('journey', keep()); };
   addEventListener('pagehide', remember);
   const restore = d => {
     if (!d.p || !d.w || d.track !== opt.track || T.endless && !d.seed) return; const now = T.net; if (now && d.seed !== now.seed) build(d.seed, true); const net = T.net; if (net) net.ensure(d.p[0], d.p[1], 400);
-    car.restore(d); car.hull.restore(d.sea); car.og = car.shaft(); car.rot(); T.locate(car.p[0], car.p[1], 11, L, car.p[2]);
+    car.restore(d); car.hull.restore(d.sea); if (!d.gs) car.og = car.shaft(); car.rot(); T.locate(car.p[0], car.p[1], 11, L, car.p[2]);
     /* Another car, or land that a newer version of the game shaped differently: stand on the nearest road, facing the same way. */
     if (d.car !== opt.car || !(abs(landAt() - d.land) < 0.05)) { T.place(car, T.safe(L.s), 0); T.locate(car.p[0], car.p[1], 11, L, car.p[2]); }
     lap.valid = false; lap.prev = L.s; camInit = false; marks.last.fill(null);
-    car.in.steer = d.car === opt.car ? d.turn || 0 : 0; if (T.endless) { trip.far = d.far || 0; trip.own = d.own || 0; if (climate.resume(d.sky, car.p)) world.sky.set(climate); world.recentre(car.p); world.settle(v3of(car.p), low ? 1800 : 2500); } mode = 'pause'; const field = others; if (field) { if (opt.race) setRace(); else field.join(); } invite();
+    { const same = d.car === opt.car, i = car.in; i.steer = same ? d.turn || 0 : 0; i.throttle = same ? d.gas || 0 : 0; i.brake = same ? d.brake || 0 : 0; acc = same ? d.acc || 0 : 0; } if (T.endless) { trip.far = d.far || 0; trip.own = d.own || 0; if (climate.resume(d.sky, car.p)) world.sky.set(climate); world.recentre(car.p); world.settle(v3of(car.p), low ? 1800 : 2500); } mode = 'pause'; const field = others; if (field) { if (opt.race) setRace(); else field.join(); } invite();
   };
   /* the chosen track, and on the endless roads the drive that was left there */
   function goBack() {

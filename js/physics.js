@@ -77,9 +77,10 @@
     }
 
     /* where the car is and how it moves, to write down, and to go on from there another time */
-    keep() { return { p: this.p, q: this.q, v: this.v, o: this.o, we: this.we, gear: this.gear, nextGear: this.nextGear, shiftT: this.shiftT, shiftHold: this.shiftHold, upHold: this.upHold, clutchT: this.clutchT, cut: this.cut, thr: this.thr, tcCut: this.tcCut, twist: this.twist, boost: this.boost, spin: this.spin, air: this.air, idleI: this.idleI, steer: this.steer, lock: this.lock, w: this.w.map(({ c, cv, om, ang, T, Tc, disc, kap, alp, Fz, Fs, absF, slip, delta }) => ({ c, cv, om, ang, T, Tc, disc, kap, alp, Fz, Fs, absF, slip, delta })) }; }
+    keep() { return { p: this.p, q: this.q, v: this.v, o: this.o, we: this.we, gear: this.gear, nextGear: this.nextGear, shiftT: this.shiftT, shiftHold: this.shiftHold, upHold: this.upHold, clutchT: this.clutchT, cut: this.cut, thr: this.thr, tcCut: this.tcCut, twist: this.twist, boost: this.boost, spin: this.spin, air: this.air, idleI: this.idleI, steer: this.steer, lock: this.lock, og: this.og, cx: this.cx, azb: this.azb, tcOn: this.tcOn, vb: this.vb, gs: this.gs, esc: this.esc, w: this.w.map(({ c, cv, om, ang, T, Tc, disc, kap, alp, Fz, Fs, absF, slip, delta }) => ({ c, cv, om, ang, T, Tc, disc, kap, alp, Fz, Fs, absF, slip, delta })) }; }
     restore(d) {
       this.p = [...d.p]; this.q = [...d.q]; this.v = [...d.v]; this.o = [...d.o]; this.we = d.we; this.gear = d.gear; this.nextGear = d.nextGear; this.shiftT = d.shiftT; this.shiftHold = d.shiftHold; this.upHold = d.upHold; this.clutchT = d.clutchT; this.cut = d.cut; this.thr = d.thr; this.tcCut = d.tcCut; this.twist = d.twist; this.boost = d.boost; this.spin = d.spin; this.air = d.air; this.idleI = d.idleI; this.steer = d.steer; this.lock = d.lock;
+      if (d.gs) { this.og = d.og; this.cx = d.cx; this.azb = d.azb; this.tcOn = d.tcOn; this.vb = [...d.vb]; this.gs = [...d.gs]; this.esc = [...d.esc]; }            // not in what was written down by older versions
       this.w.forEach((w, i) => { const k = d.w[i]; w.c = k.c; w.cv = k.cv; w.om = k.om; w.ang = k.ang; w.T = k.T; w.Tc = k.Tc; w.disc = k.disc; w.kap = k.kap; w.alp = k.alp; w.Fz = k.Fz; w.Fs = k.Fs; w.absF = k.absF; w.slip = k.slip; w.delta = k.delta; });
     }
     reset(x, y, yaw) {
