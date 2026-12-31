@@ -1,17 +1,17 @@
 /* Takes the pictures on the loading screen, art/hill-wide.webp and art/hill-tall.webp, with the game's own graphics: node tools/poster.js
    The autopilot drives a car flat out over a hilltop on the endless roads. It comes up the hill at more than 200 km/h, and from there on the physics alone moves it: at that speed it leaves the ground by itself.
-   Just after that time stands still, and the game draws the moment several times larger than the picture needs, which smooths every edge.
-   It gives the same picture every time, but for a few stray pixels, as long as the game itself has not changed: the lightning bolts are kept as the numbers under dice.
+   Just after that time stands still. The camera goes along with the car, so the road and the wheels streak, by as far as the physics moves them, and the game draws the moment several times larger than the picture needs, which smooths every edge.
+   It gives the same picture every time, as far as the eye can tell, as long as the game itself has not changed: the lightning bolts are kept as the numbers under dice.
    --try draws them small and fast, into shots/. Needs playwright. Afterwards run node tools/sizes.js */
 const { chromium } = require('playwright'), http = require('http'), fs = require('fs'), path = require('path'), root = path.join(__dirname, '..'), types = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css' }, small = process.argv.includes('--try');
 /* The hill. land: which endless roads, x, y: its top, runs: how far before it the car sets off, v: at how many m/s at first. from, to: how far past the top it may be in the picture, in metres, and high: how high every tyre has to be over the road, in centimetres */
 const HILL = { car: 'mx5', land: 17, x: -2999, y: 1358, runs: [100, 120, 150, 180], v: 60, from: 1, to: 11, high: 10 };
 /* The thunderstorm of the game's changing weather, put where the picture needs it. turn: radians to the left of straight behind the car, far: metres */
-const STORM = { turn: -.12, far: 2100 };
-/* at: the eye, to: what it looks at, both in metres from the middle of the car: ahead, left, up. bolt: where the game's dice stand as it strikes, which decides its place and shape, and how many seconds ago that was. light: the exposure, .92 in the game. over: how many times larger it is drawn */
+const STORM = { turn: -.12, far: 1700 };
+/* at: the eye, to: what it looks at, both in metres from the middle of the car: ahead, left, up. bolt: where the game's dice stand as it strikes, which decides its place and shape, and how many seconds ago that was. light: the exposure, .92 in the game. over: how many times larger it is drawn. open: for how many seconds light is gathered, times: how many drawings are averaged */
 const SHOTS = {
-  wide: { w: 2560, h: 1440, over: 2, at: [5.2, 2.7, .1], to: [0, -.8, .55], fov: 62, light: .58, bolt: { dice: 1816394265, t: .12 }, q: .86 },
-  tall: { w: 1200, h: 2400, over: 2, at: [6, 2.7, .1], to: [0, -.1, .7], fov: 80, light: .54, bolt: { dice: -2039837685, t: .12 }, q: .84 }
+  wide: { w: 2560, h: 1440, over: 2, at: [5.2, 2.7, .1], to: [0, -.8, .55], fov: 62, light: .58, bolt: { dice: 1816394265, t: .12 }, open: 1 / 180, times: 3, q: .86 },
+  tall: { w: 1200, h: 2400, over: 2, at: [6, 2.7, .1], to: [0, -.1, .7], fov: 80, light: .54, bolt: { dice: -2039837685, t: .12 }, open: 1 / 180, times: 3, q: .84 }
 };
 const srv = http.createServer((q, r) => { const f = path.join(root, q.url === '/' ? 'index.html' : q.url.split('?')[0]); fs.readFile(f, (e, d) => { r.writeHead(e ? 404 : 200, { 'content-type': types[path.extname(f)] || 'application/octet-stream' }); r.end(d); }); });
 
@@ -42,8 +42,13 @@ function brew(o) {
 function draw({ o, scale }) {
   const S = sim, c = S.car, p = c.p, g = S.gl.r, w = Math.round(o.w * scale), h = Math.round(o.h * scale), C = Math.cos(c.yaw), D = Math.sin(c.yaw), at = ([a, l, u]) => [p[0] + C * a - D * l, p[1] + D * a + C * l, p[2] + u], view = [...at(o.at), ...at(o.to), o.fov];
   g.setPixelRatio(1); g.setSize(w, h, false); g.toneMappingExposure = o.light; S.cam.aspect = w / h; S.look(...view);
-  dice.s = o.bolt.dice; S.world.sky.strike(S.cam); S.world.sky.tick(S.cam, o.bolt.t, null, false); S.look(...view);          // the game's own lightning
-  let from = g.domElement; if (scale > 1) { const k = document.createElement('canvas'), x = k.getContext('2d'); k.width = o.w; k.height = o.h; x.imageSmoothingQuality = 'high'; x.drawImage(from, 0, 0, o.w, o.h); from = k; } return from.toDataURL('image/webp', o.q);
+  dice.s = o.bolt.dice; S.world.sky.strike(S.cam); S.world.sky.tick(S.cam, o.bolt.t, null, false);           // the game's own lightning
+  /* the game's own motion blur, for a camera that goes along with the car: how far the physics moves the two in that part of a second */
+  const M = S.gl.motion, eye = v => { S.cam.position.copy(v); M.begin({ camera: S.cam, W: S.world.W, cars: [{ group: S.model.group, own: true, spec: c.spec, w: c.w }], dt: o.open, on: true, whole: true, pan: false }); }, here = S.cam.position.clone();
+  M.cut(); M.time = 0; eye(here.clone().sub(new THREE.Vector3(c.v[0], c.v[2], -c.v[1]).multiplyScalar(o.open))); M.fresh = false; eye(here); M.flow.U.most.value = 30 * Math.max(w, h) / 1920;          // streaks as long as in the game, for the size of the picture
+  /* each time the smear has another grain, so the mean of a few is clean */
+  const from = document.createElement('canvas'), x = from.getContext('2d'); from.width = scale > 1 ? o.w : w; from.height = scale > 1 ? o.h : h; x.imageSmoothingQuality = 'high'; for (let i = 0; i < o.times; i++) { M.live = true; S.look(...view); x.globalAlpha = 1 / (i + 1); x.drawImage(g.domElement, 0, 0, from.width, from.height); }
+  return from.toDataURL('image/webp', o.q);
 }
 (async () => {
   await new Promise(r => srv.listen(0, r)); const b = await chromium.launch(), p = await b.newPage({ viewport: { width: 640, height: 360 } }); p.setDefaultTimeout(300000); p.on('pageerror', e => { console.log(e.message); process.exitCode = 1; }); await p.route('**/fonts.g*/**', r => r.abort());
