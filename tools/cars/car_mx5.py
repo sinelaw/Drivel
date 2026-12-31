@@ -1,5 +1,6 @@
 """Open sixties grand tourer. Drawn from photographs of the Aston Martin DB5 and DB4 convertible."""
 from looks import *
+LAMP = (.602, .655, .088, .070); LAMP_D = .115
 class Body(Car):
     id = 'mx5'; L = 4.12; over = .815; wb = 2.309; RF = RR = .350; HF = HR = .308; TOP = 1.0; cabin = False; r_ts = .080; r_f = .080; r_r = .045; tris = 11000; cock = .10; floor = .17; open = [1.52, 2.62, .60, 5, 2.0]
     view = dict(top=1.79, base=1.38, roof=1.2, deck=.855, wr=.575); plate = [4.135, .545, -.04]
@@ -12,9 +13,9 @@ class Body(Car):
         s.vent = rnd([(1.30, .612), (1.52, .625), (1.52, .560), (1.31, .548)], .01); s.draw(); s.fit()
     def S(s, d, z): return s.pl(d) - s.sec(z) * (1 + .3 * ss(1.1, .2, d) + .4 * ss(3.2, 4.0, d)) + s.arch(d, z, (.012, .014), .16) - press(s.vent, d, z, .022, .008) + .012 * ridge(z, .610 + .035 * ss(1.2, 3.0, d) - .05 * ss(3.2, 4.0, d), .05, .09) * ss(.6, 1.1, d) * ss(4.05, 3.6, d) - .014 * bell(z, .34, .1) * ss(1.2, 1.5, d) * ss(2.95, 2.7, d)
     def T(s, d, y):
-        y = np.abs(y); return s.tc(d) - .085 * (y / .82) ** 2.8 + .098 * bell(y, .605, .155) * ss(-.04, .24, d) * ss(1.65, .85, d) + .070 * bell(y, .715, .095) * ss(3.0, 3.75, d) + .045 * ss(.185, .15, y) * ss(.80, .90, d) * ss(1.42, .92, d) - press(s.sc, d, y, .03, .010) * 0 + .012 * bell(y, 0, .30) * ss(.2, .6, d) * ss(1.5, 1.2, d)
+        y = np.abs(y); return s.tc(d) - .085 * (y / .82) ** 2.8 + .098 * bell(y, .605, .155) * ss(-.12, .16, d) * ss(1.65, .85, d) + .070 * bell(y, .715, .095) * ss(3.0, 3.75, d) + .045 * ss(.185, .15, y) * ss(.80, .90, d) * ss(1.42, .92, d) - press(s.sc, d, y, .03, .010) * 0 + .012 * bell(y, 0, .30) * ss(.2, .6, d) * ss(1.5, 1.2, d)
     def F0(s, y, z): y = np.abs(y); return s.fb(y) + s.fv(z)
-    def F(s, y, z): return s.F0(y, z) + press(s.gr, y, z, .05)
+    def F(s, y, z): w, d, deep = well(s, y, z, *LAMP, LAMP_D, .22); return s.F0(y, z) * (1 - w) + d * w + deep + press(s.gr, y, z, .05)
     def R0(s, y, z): y = np.abs(y); return s.L - s.rb(y) - s.rv(z)
     def R(s, y, z): return s.R0(y, z) - .012 * bell(z, .545, .075) * ss(.36, .28, np.abs(y))
     def B(s, d, y): return .165 + .07 * ss(3.4, 4.1, d) + .02 * ss(.35, 0, d)
@@ -24,17 +25,16 @@ class Body(Car):
         c.seam(('t', [[2.92, 0], [2.92, .40], [3.02, .50], [3.6, .47], [3.96, .455]]), ('r', [[.452, .66], [.455, .52], [.44, .40], [.38, .358], [0, .355]]))
     def draw(c):
         c.gaps()
-        c.fill('f', c.gr, *HOLE); bars_v(c, 'f', c.gr, np.arange(.03, .5, .032), .003, SATIN)
+        c.fill('f', c.gr, *HOLE); bars_v(c, 'f', c.gr, np.arange(.03, .5, .032), .003, ['#0c0d0e', .97, 0])
         c.fill('t', c.sc, *BLACK); c.dot('t', (1.28, .28), .012, '#cfd3d6', .15, 1); c.fill('t', rnd([(1.415, .02), (1.455, .02), (1.47, .42), (1.43, .42)], .008), *BLACK)
         c.fill('s', c.vent, *BLACK); c.line('s', [[1.28, .222], [2.77, .222]], .026, '#dfe2e4', .15, 1); c.fill('s', rnd([(1.25, .20), (2.8, .20), (2.8, .1), (1.25, .1)], .01), *BLACK)
         c.fill('r', rnd([(0, .605), (.285, .605), (.285, .485), (0, .485)], .015, True), 'rgba(0,0,0,.35)', .4); c.dot('t', (3.18, .625), .058, 'rgba(4,5,6,.8)', .5); c.dot('t', (3.18, .625), .050, '#dfe2e4', .15, 1)
         c.fill('t', rnd([(2.60, 0), (2.60, .56), (2.68, .64), (2.86, .55), (2.88, 0), (2.86, -.55), (2.68, -.64), (2.60, -.56)], .03), '#17110e', .8)
         s = rnd([(.55, .455), (.80, .47), (.80, .40), (.57, .39)], .02)
     def fit(c):
-        ch = (232, 234, 236); c.lips(.010); rim(c, 'f', c.gr, .012); grille_bars(c, outset(c.gr, -.004), np.linspace(.408, .592, 9), .006, ch, 0)
-        for y, z, r in ((.600, .668, .092),):
-            p = surf(c, -.1, y, z, (1, 0, 0)); round_lamp(c, p + [.030, 0, 0], r, (-1, .20, .42), glass=(176, 188, 196), bulge=.42)
-        p = surf(c, -.1, .625, .505, (1, 0, 0)); round_lamp(c, p + [.012, 0, 0], .034, (-1, .22, .05), glass=(236, 176, 88), kind=3, lit=False)
+        ch = (232, 234, 236); c.lips(.010); rim(c, 'f', c.gr, .012); grille_bars(c, outset(c.gr, -.004), np.linspace(.404, .594, 11), .0048, (176, 180, 184), 0)
+        c.trim.lathe([LAMP_D, *LAMP[:2]], (-1, .10, .05), [[-.22, .100], [-.14, .112], [-.05, .111], [-.005, .105], [.004, .100]], (255, 255, 255), 6, 32); round_lamp(c, [LAMP_D - .006, *LAMP[:2]], LAMP[2], (-1, .10, .05), bulge=.34)
+        p = surf(c, -.1, .640, .497, (1, 0, 0)); round_lamp(c, p + [-.004, 0, 0], .031, (-1, .30, -.10), glass=(236, 176, 88), kind=3, lit=False)
         # bumpers with overriders
         ys = np.linspace(0, .80, 18); f = [[float(c.F0(np.array(y), np.array(.42))) - .055 + .02 * (y / .8) ** 3, y, .315 + .02 * (y / .8) ** 2] for y in ys]; f += [[f[-1][0] + .16, .838, .345], [f[-1][0] + .26, .850, .350]]; c.trim.tube(smooth(f, 3, False), .021, ch, 0, 8, 1.9)
         k = [q for q in f if q[1] > .36][0]; c.trim.ball([k[0] - .018, .37, .345], (.034, .030, .078), ch, 0, nu=16, nv=8)

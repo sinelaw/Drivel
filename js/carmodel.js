@@ -34,6 +34,15 @@
     const tex = (c, pre) => { const t = new THREE.CanvasTexture(c); t.premultiplyAlpha = pre; t.anisotropy = 8; return t; }; return [tex(cA, true), tex(cB, false)];
   }
 
+  /* A tyre, drawn from where each point of it is: charcoal, not black, with grooves round the tread and slits across it, and rings on its side. Lines too fine for the picture fade out. */
+  const rubber = (R, w) => {
+    const m = new THREE.MeshStandardMaterial({ color: 0x2e2e2f, roughness: .70, envMapIntensity: .8 }), n = v => v.toFixed(4); m.onBeforeCompile = sh => {
+      sh.vertexShader = 'varying vec3 vT;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvT=position;');
+      sh.fragmentShader = 'varying vec3 vT;\n' + sh.fragmentShader.replace('#include <map_fragment>', `{ float r=length(vT.xz),y=vT.y/${n(w)},t=atan(vT.z,vT.x),tread=smoothstep(${n(R - .010)},${n(R - .004)},r),k=y*6.5+.5,s=t*36.+abs(y)*5.; float fy=fwidth(k),fs=min(fwidth(s),fwidth(fract(t/6.2832+.5)*226.2+abs(y)*5.));
+        float a=1.-smoothstep(.09,.09+fy*1.2,abs(fract(k)-.5)*-1.+.5),b=1.-smoothstep(.10,.10+fs*1.2,.5-abs(fract(s)-.5)); a=mix(a,.18,smoothstep(.3,1.,fy)); b=mix(b,.2,smoothstep(.3,1.,fs)); diffuseColor.rgb*=mix(1.,1.-.8*max(a,b),tread);
+        float q=(r-${n(R - .06)})*260.,fq=fwidth(q); diffuseColor.rgb*=1.+(1.-tread)*(.30*sin(q)*(1.-smoothstep(.8,2.5,fq))*smoothstep(${n(R - .020)},${n(R - .028)},r)-.10); }`); }; m.customProgramCacheKey = () => `tyre${n(R)} ${n(w)}`; return m;
+  };
+
   const smoothD = t => t * t * (3 - 2 * t);
   const geoOf = (P, I) => { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setIndex(I); g.computeVertexNormals(); return g; };
   /** type Heap = { P: Number[], N: Number[], W: Number[], C: Number[], F: Number[], I: Number[] } */
@@ -45,7 +54,10 @@
   const at = (x, y, z, rx = 0, ry = 0, rz = 0, sx = 1, sy = 1, sz = 1) => new THREE.Matrix4().compose(new THREE.Vector3(x, y, z), new THREE.Quaternion().setFromEuler(new THREE.Euler(rx, ry, rz)), new THREE.Vector3(sx, sy, sz));
   const raw = s => { const b = atob(s), u = new Uint8Array(b.length); for (let i = 0; i < b.length; i++) u[i] = b.charCodeAt(i); return u.buffer; };
   /* trim finishes: rough, metal, lamp glow, which glow (0 always, 1 brake, 2 reverse). The sixth is the body's own paint, which is not drawn as trim */
-  const FIN = [[.12, 1, 0, 0], [.55, 0, 0, 0], [.07, .1, 0, 0], [.06, .35, 0, 0], [.06, 0, 1, 0], [.9, 0, 0, 0], [0, 0, 0, 0], [.07, 0, 1, 1], [.08, 0, 1, 2]];
+  const FIN = [[.12, 1, 0, 0], [.55, 0, 0, 0], [.07, .1, 0, 0], [.06, .35, 0, 0], [.06, 0, 1, 0], [.9, 0, 0, 0], [0, 0, 0, 0], [.07, 0, 1, 1], [.08, 0, 1, 2], [.10, 1, .30, 0]];
+  /* what bright metal and lacquer mirror: the sky down to a line of far trees and hills, and dark ground below it. That edge is what makes them look polished. v: what is mirrored, n: which way the surface faces, dark: how much of the light is left below the line */
+  const LINE = (v, n, dark) => `{ vec3 r=inverseTransformDirection(reflect(-geometryViewDir,${n}),viewMatrix); float a=atan(r.z,r.x),h=.055+.020*sin(a*5.)+.014*sin(a*13.+1.)+.008*sin(a*37.); ${v}*=mix(${dark}*mix(1.9,.8,smoothstep(0.,.7,-r.y)),1.12,smoothstep(h-.016,h+.016,r.y)); }`;
+  const shiny = m => { m.onBeforeCompile = sh => { sh.fragmentShader = sh.fragmentShader.replace('#include <lights_fragment_maps>', '#include <lights_fragment_maps>\n' + LINE('radiance', 'geometryNormal', '.26')); }; m.customProgramCacheKey = () => 'carbright'; return m; };
 
   function build(spec, colour, sheet) {                             // sheet: pixels of its drawings along each side
     const s = spec, D = CarData[s.id], K = LOOK[s.id]; if (!D || !K) throw new Error(`no body for the car ${s.id}`); const KS = min(428, floor(SHEET / (D.L + .02))), L = D.L, hw = s.wid / 2, cg = s.cg, a = s.wheelbase * (1 - s.front), b = s.wheelbase * s.front, nose = a + D.over, g = new THREE.Group();
@@ -83,10 +95,12 @@
     const inBox = (q /*: Number[] | Null */) => q ? `(d>${num(q[0])}&&d<${num(q[1])}&&y>${num(q[2])}&&y<${num(q[3])}&&z>${num(q[4])}&&z<${num(q[5])})` : 'false';
     paint.onBeforeCompile = sh => {
       Object.assign(sh.uniforms, { mapA: { value: mapA }, mapB: { value: mapB }, uTail, uIn }); sh.vertexShader = 'attribute vec4 near;uniform float uIn;varying vec3 vO;varying vec4 vW;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvO=position;vW=near;if(near.w>1.5)transformed-=normal*.004*uIn;');
-      const o = D.open; sh.fragmentShader = 'varying vec3 vO;varying vec4 vW;uniform sampler2D mapA,mapB;uniform float uTail,uIn;uniform mat3 normalMatrix;vec4 artB;float artA;vec3 glow,dent;\n' + sh.fragmentShader
+      const o = D.open; sh.fragmentShader = 'varying vec3 vO;varying vec4 vW;uniform sampler2D mapA,mapB;uniform float uTail,uIn;uniform mat3 normalMatrix;vec4 artB;float artA,occ;vec3 glow,dent;\n' + sh.fragmentShader
         .replace('#include <map_fragment>', `
-          { float d=${num(nose)}-vO.x,z=vO.z+${num(cg)},y=abs(vO.y); artA=0.;artB=vec4(0.);glow=dent=vec3(0.); if(vW.w>1.5){ diffuseColor.rgb=vec3(.006);artB.r=.75;artA=1.; }
+          { float d=${num(nose)}-vO.x,z=vO.z+${num(cg)},y=abs(vO.y); artA=0.;occ=1.;artB=vec4(0.);glow=dent=vec3(0.); if(vW.w>1.5){ diffuseColor.rgb=vec3(.006);artB.r=.75;artA=1.; }
             if(vW.w<.5){ float r1=length(vec2(d-${num(dF)},z-${num(s.tyre.F.R)})),r2=length(vec2(d-${num(dR)},z-${num(s.tyre.Rr.R)})); if(y>${num(hw * D.cut)}&&(r1<${num(RF)}||r2<${num(RR)}))discard;
+              /* less daylight gets to the edge of the wheel openings and low down the sides */
+              occ=mix(.55,1.,smoothstep(${num(D.floor)},${num(D.floor + .24)},z)); if(y>${num(hw * D.cut)})occ*=mix(.5,1.,smoothstep(0.,.055,min(r1-${num(RF)},r2-${num(RR)})));
               ${o ? `vec2 h=vec2((d-${num((o[0] + o[1]) / 2)})/${num((o[1] - o[0]) / 2)},y/${num(o[2])}); if(z<${num(o[4])}&&z>.45&&pow(abs(h.x),${num(o[3])})+pow(h.y,${num(o[3])})<1.||uIn>.5&&z<${num(o[4])}&&z>.45&&abs(h.x)<1.&&y<.60)discard;` : ''}
               vec2 uvS=vec2(d*${num(KS)},${num(SHEET - 612)}+z*${num(KS)})/${num(SHEET)},uvT=vec2(d*${num(KS)},${num(SHEET - 1036 + EDGE * KS)}+y*${num(KS)})/${num(SHEET)},uvF=vec2(y*${num(KF)}+${num(EDGE * KF)}+(d>${num(L / 2)}?700.:0.),${num(SHEET - 2036)}+z*${num(KF)})/${num(SHEET)};
               bool face=vW.z>max(vW.x,vW.y)||${inBox(D.fb)}||${inBox(D.rb)},side=!face&&vW.x>vW.y;
@@ -94,14 +108,13 @@
               vec4 t=textureGrad(mapA,uv,gx,gy); artB=textureGrad(mapB,uv,gx,gy); artA=t.a;
               float gap=artB.b,m=side||!face?${num(KS)}:${num(KF)}; if(gap<.49||textureGrad(mapB,uv,gx*4.,gy*4.).b<.49){ float e=.75/m*${num(KS)}/${num(SHEET)}; vec2 q=vec2(textureGrad(mapB,uv+vec2(e,0.),gx,gy).b-textureGrad(mapB,uv-vec2(e,0.),gx,gy).b,textureGrad(mapB,uv+vec2(0.,e),gx,gy).b-textureGrad(mapB,uv-vec2(0.,e),gx,gy).b)*(-.007*m/(2.*e*${num(SHEET)})); float w=vO.y<0.?-1.:1.; dent=side?vec3(-q.x,0.,q.y):face?vec3(0.,q.x*w,q.y):vec3(-q.x,q.y*w,0.); }
               { float deep=smoothstep(.26,.54,1.-gap*2.); diffuseColor.rgb*=1.-.75*deep; artB.r=mix(artB.r,.7,deep); artA=max(artA,deep); }
-              artB.b=max(0.,artB.b*2.-1.01); if(t.a>.002){ vec3 c=pow(t.rgb/t.a,vec3(2.2)); diffuseColor.rgb=mix(diffuseColor.rgb,c,t.a); glow=c*artB.b*(d<${num(L / 2)}?1.5:uTail)*t.a; }
+              diffuseColor.rgb*=occ; artB.b=max(0.,artB.b*2.-1.01); if(t.a>.002){ vec3 c=pow(t.rgb/t.a,vec3(2.2)); diffuseColor.rgb=mix(diffuseColor.rgb,c,t.a); glow=c*artB.b*(d<${num(L / 2)}?1.5:uTail)*t.a; }
               if(z<${num(D.floor)}){ diffuseColor.rgb*=.12;artB.r=.9;artA=1.; }
               ${lamps[1] < 0 ? '' : `if(d>${num(L - .5)}){ float o=length(max(max(vec2(${num(lamps[0])},${num(lamps[2])})-vec2(y,vO.z),vec2(y,vO.z)-vec2(${num(lamps[1])},${num(lamps[3])})),0.)); glow+=(diffuseColor.rgb*.5+.03)*vec3(1.,.05,.03)*(1.-artA)*uTail*.30*exp(-o*16.)*smoothstep(${num(L - .5)},${num(L - .15)},d); }`} } }`)
         .replace('#include <clearcoat_normal_fragment_begin>', 'if(dot(dent,dent)>0.){ vec3 o=normalMatrix*dent; normal=normalize(normal-min(1.,1.2/length(o))*(o-normal*dot(o,normal))); }\nvec3 clearcoatNormal=normal;').replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor=mix(roughnessFactor,artB.r,artA);').replace('#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\nmetalnessFactor=mix(metalnessFactor,artB.g,artA);')
         .replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance+=glow;')
-        /* what the lacquer mirrors: the sky down to a line of far trees and hills, and dark ground below it. That edge is what makes paint look polished */
         .replace('#include <lights_fragment_maps>', `#include <lights_fragment_maps>
-          { vec3 r=inverseTransformDirection(reflect(-geometryViewDir,geometryClearcoatNormal),viewMatrix); float a=atan(r.z,r.x),h=.055+.020*sin(a*5.)+.014*sin(a*13.+1.)+.008*sin(a*37.); clearcoatRadiance*=mix(.38,1.12,smoothstep(h-.016,h+.016,r.y)); }`).replace('#include <lights_physical_fragment>', '#include <lights_physical_fragment>\nmaterial.clearcoat*=1.-smoothstep(.25,.5,artB.r)*artA; { float lit=1.-smoothstep(.92,.96,artB.r)*artA; material.specularColor*=lit; material.specularF90*=lit; }');
+          ${LINE('clearcoatRadiance', 'geometryClearcoatNormal', '.30')} clearcoatRadiance*=occ; radiance*=occ;`).replace('#include <lights_physical_fragment>', '#include <lights_physical_fragment>\nmaterial.clearcoat*=1.-smoothstep(.25,.5,artB.r)*artA; { float lit=1.-smoothstep(.92,.96,artB.r)*artA; material.specularColor*=lit; material.specularF90*=lit; }');
     };
     paint.customProgramCacheKey = () => 'car' + s.id; const body = new THREE.Mesh(geo(S, [{ name: 'near', v: S.W, k: 4 }]), paint); body.castShadow = true; g.add(body);
     /* the panes: tinted windows, and clear and red covers over the lamps. What they mirror is added to what is seen through them, so a dark pane still shows the sky */
@@ -112,7 +125,18 @@
       m.onBeforeCompile = sh => { sh.fragmentShader = sh.fragmentShader.replace('#include <premultiplied_alpha_fragment>', '#ifdef USE_FOG\ngl_FragColor.a=mix(gl_FragColor.a,1.,clamp(airAmt(vRel,cameraPosition.y,fogNear),0.,1.));\n#endif'); }; m.customProgramCacheKey = () => 'carpane';
       const o = new THREE.Mesh(geo(pan, [{ name: 'color', v: tint, k: 4 }, { name: 'near', v: pan.W, k: 4 }]), m); o.renderOrder = 3; panes = o; g.add(o); cabin();
     }
-    let trimO = none(); if (T.P.length) { const m = new THREE.MeshStandardMaterial({ vertexColors: true, side: THREE.DoubleSide }); m.onBeforeCompile = sh => { Object.assign(sh.uniforms, { uTail, uRev }); sh.vertexShader = 'attribute vec4 fin;varying vec4 vF;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvF=fin;'); sh.fragmentShader = 'varying vec4 vF;uniform float uTail,uRev;\n' + sh.fragmentShader.replace('#include <roughnessmap_fragment>', 'float roughnessFactor=vF.x;').replace('#include <metalnessmap_fragment>', 'float metalnessFactor=vF.y;').replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance+=diffuseColor.rgb*vF.z*(vF.w<.5?1.1:vF.w<1.5?uTail:uRev);'); }; m.customProgramCacheKey = () => 'cartrim'; const o = new THREE.Mesh(geo(T, [{ name: 'color', v: T.C, k: 3 }, { name: 'fin', v: T.F, k: 4 }]), m); o.castShadow = true; trimO = o; g.add(o); }
+    let trimO = none(); if (T.P.length) { const m = new THREE.MeshStandardMaterial({ vertexColors: true, side: THREE.DoubleSide }); m.onBeforeCompile = sh => { Object.assign(sh.uniforms, { uTail, uRev }); sh.vertexShader = 'attribute vec4 fin;varying vec4 vF;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvF=fin;'); sh.fragmentShader = 'varying vec4 vF;uniform float uTail,uRev;\n' + sh.fragmentShader.replace('#include <roughnessmap_fragment>', 'float roughnessFactor=vF.x;').replace('#include <metalnessmap_fragment>', 'float metalnessFactor=vF.y;').replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance+=diffuseColor.rgb*vF.z*(vF.w<.5?1.1:vF.w<1.5?uTail:uRev);').replace('#include <lights_fragment_maps>', '#include <lights_fragment_maps>\nif(vF.y>.5)' + LINE('radiance', 'geometryNormal', '.26')); }; m.customProgramCacheKey = () => 'cartrim'; const o = new THREE.Mesh(geo(T, [{ name: 'color', v: T.C, k: 3 }, { name: 'fin', v: T.F, k: 4 }]), m); o.castShadow = true; trimO = o; g.add(o); }
+
+    /* the glass of round headlamps: a dome with upright ribs, clear enough to see the mirror and the bulb behind it */
+    if (D.round) {
+      const P = [], N = [], C = [], RB = [], I = [], M = 28, K = 7; for (const [d, y0, z0, ax, ay, az, r, bulge] of D.round) for (const m of [1, -1]) {
+        const f = new THREE.Vector3(-ax, ay * m, az).normalize(), u = new THREE.Vector3(0, 0, 1).cross(f).normalize(), v = f.clone().cross(u), o = P.length / 3, h = bulge * r; for (let i = 0; i <= K; i++) for (let k = 0; k < M; k++) { const e = i / K, t = k / M * 2 * PI, a = cos(t) * e, b = sin(t) * e, c = sqrt(max(0, 1 - e * e * .96)), p = new THREE.Vector3().addScaledVector(u, a * r).addScaledVector(v, b * r).addScaledVector(f, (c - .2) * h / .8), n = new THREE.Vector3().addScaledVector(u, a * bulge).addScaledVector(v, b * bulge).addScaledVector(f, max(c, .25)).normalize();
+          P.push(X(d) + p.x, m * y0 + p.y, Z(z0) + p.z); N.push(n.x, n.y, n.z); C.push(.05, .045, .035, .07); RB.push(u.x, u.y, u.z, a * r); if (i < K) { const q = o + i * M + k, q1 = o + i * M + (k + 1) % M; I.push(q, q + M, q1, q1, q + M, q1 + M); } } }
+      const q = new THREE.BufferGeometry(); for (const [n, v, k] of [['position', P, 3], ['normal', N, 3], ['color', C, 4], ['rib', RB, 4]]) q.setAttribute(n, new THREE.Float32BufferAttribute(v, k)); q.setIndex(I);
+      const m = new THREE.MeshStandardMaterial({ vertexColors: true, transparent: true, premultipliedAlpha: true, depthWrite: false, roughness: .03, metalness: 0, envMapIntensity: 1.6 });
+      m.onBeforeCompile = sh => { sh.vertexShader = 'attribute vec4 rib;varying vec4 vRib;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvRib=vec4(normalMatrix*rib.xyz,rib.w*620.);'); sh.fragmentShader = 'varying vec4 vRib;\n' + sh.fragmentShader.replace('#include <normal_fragment_maps>', 'normal=normalize(normal+vRib.xyz*.30*cos(vRib.w)*(1.-smoothstep(.7,2.4,fwidth(vRib.w))));').replace('#include <premultiplied_alpha_fragment>', ''); }; m.customProgramCacheKey = () => 'carlens';
+      const o = new THREE.Mesh(q, m); o.renderOrder = 3; g.add(o);
+    }
 
     /* what is seen through the windows from outside: the inner side of the shell, a floor, a dashboard, seats and a wheel */
     function cabin() {
@@ -132,7 +156,7 @@
       }
       const o = new THREE.Mesh(join(all), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .8, envMapIntensity: .6 })); behind.add(o);
     }
-    const metalM = new THREE.MeshStandardMaterial({ vertexColors: true, metalness: 1, roughness: .16 }), dullM = new THREE.MeshStandardMaterial({ vertexColors: true, metalness: 0, roughness: .72, side: THREE.DoubleSide }), wellM = new THREE.MeshBasicMaterial({ color: 0x030304, side: THREE.DoubleSide }), metal /*: Piece[] */ = [], ext /*: Piece[] */ = [], dull /*: Piece[] */ = [], well /*: Piece[] */ = [];
+    const metalM = shiny(new THREE.MeshStandardMaterial({ vertexColors: true, metalness: 1, roughness: .10 })), dullM = new THREE.MeshStandardMaterial({ vertexColors: true, metalness: 0, roughness: .72, side: THREE.DoubleSide }), wellM = new THREE.MeshBasicMaterial({ color: 0x030304, side: THREE.DoubleSide }), metal /*: Piece[] */ = [], ext /*: Piece[] */ = [], dull /*: Piece[] */ = [], well /*: Piece[] */ = [];
     const box = (w, d, h) => new THREE.BoxGeometry(w, d, h), ball = () => new THREE.SphereGeometry(1, 22, 14), tube = (pts, r, n) => new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts.map(v3)), n, r, 6);
     for (const { dw, t, R } of [{ dw: dF, t: s.tyre.F, R: RF }, { dw: dR, t: s.tyre.Rr, R: RR }]) for (const q of [1, -1]) well.push([new THREE.CylinderGeometry(R + .004, R + .004, hw * (1 - D.cut) - (D.well || .03), 30, 1, true, -1.85, 3.7), at(X(dw), q * (hw * (1 + D.cut) - (D.well || .03)) / 2, Z(t.R)), PLAIN], [new THREE.CircleGeometry(R + .01, 30, -.28, PI + .56), at(X(dw), q * hw * D.cut, Z(t.R), PI / 2), PLAIN]);
     well.push([box(L * .74, s.wid * .66, .10), at(X(L * .5), 0, Z(D.floor + .06)), PLAIN]);
@@ -145,7 +169,7 @@
       for (const q of [1, -1]) { pad(.28, .24, .10, 1.98, q * .33, .52, 0, K.seat); pad(.095, .235, .34, 2.27, q * .33, .72, -.22, K.seat); for (const e of [1, -1]) pad(.12, .05, .24, 2.20, q * .33 + e * .19, .68, -.22, 0x6f3a19); ext.push([box(.80, .05, .06), at(X(1.98), q * .615, Z(.845)), 0x6f3a19]); }
       ext.push([box(.80, .13, .16), at(X(1.95), 0, Z(.60)), 0x17181a]); ext.push([new THREE.CapsuleGeometry(.075, 1.02, 4, 12), at(X(1.50), 0, Z(.835)), 0x4a2a16]); ext.push([new THREE.TorusGeometry(.165, .012, 8, 30), at(X(1.74), .33, Z(.86), 0, PI / 2 - .35), 0x1b0f08]); pad(.17, .62, .055, 2.64, 0, .865, 0, 0x15161a);
       const ring = [], G = [], GI = [], n1 = 26, m1 = 10; for (let i = 0; i <= m1; i++) for (let k = 0; k <= n1; k++) { const t = lerp(-1.02, 1.02, k / n1), z = lerp(.86, 1.205, i / m1), h = (z - .82) / .38, w = lerp(.70, .565, h), f = front(z); G.push(X(f + (1 - cos(t) ** .9) * .52), w * sin(t) / sin(1.02), Z(z)); } for (let i = 0; i < m1; i++) for (let k = 0; k < n1; k++) { const q = i * (n1 + 1) + k; GI.push(q, q + 1, q + n1 + 1, q + 1, q + n1 + 2, q + n1 + 1); }
-      const pt = (i, k) => { const q = (i * (n1 + 1) + k) * 3; return [G[q], G[q + 1], G[q + 2]]; }; for (let i = 0; i <= m1; i += 2) ring.push(pt(i, 0)); for (let k = 1; k <= n1; k++) ring.push(pt(m1, k)); for (let i = m1 - 2; i >= 0; i -= 2) ring.push(pt(i, n1)); metal.push([tube(ring, .011, 90), null, 0xe8eaec]); 
+      const pt = (i, k) => { const q = (i * (n1 + 1) + k) * 3; return [G[q], G[q + 1], G[q + 2]]; }; for (let i = 0; i <= m1; i += 2) ring.push(pt(i, 0)); for (let k = 1; k <= n1; k++) ring.push(pt(m1, k)); for (let i = m1 - 2; i >= 0; i -= 2) ring.push(pt(i, n1)); metal.push([tube(ring, .014, 90), null, 0xe8eaec]); ext.push([box(.012, .15, .045), at(X(front(1.16) - .035), 0, Z(1.150), 0, .15), 0x17181a]);
       const scr = new THREE.Mesh(geoOf(G, GI), new THREE.MeshPhysicalMaterial({ color: 0x9fb4bd, transparent: true, opacity: .20, roughness: .03, clearcoat: 1, side: THREE.DoubleSide, depthWrite: false })); scr.renderOrder = 3; g.add(scr);
     }
     for (const { L, m } of [{ L: metal, m: metalM }, { L: dull, m: dullM }, { L: well, m: wellM }]) if (L.length) { const o = new THREE.Mesh(join(L), m); o.castShadow = L === dull; g.add(o); }
@@ -180,11 +204,11 @@
     { const { c, g: q } = Nature.paper(256, 64); q.fillStyle = '#f1eee4'; q.fillRect(0, 0, 256, 64); q.fillStyle = '#141414'; q.font = '600 44px "Jost","Century Gothic",sans-serif'; q.textAlign = 'center'; q.fillText(`DRVL ${CARS.indexOf(s) + 1}`, 128, 49); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; const o = new THREE.Mesh(new THREE.PlaneGeometry(.46, .115), new THREE.MeshStandardMaterial({ map: t, roughness: .5 })); o.rotation.set(PI / 2, -PI / 2 + D.plate[2], 0); o.position.set(X(D.plate[0]) - .006, 0, Z(D.plate[1])); g.add(o); }
 
     /* wheels: rubber, bright parts, brake disc and caliper, four draws each */
-    const rubber = new THREE.MeshStandardMaterial({ color: 0x141517, roughness: .92 }), alloyC = K.alloy, alloy = new THREE.MeshStandardMaterial({ vertexColors: true, metalness: .85, roughness: s.id === 'mx5' ? .14 : .26, side: THREE.DoubleSide }), cal = new THREE.MeshStandardMaterial({ color: K.cal, roughness: .45 });
+    const alloyC = K.alloy, alloy = shiny(new THREE.MeshStandardMaterial({ vertexColors: true, metalness: .92, roughness: s.id === 'mx5' ? .12 : .24, side: THREE.DoubleSide })), cal = new THREE.MeshStandardMaterial({ color: K.cal, roughness: .45 });
     const bar2 = (Q /*: Piece[] */, p, q, r) => { const A = v3(p), B = v3(q), e = new THREE.CylinderGeometry(r, r, A.distanceTo(B), 4); Q.push([e, new THREE.Matrix4().compose(A.clone().add(B).multiplyScalar(.5), new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), B.clone().sub(A).normalize()), new THREE.Vector3(1, 1, 1)), alloyC]); };
     const rims = new Map(), once = (key, make) => { const had = rims.get(key); if (had) return had; const q = make(); rims.set(key, q); return q; }, wheels = []; for (let i = 0; i < 4; i++) {
       const f = i < 2, t = f ? s.tyre.F : s.tyre.Rr, R = t.R, w = t.w, r = s.id === 'mx5' ? t.rim - .004 : t.rim, hub = new THREE.Group(), spin = new THREE.Group(), o = i % 2 ? -1 : 1; hub.add(spin); g.add(hub);
-      const lat = new THREE.Mesh(once(`t${f}`, () => new THREE.LatheGeometry([[r, -w * .46], [r + .012, -w * .49], [R - .045, -w * .515], [R - .014, -w * .47], [R - .002, -w * .40], [R, -w * .2], [R, w * .2], [R - .002, w * .40], [R - .014, w * .47], [R - .045, w * .515], [r + .012, w * .49], [r, w * .46]].map(v2), 48)), rubber); lat.castShadow = true; spin.add(lat);
+      const lat = new THREE.Mesh(once(`t${f}`, () => new THREE.LatheGeometry([[r, -w * .46], [r + .012, -w * .49], [R - .045, -w * .515], [R - .014, -w * .47], [R - .002, -w * .40], [R, -w * .2], [R, w * .2], [R - .002, w * .40], [R - .014, w * .47], [R - .045, w * .515], [r + .012, w * .49], [r, w * .46]].map(v2), 48)), rubber(R, w)); lat.castShadow = true; spin.add(lat);
       const rim = once(`${f} ${o}`, () => {
         const Q /*: Piece[] */ = [], lath = pts => new THREE.LatheGeometry(pts.map(v2), 48), ss = o > 0 ? 1 : -1; const prof = [[r - .034, .20], [r - .020, .34], [r - .012, .44], [r - .002, .475], [r + .004, .455]].map(p => [p[0], ss * p[1] * w]); if (o < 0) prof.reverse(); Q.push([lath(prof), null, alloyC]); const bg = new THREE.CylinderGeometry(r - .012, r - .012, w * .9, 40, 1, true); const { index } = bg, turned = index ? Array.from(index.array) : []; for (let k = 0; k < turned.length; k += 3) { const q = turned[k]; turned[k] = turned[k + 1]; turned[k + 1] = q; } bg.setIndex(turned); bg.computeVertexNormals(); Q.push([bg, null, 0x3a3d40]);
         const pol = (rr, an, y) => [cos(an) * rr, y, sin(an) * rr];
@@ -210,7 +234,7 @@
         return join(Q);
       });
       spin.add(new THREE.Mesh(rim, alloy));
-      const dr = r * (f ? .80 : .74), dm = new THREE.MeshStandardMaterial({ color: 0x77797b, metalness: .9, roughness: .35, emissive: 0xff3a08, emissiveIntensity: 0 }), disc = new THREE.Mesh(once(`d${f}`, () => new THREE.CylinderGeometry(dr, dr, .028, 40)), dm); disc.position.y = o * w * .05; spin.add(disc);
+      const dr = r * (f ? .80 : .74), dm = new THREE.MeshStandardMaterial({ color: 0x4c4e50, metalness: .9, roughness: .35, emissive: 0xff3a08, emissiveIntensity: 0 }), disc = new THREE.Mesh(once(`d${f}`, () => new THREE.CylinderGeometry(dr, dr, .028, 40)), dm); disc.position.y = o * w * .05; spin.add(disc);
       const cp = new THREE.Mesh(once(`c${f}`, () => box(.085, .07, dr * .85)), cal); cp.position.set((f ? -1 : 1) * dr * .80, o * w * .09, .03); if (s.id !== 'cin') hub.add(cp); const bk = new THREE.Mesh(once(`b${f}`, () => new THREE.CircleGeometry(r, 28)), wellM); bk.rotation.x = PI / 2; bk.position.y = -o * w * .30; hub.add(bk); wheels.push({ hub, spin, dm });
     }
     /* the driver's view: see interior.js. It is built when it is first looked at */
