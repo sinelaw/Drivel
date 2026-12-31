@@ -22,11 +22,15 @@ addEventListener('beforeinstallprompt', e => { if (/Android/.test(navigator.user
 </head>
 <body class="menu">
 <div id="load">
-  <h1 class="title">Drivel</h1>
-  <div id="lbar" class="gauge" role="progressbar" aria-label="Loading the game" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><i></i></div>
-  <p id="lsize">Starting</p><p id="lnote" role="status"></p>
-  <button id="lagain" class="quiet" hidden>Try again</button>
-  <noscript>This simulator needs JavaScript.</noscript>
+  <!-- a moment from the game itself, taken by tools/poster.js -->
+  <picture><source media="(max-aspect-ratio: 1/1)" srcset="art/hill-tall.webp"><img src="art/hill-wide.webp" alt="A silver roadster takes off over a hilltop, with the sun on one side and a thunderstorm on the other" fetchpriority="high"></picture>
+  <div>
+    <h1 class="title">Drivel</h1><p id="lsize">Starting</p>
+    <div id="lbar" class="gauge" role="progressbar" aria-label="Loading the game" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><i></i></div>
+    <p id="lnote" role="status"></p>
+    <button id="lagain" class="quiet" hidden>Try again</button>
+    <noscript>This simulator needs JavaScript.</noscript>
+  </div>
 </div>
 <!-- What the game is made of, in running order: file, bytes, bytes on the way (compressed). After changing files run: node tools/sizes.js -->
 <script type="text/plain" id="files">
@@ -136,7 +140,7 @@ addEventListener('beforeinstallprompt', e => { if (/Android/.test(navigator.user
   }).catch(e => { clearInterval(beat); $('lsize').textContent = 'The game could not load'; $('lnote').textContent = e.message; $('lagain').hidden = false; });
 })();
 </script>
-<p id="version" data-id="3d92a9f">31 Dec 2026, 3d92a9f</p>
+<p id="version" data-id="2f97758">31 Dec 2026, 2f97758</p>
 <script>
 /* Asks the server which version is the newest, at the start and whenever the player comes back to the page: a browser can go on with an old page for a while */
 (() => {
