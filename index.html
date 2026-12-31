@@ -73,7 +73,7 @@
   js/field.js 5299 2492
   js/atlas.js 12591 4985
   js/pointer.js 5033 2350
-  js/icons.js 3992 1876
+  js/icons.js 3332 1614
   js/menu.js 9802 3963
   js/main.js 90409 31362
 </script>
@@ -125,7 +125,7 @@
   }).catch(e => { clearInterval(beat); $('lsize').textContent = 'The game could not load'; $('lnote').textContent = e.message; $('lagain').hidden = false; });
 })();
 </script>
-<p id="version" data-id="bd21045">31 Dec 2026, bd21045</p>
+<p id="version" data-id="e4ca6a3">31 Dec 2026, e4ca6a3</p>
 <script>
 /* Asks the server which version is the newest, at the start and whenever the player comes back to the page: a browser can go on with an old page for a while */
 (() => {
@@ -183,7 +183,7 @@
     <div id="mates" class="row" role="radiogroup" aria-labelledby="lmates"><span id="lmates">Companions</span><label class="plate"><input type="radio" name="mates" id="mates-0" value="0"><b>0</b></label><label class="plate"><input type="radio" name="mates" id="mates-1" value="1"><b>1</b></label><label class="plate"><input type="radio" name="mates" id="mates-3" value="3"><b>3</b></label><label class="plate"><input type="radio" name="mates" id="mates-5" value="5"><b>5</b></label></div>
     <div id="rivals" class="row" role="radiogroup" aria-labelledby="lrivals"><span id="lrivals">Rivals</span><label class="plate"><input type="radio" name="rivals" id="rivals-1" value="1"><b>1</b></label><label class="plate"><input type="radio" name="rivals" id="rivals-3" value="3"><b>3</b></label><label class="plate"><input type="radio" name="rivals" id="rivals-5" value="5"><b>5</b></label></div>
     <div id="races" class="row" role="radiogroup" aria-labelledby="lraces"><span id="lraces">Distance</span><label class="plate"><input type="radio" name="races" id="races-1" value="1"><b></b></label><label class="plate"><input type="radio" name="races" id="races-2" value="2"><b></b></label><label class="plate"><input type="radio" name="races" id="races-3" value="3"><b></b></label></div>
-    <div id="levels" class="row" role="radiogroup" aria-labelledby="llevels"><span id="llevels">Handling</span><label class="plate"><input type="radio" name="levels" id="levels-easy" value="easy"><b data-icon="easy">Easy</b></label><label class="plate"><input type="radio" name="levels" id="levels-arcade" value="arcade"><b data-icon="arcade">Arcade</b></label><label class="plate"><input type="radio" name="levels" id="levels-real" value="real"><b data-icon="real">Real</b></label></div>
+    <div id="levels" class="row" role="radiogroup" aria-labelledby="llevels"><span id="llevels">Handling</span><label class="plate"><input type="radio" name="levels" id="levels-easy" value="easy"><b><svg class="bars" viewBox="0 0 24 24" aria-hidden="true"><rect x="2.5" y="14.5" width="5" height="6.5" rx="1.2"/><rect x="9.5" y="9" width="5" height="12" rx="1.2"/><rect x="16.5" y="3.5" width="5" height="17.5" rx="1.2"/></svg>Easy</b></label><label class="plate"><input type="radio" name="levels" id="levels-arcade" value="arcade"><b><svg class="bars" viewBox="0 0 24 24" aria-hidden="true"><rect x="2.5" y="14.5" width="5" height="6.5" rx="1.2"/><rect x="9.5" y="9" width="5" height="12" rx="1.2"/><rect x="16.5" y="3.5" width="5" height="17.5" rx="1.2"/></svg>Arcade</b></label><label class="plate"><input type="radio" name="levels" id="levels-real" value="real"><b><svg class="bars" viewBox="0 0 24 24" aria-hidden="true"><rect x="2.5" y="14.5" width="5" height="6.5" rx="1.2"/><rect x="9.5" y="9" width="5" height="12" rx="1.2"/><rect x="16.5" y="3.5" width="5" height="17.5" rx="1.2"/></svg>Real</b></label></div>
   </fieldset>
   <fieldset id="weathers" data-in="weather"><legend>Weather</legend></fieldset>
   <fieldset id="cars" data-in="car"><legend>Car</legend></fieldset>
