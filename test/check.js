@@ -1,4 +1,4 @@
-/* Runs the driving tests and judges their results, for pull requests. node test/check.js [part]   parts: cars, forest, stunt, drift, endless, pace, keys, flip, crash, leap, sea, sound, smash, rivals, race, rewind, guide, airdrop, easy, grip, smooth */
+/* Runs the driving tests and judges their results, for pull requests. node test/check.js [part]   parts: cars, forest, stunt, drift, endless, pace, keys, flip, crash, leap, sea, sound, smash, rivals, race, rewind, guide, airdrop, easy, exits, grip, smooth */
 const { execFileSync } = require('child_process'), path = require('path'), CARS = require('../js/cars.js'), part = process.argv[2]; let bad = 0;
 const ok = (name, good, more = '') => { if (!good) bad++; console.log(good ? 'ok  ' : 'FAIL', name, more); };
 const run = (f, ...a) => { try { return execFileSync('node', [path.join(__dirname, f), ...a], { encoding: 'utf8', timeout: 400000 }); } catch (e) { ok(`${f} ${a.join(' ')} runs to the end`, false, String(e.stderr || e.message).slice(0, 600)); return ''; } };
@@ -38,4 +38,6 @@ if (!part || part === 'airdrop') { const s = run('airdrop.js'); ok('airdropped c
 if (!part || part === 'grip') { const s = run('grip.js'); ok('extra grip, and no car rolls over with it', s.includes('all passed'), s.split('\n').filter(l => l.startsWith('FAIL')).join('; ')); }
 /* Easy: players who hold gas and wheel, or press keys at random, in the dry, the wet and on snow */
 if (!part || part === 'easy') for (const [car, track, sky] of [['mx5', 'forest', 'clear'], ['mus', 'drift', 'storm'], ['gt3', 'stunt', 'clear'], ['ctr', 'endless', 'snow']]) { const s = run('easy.js', car, track, sky, '40'); ok(`easy keeps the ${car} on the road: ${track}, ${sky}`, (s.match(/^ok /gm) || []).length === 4 && !s.includes('FAIL'), s.split('\n').filter(l => l.startsWith('FAIL')).join('; ')); }
+/* Along the edges of the loops' ends, in every level */
+if (!part || part === 'exits') { const s = run('exits.js'); ok('nothing stops a car where the rail of a loop ends', s.includes('ok  ') && !s.includes('FAIL'), s.split('\n').filter(l => l.startsWith('FAIL')).slice(0, 5).join('; ')); }
 console.log(bad ? bad + ' failed' : 'all passed'); process.exit(bad ? 1 : 0);
