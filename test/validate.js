@@ -34,5 +34,5 @@ for (const s of CARS) {
   c = mk(s); c.aids.esc = false; c.in.throttle = 1; while (c.v[0] * 3.6 < 120) c.step(dt); c.in.throttle = 0.3; let mx = 0;
   for (let i = 0; i < 3000; i++) { c.in.steer = i < 500 ? 0.06 : i < 1000 ? -0.06 : 0; c.step(dt); mx = Math.max(mx, Math.abs(c.o[2])); } ok(c); r.weave = `peak ${mx.toFixed(2)} rad/s, after ${c.o[2].toFixed(4)}`;
   const f = (k, d = 1) => `${r[k] ? r[k].toFixed(d) : '-'} (real ${(s.real[k] || []).map(x => +x.toFixed(2)).join('-') || '?'})`;
-  console.log(`\n${s.basis}\n 0-100 ${f('t100', 2)}  0-200 ${f('t200')}  400m ${f('qm')} @${r.qmv.toFixed(0)}  top ${f('top', 0)}  100-0 ${f('stop100')}  skid ${f('skid', 2)} beta ${r.endBeta}\n rest ${r.rest}  weave ${r.weave}\n ${r.settle} hold ${r.hold}\n ${r.gears}`);
+  console.log(`\n${s.name}\n 0-100 ${f('t100', 2)}  0-200 ${f('t200')}  400m ${f('qm')} @${r.qmv.toFixed(0)}  top ${f('top', 0)}  100-0 ${f('stop100')}  skid ${f('skid', 2)} beta ${r.endBeta}\n rest ${r.rest}  weave ${r.weave}\n ${r.settle} hold ${r.hold}\n ${r.gears}`);
 }

@@ -1,5 +1,6 @@
-/* Car data. Figures marked (S) come from the maker's spec sheet; the rest are estimates chosen to
-   fall in normal ranges and then checked against published performance in test/validate.js.
+/* Car data. These are invented cars, each of a kind and a decade. Figures marked (S) are published ones of
+   a car of that kind and age; the rest are estimates chosen to fall in normal ranges. real is how cars of that kind did in tests, and test/validate.js checks against it.
+   era is the decade that the car looks and drives like, and the menu's grid is sorted by it.
    Units: SI, except torque curves in [rpm, N.m] and springs in N/m at the wheel.
    engine.sound is only heard, never driven: cylinders in firing order, valves in degrees after the firing top centre [exhaust opens,
    shuts, intake opens, shuts], pops a second after lifting off, and pipes as [length, bore] from the head back. Pipe sizes, boost and valve timing are estimates.
@@ -23,7 +24,7 @@
    *   retard?: Boolean, carb?: Number, lope?: Number, crank?: Number, wide?: Number, fan?: { d: Number, ratio: Number, slot: Number, k: Number },
    * } */
   /** type Spec = {
-   *   id: String, name: String, basis: String, layout: "FWD" | "RWD" | "AWD", engineName: String, swap?: String, blurb: String,
+   *   id: String, name: String, era: Number, layout: "FWD" | "RWD" | "AWD", engineName: String, blurb: String,
    *   mass: Number, front: Number, wheelbase: Number, trackF: Number, trackR: Number, cg: Number, len: Number, wid: Number, hgt: Number,
    *   kRoll: Number, yawIndex: Number, CdA: Number, ClF: Number, ClR: Number,
    *   engine: { idle: Number, redline: Number, inertia: Number, drag: [Number, Number], turbo: Turbo | Null, cyl: Number, curve: [Number, Number][], sound: EngineSound },
@@ -41,81 +42,84 @@
   /** const CARS: Spec[] */
   const CARS = [
     {
-      id: 'mx5', name: 'Light roadster', basis: 'Mazda MX-5 ND 2.0', layout: 'RWD', engineName: '2.0 L V4', swap: 'a 2.0 L V4 instead of its own straight four',
-      blurb: 'Small, light and balanced. The best one to learn on.',
-      mass: 1062 + 80, front: 0.52,                                  // (S) 2,341 lb, 52/48, plus driver
-      wheelbase: 2.309, trackF: 1.496, trackR: 1.503,                // (S)
-      cg: 0.46, len: 3.914, wid: 1.735, hgt: 1.235,                  // (S) body size
-      kRoll: 0.50, yawIndex: 0.90,
-      CdA: 0.63, ClF: -0.02, ClR: -0.04,                             // lift coefficient x area; negative = lift
-      engine: { idle: 800, redline: 7500, inertia: 0.09, drag: [14, 0.0036], turbo: null, cyl: 4,
-        curve: [[0, 90], [1000, 145], [2000, 178], [3000, 196], [4000, 205], [5000, 203], [6000, 197], [7000, 184], [7500, 170], [8200, 120]],
-        /* A 90 degree V4 with a 180 degree crank. The banks lean apart, so the pulses come 180, 270, 180 and 90 degrees apart: a loping, uneven beat */
-        sound: { bore: 0.090, stroke: 0.078, cr: 13, order: [1, 3, 2, 4], at: [0, 180, 450, 630], valves: [138, 374, 348, 592], boost: 0, runner: 0.34, duct: 0.50,
-          pipes: { prim: [0.40, 0.40, 0.36, 0.36], d1: 0.041, groups: [[1, 3], [2, 4]], sec: [0.40, 0.046], banks: [[0, 1]], pipe: [1.9, 0.055], box: [0.40, 0.15, 0.6], tail: [0.35, 0.050] }, pops: 0.5, gain: 0.011, exh: 1, inl: 1, block: 1e-3 } },
-      gears: [5.087, 2.991, 2.035, 1.594, 1.286, 1.0], reverse: 4.696, final: 2.866, // (S)
-      shift: 0.28, Iin: 0.006, shaft: [9500, 95], clutch: 330, launch: 4200, eff: 0.93,
-      diffR: { preload: 40, power: 0.28, coast: 0.18 },
-      tyre: { F: { w: 0.205, R: 0.308, rim: 0.216 }, Rr: { w: 0.205, R: 0.308, rim: 0.216 }, muF: 1.16, muR: 1.19, kpk: 0.105, apkF: 8.2, apkR: 7.4 },
-      wheelI: 0.95, unsprung: 33,
-      springF: 27000, springR: 23000, arbF: 14000, arbR: 5000, bumpF: 1700, rebF: 3100, bumpR: 1500, rebR: 2800,
-      rcF: 0.06, rcR: 0.11, anti: 0.10, travel: 0.085,
-      brake: { torque: 4500, bias: 0.655, discF: 5.6, discR: 4.4, fade: 480 },
+      /* A small open car of the early sixties. stop100 and skid are estimates. */
+      id: 'mx5', name: 'Roadster', era: 1960, layout: 'RWD', engineName: '1.8 L four',
+      blurb: 'Light, simple and honest, on thin tyres. It slides early and gently, so it is a good one to learn on.',
+      mass: 940 + 80, front: 0.53,
+      wheelbase: 2.309, trackF: 1.496, trackR: 1.503,
+      cg: 0.48, len: 3.914, wid: 1.735, hgt: 1.235,
+      kRoll: 0.50, yawIndex: 0.92,
+      CdA: 0.80, ClF: -0.05, ClR: -0.05,                             // lift coefficient x area; negative = lift
+      engine: { idle: 800, redline: 6000, inertia: 0.20, drag: [13, 0.0040], turbo: null, cyl: 4,                                  // (S) 95 hp at 5,400 rpm, 149 N.m at 3,000
+        curve: [[0, 70], [1000, 118], [2000, 141], [3000, 149], [4000, 145], [4800, 135], [5400, 125], [6000, 106], [6600, 60]],
+        /* A long-stroke iron four with two carburettors. Its cast manifold joins the two middle cylinders at the head and gathers all four at once, then one thin pipe with a small silencer */
+        sound: { bore: 0.0803, stroke: 0.0889, cr: 8.8, order: [1, 3, 4, 2], valves: [129, 381, 344, 596], boost: 0, runner: 0.20, duct: 0.16, carb: 1,  // (S) bore, stroke, ratio
+          pipes: { prim: [0.30, 0.18, 0.18, 0.30], d1: 0.037, groups: [[1, 4], [2, 3]], sec: [0.45, 0.038], banks: [[0, 1]], pipe: [1.9, 0.042], box: [0.45, 0.14, 0.45], tail: [0.55, 0.040] }, pops: 1.5, gain: 0.013, exh: 1, inl: 1, block: 1e-3 } },
+      gears: [3.636, 2.214, 1.374, 1.0], reverse: 4.755, final: 3.909, // (S)
+      shift: 0.50, Iin: 0.006, shaft: [7000, 75], clutch: 240, launch: 2600, eff: 0.88,
+      diffR: { preload: 8, power: 0.05, coast: 0.05 },               // an open one
+      tyre: { F: { w: 0.155, R: 0.308, rim: 0.216 }, Rr: { w: 0.155, R: 0.308, rim: 0.216 }, muF: 0.87, muR: 0.90, kpk: 0.125, apkF: 9.8, apkR: 9.0 },
+      wheelI: 0.85, unsprung: 40,                                    // wire wheels, and a live axle at the back
+      springF: 18000, springR: 18000, arbF: 8000, arbR: 0, bumpF: 1100, rebF: 2100, bumpR: 1100, rebR: 2000,
+      rcF: 0.06, rcR: 0.21, anti: 0.08, travel: 0.085,
+      brake: { torque: 3400, bias: 0.66, discF: 5.4, discR: 4.0, fade: 450 },    // discs in front, drums behind
       steerLock: 34, steerRatio: 15.5,
-      real: { t100: [6.3, 6.5], qm: [14.4], top: [219, 233], stop100: [35], skid: [0.95] },
-      cabin: { glass: [1.0, 4.5], skin: [2.2, 8, 0], gap: 1.9, soft: 2.2, room: 1.6, mounts: 0.5, roof: null, rake: 32, screen: [1.25, 0.60] },   // the top is down
-      look: { hood: 0.60, cabin: 'roadster', colour: 0xaab4b9 }
+      real: { t100: [13.0, 13.7], qm: [18.5, 18.7], top: [167, 171], stop100: [47], skid: [0.74] },
+      cabin: { glass: [1.0, 4.5], skin: [2.2, 8, 0], gap: 1.9, soft: 2.2, room: 1.6, mounts: 0.8, roof: null, rake: 32, screen: [1.25, 0.60] },   // the top is down
+      look: { hood: 0.60, cabin: 'roadster', colour: 0x6f97b0 }
     },
     {
-      id: 'ctr', name: 'Hot hatch', basis: 'Honda Civic Type R (FL5)', layout: 'FWD', engineName: '2.0 L four',
-      blurb: 'Front-wheel drive. Pulls itself straight, pushes wide if you rush it. Its turbo needs a moment to wake at low revs.',
-      mass: 1446 + 80, front: 0.62,                                  // (S) 3,188 lb, 62/38
-      wheelbase: 2.736, trackF: 1.626, trackR: 1.613, cg: 0.50, len: 4.595, wid: 1.890, hgt: 1.407, // (S)
-      kRoll: 0.54, yawIndex: 0.92, CdA: 0.74, ClF: 0.03, ClR: 0.08,
-      engine: { idle: 850, redline: 7000, inertia: 0.12, drag: [16, 0.0045], turbo: { boost: 1.55, shaft: 165000, I: 3.2e-5, n: 1, flow: 0.050 }, cyl: 4,
-        curve: [[0, 100], [1000, 185], [2000, 330], [2600, 420], [4000, 420], [5000, 402], [6000, 370], [6500, 345], [7000, 312], [7600, 200]],
-        sound: { bore: 0.086, stroke: 0.0859, cr: 9.8, order: [1, 3, 4, 2], valves: [146, 370, 352, 580], boost: 1.55, shaft: 165000, whistle: 1, charge: { n: 1, vol: 0.007, surge: 0.060, duct: [0.8, 0.050], valve: 0.025 }, runner: 0.22, duct: 0.9,  // (S) ratio
-        /* the manifold is cast inside the head: very short, straight into one turbine */
-        pipes: { prim: [0.13, 0.08, 0.08, 0.13], d1: 0.036, groups: [[1, 2, 3, 4]], banks: [[0]], turbine: 0.8, pipe: [2.9, 0.070], box: [0.45, 0.19, 0.5], tail: [0.30, 0.065] }, pops: 2.5, gain: 0.0115, exh: 1, inl: 1, block: 1e-3 } },
-      gears: [3.625, 2.115, 1.529, 1.125, 0.911, 0.734], reverse: 3.757, final: 3.842, // (S)
-      shift: 0.27, Iin: 0.008, shaft: [12000, 110], clutch: 700, launch: 3600, eff: 0.92,
-      diffF: { preload: 60, power: 0.34, coast: 0.10 },
-      tyre: { F: { w: 0.265, R: 0.321, rim: 0.241 }, Rr: { w: 0.265, R: 0.321, rim: 0.241 }, muF: 1.22, muR: 1.22, kpk: 0.10, apkF: 7.6, apkR: 6.8 },
-      wheelI: 1.25, unsprung: 42,
-      springF: 42000, springR: 46000, arbF: 14000, arbR: 34000, bumpF: 2600, rebF: 4600, bumpR: 2500, rebR: 4400,
-      rcF: 0.05, rcR: 0.12, anti: 0.10, travel: 0.080,
-      brake: { torque: 7400, bias: 0.72, discF: 9.4, discR: 4.2, fade: 560 },
-      steerLock: 34, steerRatio: 11.6,
-      real: { t100: [5.4], qm: [13.0], top: [275], stop100: [36.3], skid: [1.04] },
-      cabin: { glass: [2.9, 4.0], skin: [7.5, 8, 1], gap: 0.0012, soft: 4.6, room: 3.1, mounts: 0.6, roof: 'steel', rake: 28, screen: [1.35, 0.85] },
-      look: { hood: 0.50, cabin: 'hatch', colour: 0xb30d0d }
+      /* A light hatchback of the early eighties. The body is drawn about an eighth larger than such cars were. So that it goes as they did, the final drive (3.65) is raised by as much as the wheels are larger, and yawIndex is lowered until the car is as quick to turn as one of the usual size. Some of stop100 and skid are estimates. */
+      id: 'ctr', name: 'Hot hatch', era: 1980, layout: 'FWD', engineName: '1.8 L four',
+      blurb: 'Hardly heavier than the roadster, and eager. The front wheels pull and steer, so it runs wide if you rush it, and tucks its nose in when you lift off.',
+      mass: 840 + 80, front: 0.62,                                   // (S) 840 kg
+      wheelbase: 2.736, trackF: 1.626, trackR: 1.613, cg: 0.52, len: 4.595, wid: 1.890, hgt: 1.407,
+      kRoll: 0.54, yawIndex: 0.74, CdA: 0.77, ClF: -0.04, ClR: -0.02,
+      engine: { idle: 900, redline: 6500, inertia: 0.14, drag: [12, 0.0036], turbo: null, cyl: 4,                                  // (S) 112 hp at 5,800 rpm, 153 N.m at 3,500
+        curve: [[0, 75], [1000, 118], [2000, 140], [3000, 151], [3500, 153], [4500, 149], [5200, 143], [5800, 136], [6300, 122], [6500, 114], [7000, 65]],
+        /* injection, and a cast manifold with two outlets: the outer pair and the inner pair meet further down */
+        sound: { bore: 0.081, stroke: 0.0864, cr: 10, order: [1, 3, 4, 2], valves: [134, 378, 346, 590], boost: 0, runner: 0.32, duct: 0.55,  // (S) bore, stroke, ratio
+          pipes: { prim: [0.24, 0.16, 0.16, 0.24], d1: 0.036, groups: [[1, 4], [2, 3]], sec: [0.55, 0.040], banks: [[0, 1]], pipe: [2.2, 0.048], box: [0.45, 0.16, 0.5], tail: [0.35, 0.045] }, pops: 1, gain: 0.012, exh: 1, inl: 1, block: 1e-3 } },
+      gears: [3.45, 2.12, 1.44, 1.13, 0.912], reverse: 3.17, final: 3.65 * 0.321 / 0.289,
+      shift: 0.38, Iin: 0.005, shaft: [8000, 80], clutch: 260, launch: 2900, eff: 0.90,
+      diffF: { preload: 8, power: 0.05, coast: 0.05 },               // an open one
+      tyre: { F: { w: 0.185, R: 0.321, rim: 0.241 }, Rr: { w: 0.185, R: 0.321, rim: 0.241 }, muF: 0.93, muR: 0.95, kpk: 0.115, apkF: 9.0, apkR: 8.0 },
+      wheelI: 0.90, unsprung: 32,
+      springF: 20000, springR: 19000, arbF: 4000, arbR: 15000, bumpF: 1300, rebF: 2400, bumpR: 1200, rebR: 2200,
+      rcF: 0.05, rcR: 0.12, anti: 0.10, travel: 0.085,
+      brake: { torque: 3500, bias: 0.75, discF: 5.2, discR: 2.8, fade: 440 },    // discs in front, drums behind
+      steerLock: 34, steerRatio: 17,
+      real: { t100: [9.2, 9.7], qm: [], top: [183, 191], stop100: [43], skid: [0.78] },
+      cabin: { glass: [2.9, 4.0], skin: [7.5, 7, 0.8], gap: 0.0020, soft: 4.2, room: 3.1, mounts: 0.7, roof: 'steel', rake: 28, screen: [1.35, 0.85] },
+      look: { hood: 0.50, cabin: 'hatch', colour: 0xe0a90c }
     },
     {
-      id: 'gt3', name: 'Rear-engined GT', basis: 'Porsche 911 GT3 (992.2)', layout: 'RWD', engineName: '4.0 L six',
-      blurb: 'Flat six behind the rear axle. Huge traction, but lift off mid-corner and the tail comes round.',
-      mass: 1479 + 80, front: 0.395,                                 // (S) 1,479 kg DIN; 60.5% rear as tested
-      wheelbase: 2.457, trackF: 1.601, trackR: 1.553, cg: 0.44, len: 4.570, wid: 1.852, hgt: 1.279, // (S)
-      kRoll: 0.50, yawIndex: 1.02, CdA: 0.72, ClF: 0.16, ClR: 0.40,  // (S) CdA
-      engine: { idle: 950, redline: 9000, inertia: 0.085, drag: [20, 0.0050], turbo: null, cyl: 6,
-        curve: [[0, 150], [1000, 250], [2000, 315], [3000, 362], [4000, 392], [5000, 425], [6250, 450], [7000, 444], [8000, 432], [8500, 421], [9000, 398], [9500, 300]],
-        sound: { bore: 0.102, stroke: 0.0815, cr: 13.3, order: [1, 6, 2, 4, 3, 5], valves: [126, 384, 336, 606], boost: 0, runner: 0.30, duct: 0.40, retard: true,
-        /* three into one on each side, close to equal, then a short crossover: each side fires every 240 degrees */
-        pipes: { prim: [0.52, 0.47, 0.44, 0.44, 0.47, 0.52], d1: 0.044, groups: [[1, 2, 3], [4, 5, 6]], banks: [[0], [1]], pipe: [0.75, 0.060], cross: true, box: [0.34, 0.16, 0.7], tail: [0.28, 0.062] }, pops: 1.5, gain: 0.0085, exh: 1, inl: 1.5, block: 1e-3 } },
-      gears: [3.75, 2.38, 1.72, 1.34, 1.11, 0.96, 0.84], reverse: 3.42, final: 4.54, // (S)
-      shift: 0.08, Iin: 0.006, shaft: [15000, 130], dct: true, clutch: 800, launch: 6500, eff: 0.92,
-      diffR: { preload: 80, power: 0.32, coast: 0.38 },
-      tyre: { F: { w: 0.255, R: 0.343, rim: 0.254 }, Rr: { w: 0.315, R: 0.361, rim: 0.267 }, muF: 1.31, muR: 1.35, kpk: 0.095, apkF: 6.9, apkR: 6.2 },
-      wheelI: 1.45, unsprung: 40,
-      springF: 60000, springR: 98000, arbF: 32000, arbR: 16000, bumpF: 3200, rebF: 5600, bumpR: 4800, rebR: 8200,
-      rcF: 0.05, rcR: 0.09, anti: 0.10, travel: 0.065,
-      brake: { torque: 8800, bias: 0.585, discF: 11.5, discR: 9.5, fade: 700 },
+      /* A short car of the seventies with its engine behind the seats. The body is drawn about an eighth larger than such cars were. As for the hot hatch, the final drive (3.824) is raised by as much as the rear wheels are larger, and yawIndex is lowered to give it a short car's quickness. stop100 and skid are estimates. */
+      id: 'gt3', name: 'Rally car', era: 1970, layout: 'RWD', engineName: '2.4 L V6',
+      blurb: 'A light wedge with its V6 in the middle, just behind the seats. It turns the moment you ask and spins if you lift off in a bend. Be quick with the wheel.',
+      mass: 980 + 80, front: 0.39,                                   // (S) 980 kg
+      wheelbase: 2.457, trackF: 1.601, trackR: 1.630, cg: 0.45, len: 4.570, wid: 1.852, hgt: 1.279,
+      kRoll: 0.48, yawIndex: 0.74, CdA: 0.77, ClF: -0.02, ClR: 0.06,
+      engine: { idle: 950, redline: 7800, inertia: 0.13, drag: [17, 0.0044], turbo: null, cyl: 6,                                  // (S) 190 hp at 7,000 rpm, 226 N.m at 4,000
+        curve: [[0, 90], [1000, 150], [2000, 188], [3000, 214], [4000, 226], [5000, 222], [6000, 211], [7000, 193], [7400, 182], [7800, 168], [8300, 100]],
+        /* 65 degrees between the banks and crank pins set to match, so it fires evenly. Three twin carburettors stand right behind the seats. Three into one on each side, then a short way to one wide silencer */
+        sound: { bore: 0.0925, stroke: 0.060, cr: 9, order: [1, 4, 2, 5, 3, 6], valves: [126, 386, 334, 594], boost: 0, runner: 0.18, duct: 0.12, carb: 1,  // (S) bore, stroke, ratio
+          pipes: { prim: [0.45, 0.40, 0.45, 0.45, 0.40, 0.45], d1: 0.038, groups: [[1, 2, 3], [4, 5, 6]], banks: [[0], [1]], pipe: [0.70, 0.050], cross: true, box: [0.36, 0.16, 0.65], tail: [0.28, 0.048] }, pops: 3, gain: 0.0105, exh: 1, inl: 1.6, block: 1e-3 } },
+      gears: [3.554, 2.459, 1.781, 1.320, 0.986], reverse: 3.30, final: 3.824 * 0.361 / 0.321,
+      shift: 0.34, Iin: 0.006, shaft: [9500, 95], clutch: 380, launch: 3600, eff: 0.89,
+      diffR: { preload: 50, power: 0.30, coast: 0.25 },
+      tyre: { F: { w: 0.205, R: 0.343, rim: 0.254 }, Rr: { w: 0.225, R: 0.361, rim: 0.267 }, muF: 0.99, muR: 1.02, kpk: 0.115, apkF: 8.4, apkR: 7.6 },
+      wheelI: 1.15, unsprung: 34,
+      springF: 24000, springR: 36000, arbF: 15000, arbR: 9000, bumpF: 1500, rebF: 2700, bumpR: 2100, rebR: 3700,
+      rcF: 0.05, rcR: 0.09, anti: 0.08, travel: 0.080,
+      brake: { torque: 4600, bias: 0.55, discF: 6.0, discR: 6.0, fade: 480 },
       steerLock: 33, steerRatio: 14.0,
-      real: { t100: [3.4], t200: [10.8], qm: [11.0], top: [311], stop100: [31.9], skid: [1.10, 1.11] },
-      cabin: { glass: [2.1, 3.5], skin: [6.0, 6.5, 0.6], gap: 0.0016, soft: 3.2, room: 2.3, mounts: 1.3, roof: 'carbon', rake: 30, screen: [1.25, 0.75] },   // (S) thin glass, carbon roof as an option
-      look: { hood: 0.40, cabin: 'fastback', colour: 0xd8480a }
+      real: { t100: [6.3, 7.2], qm: [], top: [210, 233], stop100: [41], skid: [0.86] },
+      cabin: { glass: [2.1, 3.5], skin: [6.0, 5.5, 0.1], gap: 0.0040, soft: 2.4, room: 2.0, mounts: 1.4, roof: 'bare', rake: 30, screen: [1.25, 0.75] },   // a thin plastic shell with hardly any lining
+      look: { hood: 0.40, cabin: 'fastback', colour: 0xe6e3da }
     },
     {
-      id: 'gtr', name: 'All-wheel-drive GT', basis: 'Nissan GT-R (R35, 2017)', layout: 'AWD', engineName: '3.8 L V6',
+      id: 'gtr', name: 'Grand tourer', era: 2000, layout: 'AWD', engineName: '3.8 L V6',
       blurb: 'Heavy and very fast. All four wheels pull it out of corners, once its two turbos are up to speed.',
       mass: 1760 + 80, front: 0.54,                                  // (S)
       wheelbase: 2.780, trackF: 1.590, trackR: 1.600, cg: 0.49, len: 4.710, wid: 1.895, hgt: 1.370, // (S)
@@ -136,10 +140,10 @@
       steerLock: 33, steerRatio: 15.0,
       real: { t100: [3.0], t200: [10.5], qm: [10.9], top: [315, 320], stop100: [32], skid: [0.98] },
       cabin: { glass: [2.6, 4.5], skin: [7.0, 9, 1], gap: 0.0010, soft: 4.4, room: 2.8, mounts: 0.7, roof: 'steel', rake: 28, screen: [1.35, 0.80] },
-      look: { hood: 0.56, cabin: 'coupe', colour: 0x125a42 }
+      look: { hood: 0.56, cabin: 'coupe', colour: 0x5c1220 }
     },
     {
-      id: 'sup', name: 'Supercar', basis: 'McLaren 720S', layout: 'RWD', engineName: '6.5 L V12', swap: 'a 6.5 L V12 instead of its own V8',
+      id: 'sup', name: 'Supercar', era: 2010, layout: 'RWD', engineName: '6.5 L V12',
       blurb: 'Mid-engined and brutally quick. The weight sits between the axles, so it turns fast and can let go fast.',
       mass: 1419 + 80, front: 0.42,                                  // (S) 1,419 kg DIN; the split is an estimate
       wheelbase: 2.670, trackF: 1.674, trackR: 1.629, cg: 0.42, len: 4.543, wid: 1.930, hgt: 1.196, // (S)
@@ -160,11 +164,11 @@
       steerLock: 32, steerRatio: 13.5,
       real: { t100: [2.6, 2.9], t200: [7.1], qm: [9.9], top: [341, 348], stop100: [29], skid: [1.10] },
       cabin: { glass: [2.6, 4.0], skin: [5.0, 6.5, 0.8], gap: 0.0012, soft: 3.2, room: 2.0, mounts: 1.2, roof: 'carbon', rake: 25, screen: [1.35, 0.95] },
-      look: { hood: 0.30, cabin: 'cab-forward', colour: 0xb04a10 }
+      look: { hood: 0.30, cabin: 'cab-forward', colour: 0x17427c }
     },
     {
-      /* The shell is a Silvia S15; the engine (a 5.3 L cross-plane V8, a common swap), tyres, steering and suspension are typical club drift parts, so there are no published figures to match. */
-      id: 'drf', name: 'Drift coupe', basis: 'Nissan Silvia S15', layout: 'RWD', engineName: '5.3 L V8', tuned: true, swap: 'an American V8 and tuned parts', selfSteer: true, aids: { tc: false, esc: false },
+      /* A light coupe of the nineties; the engine (a 5.3 L cross-plane V8, a common swap), tyres, steering and suspension are typical club drift parts, so there are no published figures to match. */
+      id: 'drf', name: 'Drift coupe', era: 1990, layout: 'RWD', engineName: '5.3 L V8', tuned: true, selfSteer: true, aids: { tc: false, esc: false },
       blurb: 'Set up to slide: a 400 hp V8, a locking diff, extra steering lock and rear tyres that let go gently.',
       mass: 1240 + 80, front: 0.55,
       wheelbase: 2.525, trackF: 1.560, trackR: 1.540, cg: 0.46, len: 4.445, wid: 1.800, hgt: 1.265,  // (S) wheelbase and length
@@ -185,11 +189,11 @@
       steerLock: 52, steerRatio: 9.0,
       real: { t100: [], qm: [], top: [], stop100: [38], skid: [1.00] },       // the last two are estimates, used by the autopilot
       cabin: { glass: [2.4, 4.0], skin: [6.8, 6.5, 0], gap: 0.0035, soft: 2.0, room: 2.7, mounts: 1.6, roof: 'bare', rake: 28, screen: [1.30, 0.75] },   // stripped out, on hard engine mounts
-      look: { hood: 0.52, cabin: 'coupe', colour: 0x0c4152 }
+      look: { hood: 0.52, cabin: 'coupe', colour: 0x1c6e62 }
     },
     {
-      /* Published figures vary a lot between period tests of this car. Power and torque are what the engine gives as fitted, not the advertised gross 450 hp and 678 N.m; stop100 is worked out from Car Life's 80-0 mph in 259 ft for its sister car. */
-      id: 'mus', name: 'Muscle car', basis: 'Chevrolet Chevelle SS 454 (1970)', layout: 'RWD', engineName: '7.4 L V8',
+      /* Published figures for such cars vary a lot between period tests. Power and torque are what the engine gives as fitted, not the gross figures of the advertisements; stop100 is worked out from a test that braked from 80 mph. */
+      id: 'mus', name: 'Muscle car', era: 1970, layout: 'RWD', engineName: '7.4 L V8',
       blurb: 'A huge V8 that stumbles and rumbles at idle and pulls from nothing. Fast in a straight line, soft and heavy everywhere else, so brake early.',
       mass: 1769 + 80, front: 0.57,                                  // (S) about 3,900 lb, 57/43
       wheelbase: 2.845, trackF: 1.524, trackR: 1.519, cg: 0.54, len: 5.009, wid: 1.915, hgt: 1.336, // (S)
@@ -213,11 +217,11 @@
       steerLock: 36, steerRatio: 18,
       real: { t100: [6.3], qm: [13.4, 13.8], top: [201], stop100: [47.6], skid: [0.75] },   // the last is an estimate
       cabin: { glass: [2.8, 5.0], skin: [8.0, 9, 0.5], gap: 0.0060, soft: 4.4, room: 3.3, mounts: 0.8, roof: 'steel', rake: 35, screen: [1.45, 0.65] },   // doors without frames, and old seals
-      look: { hood: 0.60, cabin: 'coupe', colour: 0xf0b000 }
+      look: { hood: 0.60, cabin: 'coupe', colour: 0x9c4410 }
     },
     {
-      /* The quickest road version of the tiny Fiat, tuned by Abarth. Nobody seems to have published its acceleration, so stop100 and skid are estimates. */
-      id: 'cin', name: 'Tiny city car', basis: 'Fiat Abarth 695 SS (1965)', layout: 'RWD', engineName: '0.7 L twin',
+      /* A tiny car of the sixties with a tuned twin behind the seats. Nobody seems to have published the acceleration of such cars, so stop100 and skid are estimates. */
+      id: 'cin', name: 'City car', era: 1960, layout: 'RWD', engineName: '0.7 L twin',
       blurb: 'Two cylinders, 38 hp and less than half a tonne. Keep your foot down and do not lose speed in the bends, because it takes an age to come back.',
       mass: 470 + 80, front: 0.44,                                   // (S) 470 kg
       wheelbase: 1.840, trackF: 1.121, trackR: 1.135, cg: 0.48, len: 2.970, wid: 1.320, hgt: 1.325, // (S)
@@ -239,7 +243,7 @@
       steerLock: 34, steerRatio: 13,
       real: { t100: [], qm: [], top: [140], stop100: [45], skid: [0.80] },
       cabin: { glass: [1.5, 4.0], skin: [4.5, 6.5, 0], gap: 0.0080, soft: 1.8, room: 1.5, mounts: 1.3, roof: 'canvas', rake: 48, screen: [0.95, 0.42] },
-      look: { hood: 0.30, cabin: 'bubble', colour: 0x8fc0b4 }
+      look: { hood: 0.30, cabin: 'bubble', colour: 0x7fa596 }
     }
   ];
   root.CARS = CARS;

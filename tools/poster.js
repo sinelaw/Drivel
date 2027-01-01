@@ -1,11 +1,11 @@
 /* Takes the pictures on the loading screen, art/hill-wide.webp and art/hill-tall.webp, with the game's own graphics: node tools/poster.js
-   The autopilot drives a car flat out over a hilltop on the endless roads. It comes up the hill at more than 200 km/h, and from there on the physics alone moves it: at that speed it leaves the ground by itself.
+   The autopilot drives a car flat out over a hilltop on the endless roads. It comes up the hill at about 150 km/h, which is within its own top speed, and from there on the physics alone moves it: at that speed it leaves the ground by itself.
    Just after that time stands still. The camera goes along with the car, so the road and the hill streak, by as far as the physics moves the car past them (the wheels are left sharp, to show their spokes), and the game draws the moment several times larger than the picture needs, which smooths every edge.
    It gives the same picture every time, as far as the eye can tell, as long as the game itself has not changed: the lightning bolts are kept as the numbers under dice.
    --try draws them small and fast, into shots/. Needs playwright. Afterwards run node tools/sizes.js */
 const { chromium } = require('playwright'), http = require('http'), fs = require('fs'), path = require('path'), root = path.join(__dirname, '..'), types = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css' }, small = process.argv.includes('--try');
-/* The hill. paint: the car's colour here, a deep red, because its own silver is pale against the storm. land: which endless roads, x, y: its top, runs: how far before it the car sets off, v: at how many m/s at first. from, to: how far past the top it may be in the picture, in metres, dice: where the game's dice stand as the land is made and as the car sets off, so that both stay the same when something else throws them. high: how high every tyre has to be over the road, in centimetres */
-const HILL = { car: 'mx5', paint: 0xa81010, land: 17, x: -2999, y: 1358, runs: [100, 120, 150, 180], v: 60, from: 1, to: 11, dice: [-145530081, -929893293], high: 10 };
+/* The hill. paint: the car's colour here, a deep red, because its own pale blue is lost against the storm. land: which endless roads, x, y: its top, runs: how far before it the car sets off, v: at how many m/s at first. from, to: how far past the top it may be in the picture, in metres, dice: where the game's dice stand as the land is made and as the car sets off, so that both stay the same when something else throws them. high: how high every tyre has to be over the road, in centimetres */
+const HILL = { car: 'mx5', paint: 0xa81010, land: 280, x: -7599, y: 2689, runs: [60, 70, 80], v: 44, from: 1, to: 14, dice: [-145530081, -929893293], high: 9 };
 /* The thunderstorm of the game's changing weather, put where the picture needs it. turn: radians to the left of straight behind the car, far: metres */
 const STORM = { turn: -.12, far: 1700 };
 /* at: the eye, to: what it looks at, both in metres from the middle of the car: ahead, left, up. bolt: where the game's dice stand as it strikes, which decides its place and shape, and how many seconds ago that was. light: the exposure, .92 in the game. over: how many times larger it is drawn. open: for how many seconds light is gathered, times: how many drawings are averaged. veil: how much of the sun's glare lies over the picture, 1 in the game */
@@ -21,10 +21,10 @@ function drive(o) {
   /* how high each tyre is over the road, cm */
   const high = () => c.w.map(w => { const R = c.R, g = {}, x = c.p[0] + R[0] * w.x + R[1] * w.y, y = c.p[1] + R[3] * w.x + R[4] * w.y; T.ground(x, y, 11, g, c.p[2]); return Math.round((c.p[2] + R[6] * w.x + R[7] * w.y + R[8] * (w.hub + w.c) - w.R - g.z) * 100); });
   const pace = document.getElementById('prange'); pace.value = pace.max; pace.dispatchEvent(new Event('input', { bubbles: true })); S.start(true); for (let i = 0; i < 400; i++) S.quick(1 / 60);          // the autopilot takes a moment to get into that mood
-  for (let v = o.v; v < o.v + 10; v += .5) for (const run of o.runs) {
+  for (let v = o.v; v < o.v + 3.5; v += .5) for (const run of o.runs) {
     const s = hill - run / T.ds, yaw = Math.atan2(T.ty[s], T.tx[s]);
     S.W.traverse(m => { const k = m.geometry && m.geometry.attributes.color; if (k && k.count === 6400) { k.array.fill(0); k.needsUpdate = true; } });          // without the tyre marks of the tries before
-    c.reset(T.x[s], T.y[s], yaw); for (let i = 0; i < 400; i++) c.step(.001); c.v = [Math.cos(yaw) * v, Math.sin(yaw) * v, 0]; for (const w of c.w) w.om = v / w.R; c.gear = 5; S.driver.find(false);
+    c.reset(T.x[s], T.y[s], yaw); for (let i = 0; i < 400; i++) c.step(.001); c.v = [Math.cos(yaw) * v, Math.sin(yaw) * v, 0]; for (const w of c.w) w.om = v / w.R; c.gear = Math.min(5, c.spec.gears.length); S.driver.find(false);
     for (let n = 0, x; n < 1000 && (x = at()) < o.to; n++) {
       S.quick(1 / 120); if (x < o.from) continue; const [a, b, d, e] = high(); if (Math.min(a, b, d, e) < o.high || a + b < d + e - 12 || Math.abs(a - b) > 10 || Math.abs(Math.sin(Math.atan2(L.ty, L.tx) - c.yaw)) > .05) continue;
       S.world.recentre(c.p); S.world.settle(S.world.W.localToWorld(new THREE.Vector3(...c.p)), 4000); S.world.follow(S.world.W.localToWorld(new THREE.Vector3(...c.p))); S.render(1e-4); return { 'set off at': v, 'before the top, m': run, 'km/h': Math.round(c.speed * 3.6), 'past the top, m': Math.round(x), 'tyres over the road, cm': high() };

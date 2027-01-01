@@ -3,11 +3,11 @@ const { execFileSync } = require('child_process'), path = require('path'), CARS 
 const ok = (name, good, more = '') => { if (!good) bad++; console.log(good ? 'ok  ' : 'FAIL', name, more); };
 const run = (f, ...a) => { try { return execFileSync('node', [path.join(__dirname, f), ...a], { encoding: 'utf8', timeout: 400000 }); } catch (e) { ok(`${f} ${a.join(' ')} runs to the end`, false, String(e.stderr || e.message).slice(0, 600)); return ''; } };
 const num = (s, re) => +(re.exec(s) || [])[1];                          // NaN when the figure is missing, and every comparison with NaN fails
-/* Each car against the published figures of the real one, with 15% to spare. */
+/* Each car against test figures of real cars of its kind and age, with 15% to spare. */
 if (!part || part === 'cars') for (const c of CARS) {
   const s = run('validate.js', c.id); let n = 0;
   for (const [, what, is, lo, hi] of s.matchAll(/(0-100|0-200|400m|top|100-0|skid) ([\d.]+) \(real ([\d.]+)(?:-([\d.]+))?\)/g)) { n++; if (!(+is > lo * .85 && +is < (hi || lo) * 1.15)) ok(`${c.id} ${what}`, false, `${is}, the real car ${lo}${hi ? ' to ' + hi : ''}`); }
-  ok(`${c.id}: ${n} figures within 15% of the real car`, n > 1); ok(`${c.id}: stands still when parked`, Math.abs(num(s, /creep (-?[\d.]+)/)) < .01 && Math.abs(num(s, /hold (-?[\d.]+)/)) < .05);
+  ok(`${c.id}: ${n} figures within 15% of real cars of its kind`, n > 1); ok(`${c.id}: stands still when parked`, Math.abs(num(s, /creep (-?[\d.]+)/)) < .01 && Math.abs(num(s, /hold (-?[\d.]+)/)) < .05);
 }
 /* The autopilot, which has only the wheel, pedals and gears, gets every car round every circuit. */
 for (const t of ['forest', 'stunt', 'drift']) if (!part || part === t) {

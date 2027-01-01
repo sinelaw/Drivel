@@ -44,8 +44,6 @@ jobs:
         run: node test/touch.js
       - name: Icons, and the words that go with them
         run: node test/icons.js
-      - name: The car radio
-        run: node test/radio.js quick
       - name: Offers phones to install the game
         run: node test/install.js
       - name: Offers a new version in the menu
@@ -98,5 +96,24 @@ jobs:
         if: always()
         with:
           name: pictures-blur
+          path: shots/
+          if-no-files-found: ignore
+  radio:
+    name: Car radio in a browser
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+      - run: npm install --no-audit --no-fund
+      - run: npx playwright install --with-deps chromium
+      - name: The car radio
+        run: node test/radio.js quick
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: pictures-radio
           path: shots/
           if-no-files-found: ignore

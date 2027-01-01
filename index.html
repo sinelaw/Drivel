@@ -23,7 +23,7 @@ addEventListener('beforeinstallprompt', e => { if (/Android/.test(navigator.user
 <body class="menu">
 <div id="load">
   <!-- a moment from the game itself, taken by tools/poster.js -->
-  <picture><source media="(max-aspect-ratio: 1/1)" srcset="art/hill-tall.webp"><img src="art/hill-wide.webp" alt="A silver roadster takes off over a hilltop, with the sun on one side and a thunderstorm on the other" fetchpriority="high"></picture>
+  <picture><source media="(max-aspect-ratio: 1/1)" srcset="art/hill-tall.webp"><img src="art/hill-wide.webp" alt="A red roadster takes off over a hilltop, with the sun on one side and a thunderstorm on the other" fetchpriority="high"></picture>
   <div>
     <h1 class="title">Drivel</h1><p id="lsize">Starting</p>
     <div id="lbar" class="gauge" role="progressbar" aria-label="Loading the game" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><i></i></div>
@@ -35,7 +35,7 @@ addEventListener('beforeinstallprompt', e => { if (/Android/.test(navigator.user
 <!-- What the game is made of, in running order: file, bytes, bytes on the way (compressed). After changing files run: node tools/sizes.js -->
 <script type="text/plain" id="files">
   lib/three.min.js 669649 167103
-  js/cars.js 26020 8432
+  js/cars.js 26997 8566
   js/float.js 10585 4294
   js/physics.js 41110 15277
   js/body.js 2877 1301
@@ -70,10 +70,10 @@ addEventListener('beforeinstallprompt', e => { if (/Android/.test(navigator.user
   js/country.js 90308 31635
   js/figure.js 26660 9437
   js/people.js 16816 7053
-  js/cardata.js 2785476 1404838
+  js/cardata.js 2647182 1347218
   js/trim.js 31202 11111
-  js/interior.js 127427 42681
-  js/carmodel.js 46675 16788
+  js/interior.js 127867 42774
+  js/carmodel.js 46742 16802
   js/showroom.js 6882 2961
   js/engine.js 23993 9326
   js/offroad.js 6136 2609
@@ -89,7 +89,7 @@ addEventListener('beforeinstallprompt', e => { if (/Android/.test(navigator.user
   js/atlas.js 12591 4985
   js/pointer.js 5033 2350
   js/icons.js 3823 1800
-  js/menu.js 9994 4013
+  js/menu.js 10378 4209
   js/install.js 1953 1019
   js/main.js 93789 32568
 </script>
@@ -141,7 +141,7 @@ addEventListener('beforeinstallprompt', e => { if (/Android/.test(navigator.user
   }).catch(e => { clearInterval(beat); $('lsize').textContent = 'The game could not load'; $('lnote').textContent = e.message; $('lagain').hidden = false; });
 })();
 </script>
-<p id="version" data-id="8c1b560">1 Jan 2027, 8c1b560</p>
+<p id="version" data-id="5d97b78">1 Jan 2027, 5d97b78</p>
 <script>
 /* Asks the server which version is the newest, at the start, every ten minutes and whenever the player comes back to the page: a browser can go on with an old page for a while. If there is a newer one, the menu offers it: the installed game has no reload button of its own */
 (() => {
