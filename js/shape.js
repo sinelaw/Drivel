@@ -203,6 +203,10 @@
     { name: 'Hot rod', p: { wheelF: -35, wheelR: 90, tyre: 70, roof: -55, flareR: 90, crownR: 70, waist: 55, bulge: 90, ride: -20, tailLong: -25, noseLong: 20 } },
     { name: 'High rider', p: { ride: 100, wheelF: 75, wheelR: 75, tyre: 50, chin: 80, rump: 80, skirt: 50, flareF: 45, flareR: 45, arch: 50, roof: 20, body: 20 } },
     { name: 'Streamliner', p: { tailLong: 90, tailSlim: 80, tailHigh: -30, back: 85, noseSlim: 50, noseRound: 60, roof: -20, arc: 40, edges: 60, arch: -60, skirt: -50, wheelbase: 15 } }];
+  /* Evens out what was done by hand, as heat spreads in a sheet: a pull gets wider and lower and keeps its volume, so small lumps melt into each other and a broad swelling hardly changes. by: how far it spreads, in metres. share(pull): how much of that, 0 to 1 */
+  const WIDEST = .8;
+  const smooth = (pulls, by, share = () => 1) => { for (const t of pulls) { const r = min(WIDEST, hypot(t.r, by * sqrt(share(t)))), k = (t.r / r) ** 2; if (r > t.r) { t.by = t.by.map(x => x * k); t.r = r; } } return pulls.filter(t => hypot(...t.by) > .001); };
+
   /* ---- small pictures of a shape ----
      The outline of a design in SVG, in centimetres with the road at 0: body and glass as one path (the glass is a hole in it), and the wheels. From the side with the nose to the left, or from the front. mid: the middle of the picture */
   function picture(design, front) {
@@ -223,9 +227,9 @@
   /* what came out of the browser's store, or from elsewhere, put in order. Null if it is no design */
   const tidy = q => {
     if (!q || typeof q !== 'object' || !CARS.some(c => c.id === q.of) || !/^my-\w+$/.test(q.id)) return null; const p = {}, num = (v, a, b) => Number.isFinite(v) ? clamp(v, a, b) : 0; for (const c of ALL) { const v = Math.round(num(q.p && q.p[c.id], -100, 100)); if (v) p[c.id] = v; }
-    const three = a => Array.isArray(a) && a.length === 3 && a.every(Number.isFinite), pulls = (Array.isArray(q.pulls) ? q.pulls : []).filter(t => t && three(t.at) && three(t.by) && t.r > 0).slice(0, MOST).map(t => ({ at: t.at.slice(), by: t.by.map(v => num(v, -.3, .3)), r: num(t.r, .05, .8) })), t100 = Number.isFinite(q.t100) ? q.t100 : 0; return { id: q.id, name: String(q.name || 'My car').slice(0, 24), of: q.of, p, pulls, t100 };
+    const three = a => Array.isArray(a) && a.length === 3 && a.every(Number.isFinite), pulls = (Array.isArray(q.pulls) ? q.pulls : []).filter(t => t && three(t.at) && three(t.by) && t.r > 0).slice(0, MOST).map(t => ({ at: t.at.slice(), by: t.by.map(v => num(v, -.3, .3)), r: num(t.r, .05, WIDEST) })), t100 = Number.isFinite(q.t100) ? q.t100 : 0; return { id: q.id, name: String(q.name || 'My car').slice(0, 24), of: q.of, p, pulls, t100 };
   };
-  const Shape = { PARTS, ALL, BY, IDEAS, MOST, picture, amount, look, warp, home, spec, sprint, surprise, tidy };
+  const Shape = { PARTS, ALL, BY, IDEAS, MOST, smooth, picture, amount, look, warp, home, spec, sprint, surprise, tidy };
   root.Shape = Shape;
   if (typeof module !== 'undefined') module.exports = Shape;
 })(typeof window !== 'undefined' ? window : globalThis);
