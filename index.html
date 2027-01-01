@@ -50,7 +50,7 @@ addEventListener('beforeinstallprompt', e => { if (/Android/.test(navigator.user
   js/blur.js 12316 5043
   js/wear.js 22162 8887
   js/contact.js 8496 3408
-  js/rivals.js 19119 7279
+  js/rivals.js 19141 7288
   js/race.js 6110 2595
   js/rewind.js 8512 3553
   js/course.js 6549 2773
@@ -71,10 +71,11 @@ addEventListener('beforeinstallprompt', e => { if (/Android/.test(navigator.user
   js/figure.js 27247 9689
   js/people.js 16676 6995
   js/cardata.js 2647182 1347218
-  js/trim.js 31202 11111
-  js/interior.js 127867 42774
-  js/carmodel.js 46742 16802
-  js/showroom.js 6882 2961
+  js/trim.js 31641 11213
+  js/interior.js 128430 42997
+  js/carmodel.js 48578 17563
+  js/shape.js 35602 13084
+  js/showroom.js 7093 3045
   js/engine.js 23993 9326
   js/offroad.js 6136 2609
   js/squeal.js 7266 3224
@@ -88,10 +89,11 @@ addEventListener('beforeinstallprompt', e => { if (/Android/.test(navigator.user
   js/field.js 5299 2492
   js/atlas.js 12591 4985
   js/pointer.js 5033 2350
-  js/icons.js 3823 1800
-  js/menu.js 10378 4209
+  js/icons.js 4250 1970
+  js/menu.js 12305 4890
   js/install.js 1953 1019
-  js/main.js 93789 32568
+  js/designer.js 40481 14458
+  js/main.js 95454 33202
 </script>
 <script>
 /* Fetches the game's files, shows how much has really arrived, and picks up where it stopped when the connection drops. */
@@ -141,7 +143,7 @@ addEventListener('beforeinstallprompt', e => { if (/Android/.test(navigator.user
   }).catch(e => { clearInterval(beat); $('lsize').textContent = 'The game could not load'; $('lnote').textContent = e.message; $('lagain').hidden = false; });
 })();
 </script>
-<p id="version" data-id="41ef553">1 Jan 2027, 41ef553</p>
+<p id="version" data-id="cdfff1f">1 Jan 2027, cdfff1f</p>
 <script>
 /* Asks the server which version is the newest, at the start, every ten minutes and whenever the player comes back to the page: a browser can go on with an old page for a while. If there is a newer one, the menu offers it: the installed game has no reload button of its own */
 (() => {
@@ -210,7 +212,7 @@ addEventListener('beforeinstallprompt', e => { if (/Android/.test(navigator.user
     <div id="levels" class="row" role="radiogroup" aria-labelledby="llevels"><span id="llevels">Handling</span><label class="plate"><input type="radio" name="levels" id="levels-easy" value="easy"><b><svg class="bars" viewBox="0 0 24 24" aria-hidden="true"><rect x="2.5" y="14.5" width="5" height="6.5" rx="1.2"/><rect x="9.5" y="9" width="5" height="12" rx="1.2"/><rect x="16.5" y="3.5" width="5" height="17.5" rx="1.2"/></svg>Easy</b></label><label class="plate"><input type="radio" name="levels" id="levels-arcade" value="arcade"><b><svg class="bars" viewBox="0 0 24 24" aria-hidden="true"><rect x="2.5" y="14.5" width="5" height="6.5" rx="1.2"/><rect x="9.5" y="9" width="5" height="12" rx="1.2"/><rect x="16.5" y="3.5" width="5" height="17.5" rx="1.2"/></svg>Arcade</b></label><label class="plate"><input type="radio" name="levels" id="levels-real" value="real"><b><svg class="bars" viewBox="0 0 24 24" aria-hidden="true"><rect x="2.5" y="14.5" width="5" height="6.5" rx="1.2"/><rect x="9.5" y="9" width="5" height="12" rx="1.2"/><rect x="16.5" y="3.5" width="5" height="17.5" rx="1.2"/></svg>Real</b></label></div>
   </fieldset>
   <fieldset id="weathers" data-in="weather"><legend>Weather</legend></fieldset>
-  <fieldset id="cars" data-in="car"><legend>Car</legend></fieldset>
+  <fieldset id="cars" data-in="car"><legend>Car</legend><div id="yours"><button id="design" class="quiet" data-icon="pencil">Design your own car</button><button id="redesign" class="quiet" data-icon="pencil" hidden>Change this car</button><p id="dnote" role="status" hidden></p><div id="designs" class="era wide" role="group" aria-labelledby="era-yours" hidden></div></div></fieldset>
   <section id="spec" data-in="car" aria-live="polite"></section>
   <fieldset id="opts" data-in="setup"><legend>Setup</legend>
     <label class="switch">Automatic gears<input type="checkbox" id="oauto" checked></label>
@@ -244,6 +246,20 @@ addEventListener('beforeinstallprompt', e => { if (/Android/.test(navigator.user
     <dl id="kkeys"><dt>W A S D or arrows</dt><dd>Drive. Tap to steer a little, hold to turn hard. Hold brake when stopped to reverse</dd><dt>Space</dt><dd>Handbrake</dd><dt>Q, E</dt><dd>Shift down, up (manual gears)</dd><dt>Click on the view</dt><dd>What is there, and directions to it</dd><dt>M, or click on the map</dt><dd>A large map. Click a place on it for directions or to be dropped there</dd><dt>B, N</dt><dd>Car radio on or off, next song</dd><dt>C</dt><dd>Camera: chase, driver, bonnet, trackside</dd><dt>T</dt><dd>Tyre telemetry</dd><dt>L</dt><dd>Suggested line</dd><dt>O</dt><dd>Autopilot</dd><dt>Comma, full stop</dt><dd>Autopilot slower, faster. The red part is too fast for the bends</dd><dt>R</dt><dd>Reset: back to the road</dd><dt>Backspace</dt><dd>In a race, turns back time by 2 seconds. Hold it to go farther</dd><dt>P or Esc</dt><dd>Pause. From there you can also leave a race</dd><dt>Brake + throttle at a stop</dt><dd>Launch control: release the brake to go</dd><dt>Gamepad</dt><dd>Left stick, triggers, bumpers to shift, left face button to rewind a race</dd></dl>
   </details>
 </main>
+<!-- the car designer: js/designer.js fills it -->
+<section id="studio" aria-label="Car designer" hidden>
+  <div id="dstage">
+    <div id="ddots" aria-hidden="true"></div><b id="dlabel" aria-hidden="true" hidden></b>
+    <input id="dname" type="text" maxlength="24" autocomplete="off" spellcheck="false" enterkeyhint="done" aria-label="Name of your car">
+    <div id="dtools" class="strip"><button id="dundo" data-icon="undo"><span>Undo</span></button><button id="dredo" data-icon="redo"><span>Redo</span></button><button id="dcomp" data-icon="compare"><span>Hold to compare</span></button><button id="dzero" data-icon="reset"><span>Start over</span></button></div>
+    <p id="dtip" role="status" hidden></p>
+    <dl id="dfacts"></dl>
+    <div id="dviews" class="strip" role="group" aria-label="Look from"><button data-view="corner" aria-pressed="true">Corner</button><button data-view="front" aria-pressed="false">Front</button><button data-view="side" aria-pressed="false">Side</button><button data-view="rear" aria-pressed="false">Rear</button><button data-view="top" aria-pressed="false">Top</button><button id="dcut" aria-pressed="false">Cut</button></div>
+    <label id="ddepth" class="slide" hidden><span id="dcutn"></span><output id="dcutv"></output><input type="range" id="dcutr" min="0" max="100"></label>
+  </div>
+  <div id="dpanel"><nav id="dparts" aria-label="What to change"></nav><div id="dbody"></div><div id="dfoot"><button id="dsave" class="start">Save and use</button><button id="dleave" class="quiet">Close</button></div></div>
+</section>
+<dialog id="dask" class="card" aria-labelledby="dasks" aria-describedby="daskp"><h2 id="dasks"></h2><p id="daskp"></p><div id="daskb"></div></dialog>
 <aside id="install" class="card" aria-labelledby="ititle" hidden><img src="app/icon-192.png" alt="" width="52" height="52"><p><b id="ititle">Play full screen</b>Tap <span data-icon="share">Share</span>, in the toolbar or under •••, then <span data-icon="add">Add to Home Screen</span></p><button id="ino" data-icon="close" aria-label="Not now"></button></aside>
 <p id="leaving" role="status" hidden>Press back again to leave the game</p>
 </body>

@@ -111,6 +111,8 @@ jobs:
       - run: npx playwright install --with-deps chromium
       - name: The car radio
         run: node test/radio.js quick
+      - name: The car designer, by mouse and by touch
+        run: node test/designer.js
       - uses: actions/upload-artifact@v7
         if: always()
         with:

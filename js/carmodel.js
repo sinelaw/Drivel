@@ -59,8 +59,9 @@
   const LINE = (v, n, dark) => `{ vec3 r=inverseTransformDirection(reflect(-geometryViewDir,${n}),viewMatrix); float a=atan(r.z,r.x),h=.055+.020*sin(a*5.)+.014*sin(a*13.+1.)+.008*sin(a*37.); ${v}*=mix(${dark}*mix(1.9,.8,smoothstep(0.,.7,-r.y)),1.12,smoothstep(h-.016,h+.016,r.y)); }`;
   const shiny = m => { m.onBeforeCompile = sh => { sh.fragmentShader = sh.fragmentShader.replace('#include <lights_fragment_maps>', '#include <lights_fragment_maps>\n' + LINE('radiance', 'geometryNormal', '.26')); }; m.customProgramCacheKey = () => 'carbright'; return m; };
 
-  function build(spec, colour, sheet) {                             // sheet: pixels of its drawings along each side
-    const s = spec, D = CarData[s.id], K = LOOK[s.id]; if (!D || !K) throw new Error(`no body for the car ${s.id}`); const KS = min(428, floor(SHEET / (D.L + .02))), L = D.L, hw = s.wid / 2, cg = s.cg, a = s.wheelbase * (1 - s.front), b = s.wheelbase * s.front, nose = a + D.over, g = new THREE.Group();
+  /* sheet: pixels of its drawings along each side. A car of the player's own design (shape.js) is built as the car it started from, s, and then moved into its shape by reshape(). spec is the car itself */
+  function build(spec, colour, sheet) {
+    const s = spec.rest || spec, mine = !!spec.warp, D = CarData[s.id], K = LOOK[s.id]; if (!D || !K) throw new Error(`no body for the car ${s.id}`); const KS = min(428, floor(SHEET / (D.L + .02))), L = D.L, hw = s.wid / 2, cg = s.cg, a = s.wheelbase * (1 - s.front), b = s.wheelbase * s.front, nose = a + D.over, g = new THREE.Group();
     const X = d => nose - d, Z = z => z - cg, dF = D.over, dR = D.over + s.wheelbase, [RF, RR] = D.arch;
 
     /* the corners of a shape in the order in which put() first meets them */
@@ -94,7 +95,7 @@
     const paint = new THREE.MeshPhysicalMaterial({ color: colour, roughness: K.rough, metalness: K.metal, clearcoat: 1, clearcoatRoughness: .03, envMapIntensity: 1.05 });
     const inBox = (q /*: Number[] | Null */) => q ? `(d>${num(q[0])}&&d<${num(q[1])}&&y>${num(q[2])}&&y<${num(q[3])}&&z>${num(q[4])}&&z<${num(q[5])})` : 'false';
     paint.onBeforeCompile = sh => {
-      Object.assign(sh.uniforms, { mapA: { value: mapA }, mapB: { value: mapB }, uTail, uIn }); sh.vertexShader = 'attribute vec4 near;uniform float uIn;varying vec3 vO;varying vec4 vW;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvO=position;vW=near;if(near.w>1.5)transformed-=normal*.004*uIn;');
+      Object.assign(sh.uniforms, { mapA: { value: mapA }, mapB: { value: mapB }, uTail, uIn }); sh.vertexShader = `${mine ? 'attribute vec3 rest;' : ''}attribute vec4 near;uniform float uIn;varying vec3 vO;varying vec4 vW;\n` + sh.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>\nvO=${mine ? 'rest' : 'position'};vW=near;if(near.w>1.5)transformed-=normal*.004*uIn;`);
       const o = D.open; sh.fragmentShader = 'varying vec3 vO;varying vec4 vW;uniform sampler2D mapA,mapB;uniform float uTail,uIn;uniform mat3 normalMatrix;vec4 artB;float artA,occ;vec3 glow,dent;\n' + sh.fragmentShader
         .replace('#include <map_fragment>', `
           { float d=${num(nose)}-vO.x,z=vO.z+${num(cg)},y=abs(vO.y); artA=0.;occ=1.;artB=vec4(0.);glow=dent=vec3(0.); if(vW.w>1.5){ diffuseColor.rgb=vec3(.006);artB.r=.75;artA=1.; } else if(vW.w>.5&&min(length(vec2(d-${num(dF)},z-${num(s.tyre.F.R)}))-${num(RF)},length(vec2(d-${num(dR)},z-${num(s.tyre.Rr.R)}))-${num(RR)})<-.0022){ occ=.32; diffuseColor.rgb*=occ; }          // the folded edge of a wheel opening, in its shade
@@ -116,7 +117,7 @@
         .replace('#include <lights_fragment_maps>', `#include <lights_fragment_maps>
           ${LINE('clearcoatRadiance', 'geometryClearcoatNormal', '.30')} clearcoatRadiance*=occ; radiance*=occ;`).replace('#include <lights_physical_fragment>', '#include <lights_physical_fragment>\nmaterial.clearcoat*=1.-smoothstep(.25,.5,artB.r)*artA; { float lit=1.-smoothstep(.92,.96,artB.r)*artA; material.specularColor*=lit; material.specularF90*=lit; }');
     };
-    paint.customProgramCacheKey = () => 'car' + s.id; const body = new THREE.Mesh(geo(S, [{ name: 'near', v: S.W, k: 4 }]), paint); body.castShadow = true; g.add(body);
+    paint.customProgramCacheKey = () => 'car' + s.id + (mine ? '+' : ''); const body = new THREE.Mesh(geo(S, [{ name: 'near', v: S.W, k: 4 }]), paint); body.castShadow = true; g.add(body);
     /* the panes: tinted windows, and clear and red covers over the lamps. What they mirror is added to what is seen through them, so a dark pane still shows the sky */
     const behind = new THREE.Group(); let panes = none(); g.add(behind);
     if (kinds.length) {
@@ -184,13 +185,13 @@
     const under = new THREE.Mesh(G, new THREE.MeshBasicMaterial({ map: tex, vertexColors: true, transparent: true, depthWrite: false, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -5, polygonOffsetUnits: -5 })); under.frustumCulled = false; under.renderOrder = 2; g.add(under);
     /* The darkness where the body keeps daylight off the ground. It lies on the ground, whatever way up the car is, and fades as the car leaves it. The shadow the sun casts is separate.
        The mesh rides in the car's group, so each point found on the ground is turned back into the car's frame. */
-    const H = s.hgt - .13, up = (s.hgt + .13) / 2 - cg, mid = X(L / 2), gr0 = { z: 0, nx: 0, ny: 0, nz: 1, mu: 1, crr: 0, surf: 0, rib: false, hole: false, h: 0 }, SLOT = 12;
+    let size = { L, wid: s.wid, H: s.hgt - .13, up: (s.hgt + .13) / 2 - cg, mid: X(L / 2) }; const gr0 = { z: 0, nx: 0, ny: 0, nz: 1, mu: 1, crr: 0, surf: 0, rib: false, hole: false, h: 0 }, SLOT = 12;
     const shade = car => {
-      const R = car.R, p = car.p, c0 = p[0] + R[0] * mid + R[2] * up, c1 = p[1] + R[3] * mid + R[5] * up, c2 = p[2] + R[6] * mid + R[8] * up; car.ground(c0, c1, SLOT, gr0, c2); const n0 = gr0.nx, n1 = gr0.ny, n2 = gr0.nz, rib = gr0.rib;
-      const fn = R[0] * n0 + R[3] * n1 + R[6] * n2, ln = R[1] * n0 + R[4] * n1 + R[7] * n2, un = R[2] * n0 + R[5] * n1 + R[8] * n2, high = gr0.rib ? gr0.h : (c2 - gr0.z) * n2, low = high - (abs(fn) * L + abs(ln) * s.wid + abs(un) * H) / 2;      // the lowest the bodywork reaches
+      const { L, wid: wide, H, up, mid } = size, R = car.R, p = car.p, c0 = p[0] + R[0] * mid + R[2] * up, c1 = p[1] + R[3] * mid + R[5] * up, c2 = p[2] + R[6] * mid + R[8] * up; car.ground(c0, c1, SLOT, gr0, c2); const n0 = gr0.nx, n1 = gr0.ny, n2 = gr0.nz, rib = gr0.rib;
+      const fn = R[0] * n0 + R[3] * n1 + R[6] * n2, ln = R[1] * n0 + R[4] * n1 + R[7] * n2, un = R[2] * n0 + R[5] * n1 + R[8] * n2, high = gr0.rib ? gr0.h : (c2 - gr0.z) * n2, low = high - (abs(fn) * L + abs(ln) * wide + abs(un) * H) / 2;      // the lowest the bodywork reaches
       if (low > 1.1) { under.visible = false; return; } under.visible = true;
       let f0 = R[0] - fn * n0, f1 = R[3] - fn * n1, f2 = R[6] - fn * n2, l = hypot(f0, f1, f2); if (l < .1) { const w = fn > 0 ? -1 : 1; f0 = w * R[2]; f1 = w * R[5]; f2 = w * R[8]; const d = f0 * n0 + f1 * n1 + f2 * n2; f0 -= d * n0; f1 -= d * n1; f2 -= d * n2; l = hypot(f0, f1, f2); }     // standing on its nose or tail, the car points where its roof or floor does
-      f0 /= l; f1 /= l; f2 /= l; const s0 = n1 * f2 - n2 * f1, s1 = n2 * f0 - n0 * f2, s2 = n0 * f1 - n1 * f0, along = i => abs(R[i] * f0 + R[3 + i] * f1 + R[6 + i] * f2), across = i => abs(R[i] * s0 + R[3 + i] * s1 + R[6 + i] * s2), len = (along(0) * L + along(1) * s.wid + along(2) * H) * 1.16, wid = (across(0) * L + across(1) * s.wid + across(2) * H) * 1.34;
+      f0 /= l; f1 /= l; f2 /= l; const s0 = n1 * f2 - n2 * f1, s1 = n2 * f0 - n0 * f2, s2 = n0 * f1 - n1 * f0, along = i => abs(R[i] * f0 + R[3 + i] * f1 + R[6 + i] * f2), across = i => abs(R[i] * s0 + R[3 + i] * s1 + R[6 + i] * s2), len = (along(0) * L + along(1) * wide + along(2) * H) * 1.16, wid = (across(0) * L + across(1) * wide + across(2) * H) * 1.34;
       const b0 = c0 - (high - .3) * n0, b1 = c1 - (high - .3) * n1, b2 = c2 - (high - .3) * n2;
       for (let i = 0, k = 0; i < NX; i++) for (let j = 0; j < NY; j++, k++) {
         const u = (i / (NX - 1) - .5) * len, v = (j / (NY - 1) - .5) * wid, x = b0 + f0 * u + s0 * v, y = b1 + f1 * u + s1 * v, z = b2 + f2 * u + s2 * v; car.ground(x, y, SLOT, gr0, z);
@@ -207,7 +208,7 @@
     const alloyC = K.alloy, alloy = shiny(new THREE.MeshStandardMaterial({ vertexColors: true, metalness: .92, roughness: s.id === 'mx5' ? .12 : .24, side: THREE.DoubleSide })), cal = new THREE.MeshStandardMaterial({ color: K.cal, roughness: .45 });
     const bar2 = (Q /*: Piece[] */, p, q, r) => { const A = v3(p), B = v3(q), e = new THREE.CylinderGeometry(r, r, A.distanceTo(B), 4); Q.push([e, new THREE.Matrix4().compose(A.clone().add(B).multiplyScalar(.5), new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), B.clone().sub(A).normalize()), new THREE.Vector3(1, 1, 1)), alloyC]); };
     const rims = new Map(), once = (key, make) => { const had = rims.get(key); if (had) return had; const q = make(); rims.set(key, q); return q; }, wheels = []; for (let i = 0; i < 4; i++) {
-      const f = i < 2, t = f ? s.tyre.F : s.tyre.Rr, R = t.R, w = t.w, r = s.id === 'mx5' ? t.rim - .004 : t.rim, hub = new THREE.Group(), spin = new THREE.Group(), o = i % 2 ? -1 : 1; hub.add(spin); g.add(hub);
+      const f = i < 2, t = f ? spec.tyre.F : spec.tyre.Rr, R = t.R, w = t.w, r = s.id === 'mx5' ? t.rim - .004 : t.rim, hub = new THREE.Group(), spin = new THREE.Group(), o = i % 2 ? -1 : 1; hub.add(spin); g.add(hub);
       const lat = new THREE.Mesh(once(`t${f}`, () => new THREE.LatheGeometry([[r, -w * .46], [r + .012, -w * .49], [R - .045, -w * .515], [R - .014, -w * .47], [R - .002, -w * .40], [R, -w * .2], [R, w * .2], [R - .002, w * .40], [R - .014, w * .47], [R - .045, w * .515], [r + .012, w * .49], [r, w * .46]].map(v2), 48)), rubber(R, w)); lat.castShadow = true; spin.add(lat);
       const rim = once(`${f} ${o}`, () => {
         const Q /*: Piece[] */ = [], lath = pts => new THREE.LatheGeometry(pts.map(v2), 48), ss = o > 0 ? 1 : -1; const prof = [[r - .034, .20], [r - .020, .34], [r - .012, .44], [r - .002, .475], [r + .004, .455]].map(p => [p[0], ss * p[1] * w]); if (o < 0) prof.reverse(); Q.push([lath(prof), null, alloyC]); const bg = new THREE.CylinderGeometry(r - .012, r - .012, w * .9, 40, 1, true); const { index } = bg, turned = index ? Array.from(index.array) : []; for (let k = 0; k < turned.length; k += 3) { const q = turned[k]; turned[k] = turned[k + 1]; turned[k + 1] = q; } bg.setIndex(turned); bg.computeVertexNormals(); Q.push([bg, null, 0x3a3d40]);
@@ -238,11 +239,19 @@
       const cp = new THREE.Mesh(once(`c${f}`, () => box(.085, .07, dr * .85)), cal); cp.position.set((f ? -1 : 1) * dr * .80, o * w * .09, .03); if (s.id !== 'cin') hub.add(cp); const bk = new THREE.Mesh(once(`b${f}`, () => new THREE.CircleGeometry(r, 28)), wellM); bk.rotation.x = PI / 2; bk.position.y = -o * w * .30; hub.add(bk); wheels.push({ hub, spin, dm });
     }
     /* the driver's view: see interior.js. It is built when it is first looked at */
-    const e = Interior.eye(s, D); let room = none();
+    const e = Interior.eye(s, D); let room = none(); const seats = { eye: [X(e[0]), e[1], Z(e[2])], bonnetEye: [X(D.view.base - .12), 0, Z(D.view.deck) + .17] };
+    /* The player's own shape: every point of the car is moved from where the car it started from has it. What has an axis of its own, such as the number plate, moves as one piece. The wheels are not moved here: they stand where the physics has them.
+       It is quick enough to be done again on every picture while the player pulls at the car. */
+    const still = new Set([under, ...wheels.map(w => w.hub)]), home = mine ? Shape.home(s.id, nose, cg) : none(), built = spec.tyre; if (home) { home.take(g, still); body.geometry.setAttribute('rest', new THREE.Float32BufferAttribute(S.P.slice(), 3)); }
+    const reshape = (sp, quick = false) => {
+      const h = home, W = sp.warp; if (!h || !W) return; h.move(W, sp.cg, quick ? body.geometry : null); const nose1 = sp.wheelbase * (1 - sp.front) + W.over, go = h.point; size = { L: W.L, wid: sp.wid, H: sp.hgt - .13, up: (sp.hgt + .13) / 2 - sp.cg, mid: nose1 - W.L / 2 };
+      for (const [i, q] of pipes.entries()) exhaust[i] = go(q); seats.eye = go([X(e[0]), e[1], Z(e[2])]); seats.bonnetEye = go([X(D.view.base - .12), 0, Z(D.view.deck) + .17]);
+      wheels.forEach((w, i) => { const [a, b] = i < 2 ? [sp.tyre.F, built.F] : [sp.tyre.Rr, built.Rr]; w.hub.scale.set(a.R / b.R, a.w / b.w, a.R / b.R); });
+    }, pipes = exhaust.map(q => q.slice()); reshape(spec);
     const whole = () => { const n = S.P.length / 3, I = S.I.slice(); for (let t = 0; t < pan.I.length; t += 3) if (kinds[pan.I[t]] === 0) I.push(pan.I[t] + n, pan.I[t + 1] + n, pan.I[t + 2] + n); const out = pan.P.map((x, i) => x + pan.N[i] * .007); return { P: S.P.concat(out), N: S.N.concat(pan.N), W: S.W.concat(pan.W), I }; };      // the shell with its windows closed, flush with the body
-    const inside = on => { uIn.value = on ? 1 : 0; wellM.visible = !on; body.geometry.setDrawRange(0, on ? keepS : Infinity); if (trimO) trimO.geometry.setDrawRange(0, on ? keepT : Infinity); const had = room, now = on && !had ? Interior.build(s, D, whole(), new THREE.Color(colour).getHex(), low) : had; if (now) { if (now !== had) { room = now; g.add(now.group); } now.group.visible = on; } if (outer) outer.visible = !on; behind.visible = !on; if (panes) panes.visible = !on; };
+    const inside = on => { uIn.value = on ? 1 : 0; wellM.visible = !on; body.geometry.setDrawRange(0, on ? keepS : Infinity); if (trimO) trimO.geometry.setDrawRange(0, on ? keepT : Infinity); const had = room, now = on && !had ? Interior.build(s, D, whole(), new THREE.Color(colour).getHex(), low) : had; if (now) { if (now !== had) { room = now; if (home && spec.warp) now.settle(home.fellow(), spec.warp, spec.cg); g.add(now.group); } now.group.visible = on; } if (outer) outer.visible = !on; behind.visible = !on; if (panes) panes.visible = !on; };
     const free = () => { g.traverse(o => { const map = o.material && o.material.map; if (map) map.dispose(); }); mapA.dispose(); mapB.dispose(); const r = room; if (r) r.free(); };
-    return { group: g, wheels, paint, tail: uTail, rev: uRev, exhaust, under, shade, eye: [X(e[0]), e[1], Z(e[2])], bonnetEye: [X(D.view.base - .12), 0, Z(D.view.deck) + .17], get room() { return room; }, inside, free };
+    return { group: g, wheels, paint, tail: uTail, rev: uRev, exhaust, under, shade, body, get panes() { return panes; }, reshape, get eye() { return seats.eye; }, get bonnetEye() { return seats.bonnetEye; }, get room() { return room; }, inside, free };
   }
   const CarModel = { build };
   window.CarModel = CarModel;
