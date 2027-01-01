@@ -37,8 +37,9 @@
 
   /* ---- what has to be known of a car ---- */
   const raw = s => { const b = atob(s), u = new Uint8Array(b.length); for (let i = 0; i < b.length; i++) u[i] = b.charCodeAt(i); return u.buffer; }, points = q => Float32Array.from(new Int16Array(raw(q.p)), x => x / 5000);
-  /* How far the body reaches along axis c, over a grid of the axes a and b. way: 1 for the farthest, -1 for the nearest. Gaps are filled from their neighbours, and blur evens it out */
-  function relief(shells, a, b, c, A, B, h, way, blur) {
+  /* How far the body reaches along axis c, over a grid of the axes a and b. way: 1 for the farthest, -1 for the nearest. Gaps are filled from their neighbours, and blur evens it out.
+     steep: no slope above this, and a surface without any kink in it. What slides over the body follows such a map, or the grid would show in the sheet */
+  function relief(shells, a, b, c, A, B, h, way, blur, steep) {
     const w = ceil((A[1] - A[0]) / h) + 1, n = ceil((B[1] - B[0]) / h) + 1; let M = new Float32Array(w * n).fill(NaN);
     for (const { P, I } of shells) for (let t = 0; t < I.length; t += 3) {
       const i = I[t] * 3, j = I[t + 1] * 3, k = I[t + 2] * 3, x0 = P[i + a], x1 = P[j + a], x2 = P[k + a], y0 = P[i + b], y1 = P[j + b], y2 = P[k + b], det = (y1 - y2) * (x0 - x2) + (x2 - x1) * (y0 - y2); if (abs(det) < 1e-10) continue;
@@ -48,7 +49,12 @@
     }
     const round = (o, f) => { const u = o % w; if (u) f(o - 1); if (u < w - 1) f(o + 1); if (o >= w) f(o - w); if (o < w * n - w) f(o + w); };
     for (let pass = 0; pass < w + n; pass++) { let left = false; const N = M.slice(); for (let o = 0; o < M.length; o++) if (Number.isNaN(M[o])) { let s = 0, k = 0; round(o, q => { if (!Number.isNaN(M[q])) { s += M[q]; k++; } }); if (k) N[o] = s / k; else left = true; } M = N; if (!left) break; }
+    if (steep) for (let pass = 0; pass < w + n; pass++) { let still = true; for (let o = 0; o < M.length; o++) round(o, q => { const z = M[q] - way * steep * h; if (z * way > M[o] * way + 1e-6) { M[o] = z; still = false; } }); if (still) break; }
     for (let pass = 0; pass < blur; pass++) { const N = M.slice(); for (let o = 0; o < M.length; o++) { let s = M[o] * 2, k = 2; round(o, q => { s += M[q]; k++; }); N[o] = s / k; } M = N; }
+    if (steep) return (u, v) => {
+      const x = clamp((u - A[0]) / h, 0, w - 1), y = clamp((v - B[0]) / h, 0, n - 1), i = Math.round(x), j = Math.round(y), p = x - i, q = y - j, X = [(.5 - p) ** 2 / 2, .75 - p * p, (.5 + p) ** 2 / 2], Y = [(.5 - q) ** 2 / 2, .75 - q * q, (.5 + q) ** 2 / 2]; let s = 0;
+      for (let k = -1; k < 2; k++) for (let l = -1; l < 2; l++) s += X[l + 1] * Y[k + 1] * M[clamp(j + k, 0, n - 1) * w + clamp(i + l, 0, w - 1)]; return s;
+    };
     return (u, v) => { const x = clamp((u - A[0]) / h, 0, w - 1.001), y = clamp((v - B[0]) / h, 0, n - 1.001), i = floor(x), j = floor(y), fx = x - i, o = j * w + i; return lerp(lerp(M[o], M[o + 1], fx), lerp(M[o + w], M[o + w + 1], fx), y - j); };
   }
   const known = new Map();
@@ -64,6 +70,7 @@
     const ball = (D.round || []).flatMap(([d, y, z, , , , r]) => [[d, y - r, z - r], [d + .05, y + r, z + r]]), lamp = box(pane(1), .006) || box(ball, .02) || box(of(trimP, trimK, [3, 4]).filter(p => p[0] < L * .3), .03), tail = box(pane(2), .006) || box(of(trimP, trimK, [7]).filter(p => p[0] > L * .7), .015);
     let grille = null, most = 0; for (const a of D.art) if (a.v === 'f' && a.kind === 0 && a.col === '#040505') { const y = a.P.filter((_, i) => i % 2 === 0), z = a.P.filter((_, i) => i % 2), y0 = min(...y) / 1000, y1 = max(...y) / 1000, z0 = min(...z) / 1000, z1 = max(...z) / 1000, size = (y1 - max(y0, 0)) * (z1 - z0); if (y1 > 0 && size > most) { most = size; grille = { y: (y0 + y1) / 2, z: (z0 + z1) / 2, a: (y1 - y0) / 2 + .01, b: (z1 - z0) / 2 + .01, d0: 0, d1: .25 }; } }
     const seen = { s, D, L, HW, roof, belt, end, line, crest, open, lamp, tail, grille, shell, k: clamp(L / 4.4, .68, 1.08), dF: D.over, dR: D.over + s.wheelbase, RF: D.arch[0], RR: D.arch[1], HF: s.tyre.F.R, HR: s.tyre.Rr.R, cowl: V.base, top: V.top, floor: D.floor, front: relief([shell, ...(panes ? [panes] : [])], 1, 2, 0, [0, HW], [.1, roof], .025, -1, 10), rear: relief([shell, ...(panes ? [panes] : [])], 1, 2, 0, [0, HW], [.1, roof], .025, 1, 10) };
+    for (const [k, way] of [['overF', -1], ['overR', 1]]) seen[k] = relief(shells, 1, 2, 0, [0, HW], [.1, roof], .025, way, 10, 1.5);
     seen.high = up; known.set(id, seen); return seen;
   }
 
@@ -80,7 +87,7 @@
     const tailHigh = g('tailHigh'), lip = g('lip'), tailSlim = g('tailSlim'), tailRound = g('tailRound'), tailLean = g('tailLean'), rump = g('rump'), wide = g('width') / 2, flareF = g('flareF'), flareR = g('flareR'), crownF = g('crownF'), crownR = g('crownR'), waist = g('waist'), belly = g('belly'), skirt = g('skirt');
     const topF = HF + RF * 1.02, topR = HR + RR * 1.02, mid = (dF + dR) / 2, cab = (top + end) / 2, roofK = max(roofUp, -.62 * (roof - belt)), tip = min(end, L - .42), rearCab = max(top + .05, min(end, L - .1));
     const spots = []; for (const [n, b, front, s, t, u, o] of [['lamp', C.lamp, true, 'lampBig', 'lampTall', 'lampHigh', 'lampOut'], ['grille', C.grille, true, '', 'grilleTall', 'grilleHigh', ''], ['tail', C.tail, false, 'tailBig', 'tailTall', 'tailUp', 'tailOut']]) if (b) {
-      const big = s ? g(s) : 0, fit = (k, half, far) => 1 + clamp(k - 1, -far / half, far / half), q = { ...b, front, sy: fit(n === 'grille' ? 1 + g('grilleWide') : 1 + big, b.a, .16), sz: fit((1 + big) * (1 + g(t)), b.b, n === 'grille' && b.y > .1 ? .025 : .055), up: g(u), out: o ? g(o) : 0, far: front ? min(a1 + .1, b.d1 + .06) : max(b2 - .1, b.d0 - .06), F: front ? C.front : C.rear }; if (q.sy !== 1 || q.sz !== 1 || q.up || q.out) spots.push(q);
+      const big = s ? g(s) : 0, fit = (k, half, far) => 1 + clamp(k - 1, -far / half, far / half), q = { ...b, front, sy: fit(n === 'grille' ? 1 + g('grilleWide') : 1 + big, b.a, .16), sz: fit((1 + big) * (1 + g(t)), b.b, n === 'grille' && b.y > .1 ? .025 : .055), up: g(u), out: o ? g(o) : 0, far: front ? min(a1 + .1, b.d1 + .06) : max(b2 - .1, b.d0 - .06), F: front ? C.overF : C.overR }; if (q.sy !== 1 || q.sz !== 1 || q.up || q.out) spots.push(q);
     }
     const eye = C.lamp && { ...C.lamp, far: C.lamp.d1 };
     const hand = pulls.map(q => ({ d: q.at[0], y: q.at[1], z: q.at[2], a: q.by[0], b: q.by[1], c: q.by[2], r: q.r }));
