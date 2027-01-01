@@ -74,7 +74,7 @@ addEventListener('beforeinstallprompt', e => { if (/Android/.test(navigator.user
   js/trim.js 31641 11213
   js/interior.js 128005 42685
   js/carmodel.js 51531 18713
-  js/shape.js 41284 15119
+  js/shape.js 48682 17769
   js/showroom.js 7093 3045
   js/engine.js 23993 9326
   js/offroad.js 6136 2609
@@ -92,7 +92,7 @@ addEventListener('beforeinstallprompt', e => { if (/Android/.test(navigator.user
   js/icons.js 4250 1970
   js/menu.js 13184 5244
   js/install.js 1953 1019
-  js/designer.js 46744 16571
+  js/designer.js 51340 18060
   js/main.js 95552 33219
 </script>
 <script>
@@ -143,7 +143,7 @@ addEventListener('beforeinstallprompt', e => { if (/Android/.test(navigator.user
   }).catch(e => { clearInterval(beat); $('lsize').textContent = 'The game could not load'; $('lnote').textContent = e.message; $('lagain').hidden = false; });
 })();
 </script>
-<p id="version" data-id="7ea5ddb">1 Jan 2027, 7ea5ddb</p>
+<p id="version" data-id="c89e81d">1 Jan 2027, c89e81d</p>
 <script>
 /* Asks the server which version is the newest, at the start, every ten minutes and whenever the player comes back to the page: a browser can go on with an old page for a while. If there is a newer one, the menu offers it: the installed game has no reload button of its own */
 (() => {
@@ -249,7 +249,7 @@ addEventListener('beforeinstallprompt', e => { if (/Android/.test(navigator.user
 <!-- the car designer: js/designer.js fills it -->
 <section id="studio" aria-label="Car designer" hidden>
   <div id="dstage">
-    <div id="ddots" aria-hidden="true"></div><b id="dlabel" aria-hidden="true" hidden></b>
+    <svg id="dwires" aria-hidden="true"></svg><div id="ddots" aria-hidden="true"></div><b id="dlabel" aria-hidden="true" hidden></b>
     <input id="dname" type="text" maxlength="24" autocomplete="off" spellcheck="false" enterkeyhint="done" aria-label="Name of your car">
     <div id="dtools" class="strip"><button id="dundo" data-icon="undo"><span>Undo</span></button><button id="dredo" data-icon="redo"><span>Redo</span></button><button id="dcomp" data-icon="compare"><span>Compare</span></button><button id="dzero" data-icon="reset"><span>Start over</span></button></div>
     <p id="dtip" role="status" hidden></p>

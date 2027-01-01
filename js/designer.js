@@ -11,6 +11,7 @@
 
   /* The dots. at: where on the car it started from, with what is known of it. out: which way the body faces there, so that dots on the far side are hidden. by: the one or two controls that a dot turns. Dots off the middle are on the side that is seen */
   const top = (C, d, y) => C.high(clamp(d, .05, C.L - .05), y), side = (C, d, z) => { if (!C.side) { const P = C.shell.P; C.side = (d, z) => { let m = 0; for (let i = 0; i < P.length; i += 3) if (abs(P[i] - d) < .09 && abs(P[i + 2] - z) < .07) m = max(m, P[i + 1]); return m || C.HW; }; } return C.side(d, z); };
+  const SMALL = ['wheels', 'face'], OUT = { b0: [.8, .5, -.2], b1: [0, 1, -.1], b2: [0, 1, -.1], b3: [-.8, .5, -.2], m0: [.9, .5, 0], m1: [0, 1, 0], m2: [0, 1, 0], m3: [-.9, .5, 0], u0: [.6, .4, .7], u1: [.2, .4, .9], u2: [-.2, .5, .8], u3: [-.6, .4, .7], r1: [.2, .4, .9], r2: [-.2, .4, .9] };
   const DOTS = [
     { id: 'nose', part: 'nose', name: 'Nose', by: ['noseLong', 'noseHigh'], at: C => { const z = lamps(C) + .04; return [C.front(.02, z), 0, z]; }, out: [1, 0, .25] },
     { id: 'corner', part: 'nose', name: 'Front corner', by: ['noseSlim', 'noseRound'], at: C => { const z = .46, y = C.HW * .84; return [C.front(y, z), y, z]; }, out: [.8, .6, 0] },
@@ -40,16 +41,18 @@
   function make({ sharp, exposure, stand, done }) {
     let on = false, at = none(), model = none(), C = none(), spec = none(), q = none(), first = '', tab = 'ideas', tool = 'pull', brush = .30, spread = .55, stale = false, fine = 0, drawn = 0, slow = false, lost = false, touched = false;      // q: the design. first: as it was when the page opened. fine: seconds until the last, exact pass. slow: this machine needs the quick pass while something is dragged
     let past = [], ahead = [], held = none(), plain = false, busy = false, from = false, hot = none(), idle = 0, wide = 0, high = 0, asked = none();                                     // held: the state before the change that is going on. plain: the car it started from is shown to compare
-    const eye = { a: .62, e: .17, zoom: 1, x: 0, y: 0, to: none() }, fingers = new Map(), ray = new THREE.Raycaster(), v = new THREE.Vector3(), stage = $('dstage'), label = $('dlabel'), dots = DOTS.map(d => { const e = document.createElement('i'); $('ddots').append(e); return { ...d, e, x: 0, y: 0, seen: false }; });
+    const eye = { a: .62, e: .17, zoom: 1, x: 0, y: 0, to: none() }, fingers = new Map(), ray = new THREE.Raycaster(), v = new THREE.Vector3(), stage = $('dstage'), label = $('dlabel'), dots = DOTS.filter(d => SMALL.includes(d.part)).map(d => { const e = document.createElement('i'); $('ddots').append(e); return { ...d, e, x: 0, y: 0, seen: false }; });
+    /* The corners of the body, on both sides of the car, and the straight edges between them. out: which way the body faces there */
+    const corners = Object.keys(Shape.NAMES).flatMap(id => [1, -1].map(side => { const e = document.createElement('i'); $('ddots').append(e); return { id, side, part: '', name: Shape.NAMES[id], out: [OUT[id][0], OUT[id][1] * side, OUT[id][2]], e, x: 0, y: 0, seen: false, r: none() }; })), wires = $('dwires');
     const cut = { on: false, axis: 'y', t: .5, side: 1, at: 0, plane: new THREE.Plane(new THREE.Vector3(0, 0, 1), 99), line: none(), dots: [], fresh: false, was: { x: .3, y: .5, z: .5 } }, marks = Array.from({ length: 18 }, () => { const e = document.createElement('i'); e.hidden = true; $('ddots').append(e); return e; });      // axis: which way the cut goes in: y from the side, x along the car, z from the top. t: how deep, 0 to 1. side: which end it comes from. dots: places on its edge that can be dragged
-    const pack = () => JSON.stringify({ of: q.of, p: q.p, pulls: q.pulls }), dirty = () => pack() + q.name !== first, has = c => !(c.open === false && C.open) && !(c.of && !C[c.of]);
+    const pack = () => JSON.stringify({ of: q.of, p: q.p, pulls: q.pulls, corners: q.corners || {} }), dirty = () => pack() + q.name !== first, has = c => !(c.open === false && C.open) && !(c.of && !C[c.of]);
 
     /* ---- history ---- */
     const begin = () => { if (!held) held = pack(); }, end = () => { if (held && held !== pack()) { past.push(held); if (past.length > 200) past.shift(); ahead = []; } held = null; history(); };
-    const history = () => { $('dundo').disabled = !past.length; $('dredo').disabled = !ahead.length; $('dzero').disabled = !Object.keys(q.p).length && !q.pulls.length; };
+    const history = () => { $('dundo').disabled = !past.length; $('dredo').disabled = !ahead.length; $('dzero').disabled = !Object.keys(q.p).length && !q.pulls.length && !Object.keys(q.corners || {}).length; };
     const go = s => { const was = q.of; Object.assign(q, JSON.parse(s)); if (q.of !== was) fetch(); else changed(); fill(); history(); }, undo = () => { end(); const s = past.pop(); if (s) { ahead.push(pack()); go(s); } }, redo = () => { const s = ahead.pop(); if (s) { past.push(pack()); go(s); } };
     const changed = () => { stale = true; fine = .15; idle = 0; }, put = (id, x) => { const n = round(clamp(x, -100, 100)), w = abs(n) < 4 ? 0 : n; if (w) q.p[id] = w; else delete q.p[id]; changed(); };
-    const whole = (p, pulls) => { begin(); q.p = clone(p); q.pulls = pulls; end(); changed(); fill(); };
+    const whole = (p, pulls, corners = {}) => { begin(); q.p = clone(p); q.pulls = pulls; q.corners = clone(corners); end(); changed(); fill(); };
 
     /* ---- the car ---- */
     /* the whole model anew, as it is another car to start from */
@@ -58,7 +61,7 @@
       cut.line = new THREE.Mesh(new THREE.BufferGeometry(), new THREE.MeshBasicMaterial({ color: 0xe2772f, side: THREE.DoubleSide, depthTest: false, toneMapped: false })); cut.line.frustumCulled = false; cut.line.renderOrder = 9; at.scene.add(cut.line); eye.mid = C.s.wheelbase * (1 - C.s.front) + C.dF - C.L / 2; changed(); fine = 0;
     }
     function apply(exact) {
-      const d = plain ? { ...q, p: {}, pulls: [] } : q, t = performance.now(); spec = Shape.spec(d); model.reshape(spec, slow && !exact); if (!slow && performance.now() - t > 30) slow = true;
+      const d = plain ? { ...q, p: {}, pulls: [], corners: {} } : q, t = performance.now(); spec = Shape.spec(d); model.reshape(spec, slow && !exact); if (!slow && performance.now() - t > 30) slow = true;
       const car = new Phys.Car(spec, flat); car.reset(0, 0, 0); for (let i = 0; i < 400; i++) car.step(.001); stand(car, model, false); facts(); stale = false; drawn = 0; cut.fresh = false;
     }
     /* ---- the cut ----
@@ -108,7 +111,10 @@
 
     function place() {
       const W = spec.warp, show = tab !== 'hand' && !plain && !cut.on && !busy, taken = [], room = (x, y, r) => { if (taken.some(t => hypot(t[0] - x, t[1] - y) < r)) return false; taken.push([x, y]); return true; }, n = { x: cos(eye.a) * cos(eye.e), y: abs(sin(eye.a)) * cos(eye.e), z: sin(eye.e) };
-      for (const d of [...dots].sort((a, b) => (b === hot) - (a === hot) || (b.part === tab) - (a.part === tab))) { const o = d.out, l = hypot(...o); d.seen = show && has(d) && (d === hot || (o[0] * n.x + o[1] * n.y + o[2] * n.z) / l > (d.low ? -.05 : .16)); d.e.hidden = !d.seen; if (!d.seen) continue; [d.x, d.y] = spot(W, mine(d), O); if (!room(d.x, d.y, 18)) { d.seen = false; d.e.hidden = true; continue; } d.e.style.transform = `translate(${num(d.x, 1)}px,${num(d.y, 1)}px)`; d.e.className = (d.part === tab ? 'own' : '') + (d === hot ? ' hot' : ''); }
+      for (const d of [...dots].sort((a, b) => (b === hot) - (a === hot) || (b.part === tab) - (a.part === tab))) { const o = d.out, l = hypot(...o); d.seen = show && d.part === tab && has(d) && (d === hot || (o[0] * n.x + o[1] * n.y + o[2] * n.z) / l > (d.low ? -.05 : .16)); d.e.hidden = !d.seen; if (!d.seen) continue; [d.x, d.y] = spot(W, mine(d), O); if (!room(d.x, d.y, 18)) { d.seen = false; d.e.hidden = true; continue; } d.e.style.transform = `translate(${num(d.x, 1)}px,${num(d.y, 1)}px)`; d.e.className = (d.part === tab ? 'own' : '') + (d === hot ? ' hot' : ''); }
+      const G = Shape.cage(C), body = !SMALL.includes(tab), at3 = {}; for (const c of corners) { const k = G.corners[c.id], o = c.out, l = hypot(...o); c.seen = show && body && !!k; c.far = (o[0] * cos(eye.a) * cos(eye.e) + o[1] * sin(eye.a) * cos(eye.e) + o[2] * sin(eye.e)) / l < (c.id[0] === 'b' ? -.1 : .03); if (c.seen) { c.r = [k[0], k[1] * c.side, k[2]]; [c.x, c.y] = spot(W, c.r, O); at3[c.id + c.side] = c; c.seen = c === hot || !c.far; } }
+      for (const c of [...corners].sort((a, b) => (b === hot) - (a === hot) || (b.side * sin(eye.a)) - (a.side * sin(eye.a)))) { if (c.seen && !room(c.x, c.y, 15)) c.seen = false; c.e.hidden = !c.seen; if (!c.seen) continue; c.e.style.transform = `translate(${num(c.x, 1)}px,${num(c.y, 1)}px)`; c.e.className = (q.corners && q.corners[c.id] ? 'own' : '') + (c === hot ? ' hot' : ''); }
+      { const near = [], far = [], line = (a, b) => { if (a && b) (a.far && b.far ? far : near).push(`M${num(a.x, 1)} ${num(a.y, 1)}L${num(b.x, 1)} ${num(b.y, 1)}`); }, done = new Set(); for (const v of G.panels) v.forEach((i, k) => { const j = v[(k + 1) % v.length], n = `${min(i, j)} ${max(i, j)}`; if (done.has(n) || `${[G.ids[i], G.ids[j]].sort()}` === 'r2,u1') return; done.add(n); for (const s of [1, -1]) line(at3[G.ids[i] + s], at3[G.ids[j] + s]); }); for (const n of G.ids) if (!/[bm][12]/.test(n)) line(at3[n + 1], at3[n + '-1']); wires.innerHTML = near.length ? `<path d="${near.join('')}"/>` : ''; }
       marks.forEach((e, i) => { const d = cut.dots[i]; if (d) { [d.x, d.y] = spot(W, d.r, O); d.seen = d === hot || room(d.x, d.y, 30); } e.hidden = !d || !d.seen; if (!d) return; e.style.transform = `translate(${num(d.x, 1)}px,${num(d.y, 1)}px)`; e.className = d === hot ? 'own hot' : 'own'; });
       const h = hot; label.hidden = !h || !h.name; if (h && h.name) { label.textContent = h.name; label.style.left = `${clamp(h.x, 80, wide - 80)}px`; label.style.top = `${max(34, h.y - 18)}px`; }
     }
@@ -128,7 +134,7 @@
       let held = 0, long = false; const b = button('plate', '', e => { if (long) { long = false; return; } f(); hint(name); if (!e.detail) { const n = [...$('dbody').querySelectorAll('.ideas button')].find(n => n.getAttribute('aria-label') === name); if (n) n.focus(); } }), off = () => { clearTimeout(held); b.classList.remove('named'); }; b.innerHTML = svg; b.append(el('span', '', name)); b.setAttribute('aria-label', name);
       b.addEventListener('pointerdown', e => { long = false; if (e.pointerType === 'touch') held = setTimeout(() => { long = true; b.classList.add('named'); }, 350); }); for (const n of ['pointerup', 'pointercancel', 'pointerleave']) b.addEventListener(n, off); b.addEventListener('contextmenu', e => e.preventDefault()); return b;
     };
-    const all = () => [button('quiet', 'Smooth all work by hand', () => { if (!q.pulls.length) { hint(NONE); return; } whole(q.p, Shape.smooth(clone(q.pulls), .2)); hint('Smoother. Press again for more.'); }), button('quiet', 'Take away all work by hand', () => whole(q.p, []))];
+    const all = () => [button('quiet', 'Smooth all work by hand', () => { if (!q.pulls.length) { hint(NONE); return; } whole(q.p, Shape.smooth(clone(q.pulls), .2), q.corners); hint('Smoother. Press again for more.'); }), button('quiet', 'Take away all work by hand', () => whole(q.p, [], q.corners))];
     function fill() {
       const B = $('dbody'), part = Shape.PARTS.find(p => p.id === tab), out = []; for (const b of $('dparts').children) { if (b.dataset.tab === tab) b.setAttribute('aria-current', 'true'); else b.removeAttribute('aria-current'); }
       if (part) {
@@ -147,7 +153,7 @@
       }
       const y = filled === tab ? B.scrollTop : 0; filled = tab; B.replaceChildren(...out); show(); B.scrollTop = y;
     }
-    const open = (id, swing) => { if (cut.on && id !== 'hand') { cut.on = false; cut.fresh = false; $('dcut').setAttribute('aria-pressed', 'false'); $('ddepth').hidden = true; $('dfacts').hidden = false; } const behind = id === 'face' && cos(eye.to ? eye.to.a : eye.a) < -.2; tab = id; if (swing && SHOW[id]) turn(behind ? 'back' : SHOW[id]); fill(); const b = [...$('dparts').children].find(b => b.dataset.tab === id); if (b) { const P = $('dparts'); P.scrollLeft = b.offsetLeft - (P.clientWidth - b.offsetWidth) / 2; } drawn = 0; if (id === 'hand') hint(TOOLS.find(t => t.id === tool).note); else if (!touched) hint('Drag a dot to change the car. Drag anywhere else to look around it.'); else hint(''); };
+    const open = (id, swing) => { if (cut.on && id !== 'hand') { cut.on = false; cut.fresh = false; $('dcut').setAttribute('aria-pressed', 'false'); $('ddepth').hidden = true; $('dfacts').hidden = false; } const behind = id === 'face' && cos(eye.to ? eye.to.a : eye.a) < -.2; tab = id; if (swing && SHOW[id]) turn(behind ? 'back' : SHOW[id]); fill(); const b = [...$('dparts').children].find(b => b.dataset.tab === id); if (b) { const P = $('dparts'); P.scrollLeft = b.offsetLeft - (P.clientWidth - b.offsetWidth) / 2; } drawn = 0; if (id === 'hand') hint(TOOLS.find(t => t.id === tool).note); else if (!touched) hint('Drag a corner to change the car. Drag anywhere else to look around it.'); else hint(''); };
     /* a slider for what is at the other end of the car turns the camera there */
     const see = c => { const to = c.of ? ends[c.of] : c.id === 'flareR' || c.id === 'crownR' ? 'hind' : ''; if (to && !eye.to && cos(eye.a) * cos(VIEWS[to][0]) < .1) turn(to); };
     const hint = t => { const e = $('dtip'); e.textContent = t; e.hidden = !t; }, wait = f => { hint('Getting the car ready'); setTimeout(() => { if (on) { f(); hint(''); open(tab, false); } }, 40); };
@@ -165,7 +171,7 @@
       const n = h.face ? h.face.normal.clone().transformDirection(h.object.matrixWorld) : new THREE.Vector3(0, 1, 0); if (n.dot(ray.ray.direction) > 0) n.negate(); return { wheel: -1, r, p: h.point, n: [-n.x, -n.z, n.y] };
     }
     const partOf = t => { if (t.wheel >= 0) return 'wheels'; const [d, y0, z] = t.r, y = abs(y0), box = b => b && abs(y - b.y) < b.a + .02 && abs(z - b.z) < b.b + .02; if (d < C.dF && (box(C.lamp) && d < C.lamp.d1 + .1 || box(C.grille) && d < .4) || d > C.dR && box(C.tail) && d > C.tail.d0 - .1) return 'face'; return z > C.belt && d > C.cowl - .1 && d < C.end + .3 ? 'cabin' : d < C.dF - C.RF || d < C.cowl && z > C.HF + C.RF + .05 && y < C.HW * .75 ? 'nose' : d > C.dR + C.RR || d > C.end && y < C.HW * .7 ? 'tail' : 'sides'; };
-    const near = (x, y) => { let b = none(), l = CLOSE; for (const d of (cut.on ? cut.dots : dots).filter(d => d.seen)) { const m = hypot(d.x - x, d.y - y) - (d.part === tab ? 4 : 0); if (m < l) { l = m; b = d; } } return b; };
+    const near = (x, y) => { let b = none(), l = CLOSE; for (const d of (cut.on ? cut.dots : [...dots, ...corners]).filter(d => d.seen)) { const m = hypot(d.x - x, d.y - y) - (d.part === tab ? 4 : 0); if (m < l) { l = m; b = d; } } return b; };
     /* A dot goes where the finger is: the controls are turned until its place on the screen is the finger's, or as near as they can bring it */
     function drag(g, x, y) {
       const r = mine(g.dot), ids = g.dot.by.filter(id => has(Shape.BY[id])), p = { ...g.p }, P = { ...q, p, pulls: [] }, f = () => spot(Shape.warp(P), r, O), x0 = ids.map(id => p[id] || 0), at0 = f(), to = [at0[0] + x - g.x, at0[1] + y - g.y];
@@ -174,6 +180,15 @@
         const a = J[0][0] ** 2 + J[0][1] ** 2 + L, u = J[0][0] * e[0] + J[0][1] * e[1]; if (ids.length < 2) p[ids[0]] = clamp((p[ids[0]] || 0) + u / a, -100, 100); else { const b = J[0][0] * J[1][0] + J[0][1] * J[1][1], c = J[1][0] ** 2 + J[1][1] ** 2 + L, w = J[1][0] * e[0] + J[1][1] * e[1], D = a * c - b * b; p[ids[0]] = clamp((p[ids[0]] || 0) + (u * c - w * b) / D, -100, 100); p[ids[1]] = clamp((p[ids[1]] || 0) + (a * w - b * u) / D, -100, 100); }
       }
       ids.forEach((id, i) => { if (abs(p[id] - x0[i]) > .5) put(id, p[id]); else if (x0[i]) q.p[id] = x0[i]; else delete q.p[id]; }); show(); hint(ids.map(id => `${Shape.BY[id].name}: ${say(Shape.BY[id])}`).join(', '));
+    }
+    /* A corner goes where the finger is. It moves in the two directions that are seen best from here: length and height from the side, width and height from the front, length and width from above. Its twin on the other side goes along */
+    function move(g, x, y) {
+      const { dot: c, was } = g, n = [abs(cos(eye.a) * cos(eye.e)), abs(sin(eye.a) * cos(eye.e)), abs(sin(eye.e))], axes = [0, 1, 2].filter(k => n[k] < max(...n)).slice(0, 2), by = was.slice(), P = { ...q, corners: { ...q.corners } }, to = [g.at[0] + x - g.x, g.at[1] + y - g.y];
+      const f = b => { P.corners[c.id] = b; return spot(Shape.warp(P), c.r, O).slice(); };
+      for (let k = 0; k < 3; k++) { const o = f(by), e = [to[0] - o[0], to[1] - o[1]], J = axes.map(a => { const b = by.slice(); b[a] += .02; const s = f(b); return [(s[0] - o[0]) / .02, (s[1] - o[1]) / .02]; }), D = J[0][0] * J[1][1] - J[1][0] * J[0][1]; if (abs(D) < 1) break; by[axes[0]] += (e[0] * J[1][1] - e[1] * J[1][0]) / D; by[axes[1]] += (J[0][0] * e[1] - J[0][1] * e[0]) / D; }
+      /* as far as it can go without turning a panel over */
+      const now = (q.corners || {})[c.id] || [0, 0, 0], ok = b => b.every(v => abs(v) < .9) && Shape.stands(C, { ...q.corners, [c.id]: b }); let b = by; if (!ok(b)) { let lo = 0, hi = 1; for (let k = 0; k < 8; k++) { const m = (lo + hi) / 2; if (ok(now.map((v, i) => v + (by[i] - v) * m))) lo = m; else hi = m; } b = now.map((v, i) => v + (by[i] - v) * lo); }
+      q.corners = { ...q.corners, [c.id]: b.map(v => +v.toFixed(4)) }; if (b.every(v => abs(v) < .003)) delete q.corners[c.id]; changed(); hint(`${c.name}: ` + axes.map(a => `${['length', 'width', 'height'][a]} ${plus(round(b[a] * (a ? 1 : c.id[1] > '1' || c.id === 'r1' ? 1 : -1) * 100))} cm`).join(', '));
     }
     /* Work by hand. Every pull is a smooth dent or swelling round one place, no deeper than its width allows, so the sheet never folds. Work near an earlier pull goes on with that one */
     const reach = t => { const l = hypot(...t.by), m = .5 * t.r; if (l > m) for (let k = 0; k < 3; k++) t.by[k] *= m / l; };
@@ -190,7 +205,7 @@
       for (const o of fingers.values()) if (o.kind !== 'turn') { if (o.far > 14) return; const s = held; o.kind = 'turn'; held = null; hot = null; if (s && s !== pack()) go(s); }      // a second finger right after the first: they mean to zoom
       fingers.set(e.pointerId, g); if (fingers.size > 1) { for (const o of fingers.values()) o.far = 99; return; } if (e.button === 2 || e.shiftKey) { g.kind = 'slip'; return; }
       const edge = cut.on && !plain ? near(x, y) : null; if (edge) { begin(); g.kind = 'edge'; g.pull = grip(edge.r, spread); g.side = edge.r[1] < 0 ? -1 : 1; g.start = onCut(x, y); if (g.pull) g.by = g.pull.by.slice(); hot = edge; drawn = 0; return; }
-      const d = tab === 'hand' || plain || cut.on ? null : near(x, y); if (d) { g.kind = 'dot'; g.dot = d; g.p = { ...q.p }; hot = d; begin(); drawn = 0; return; }
+      const d = tab === 'hand' || plain || cut.on ? null : near(x, y); if (d && d.side) { g.kind = 'corner'; g.dot = d; g.was = ((q.corners || {})[d.id] || [0, 0, 0]).slice(); g.at = [d.x, d.y]; hot = d; begin(); drawn = 0; return; } if (d) { g.kind = 'dot'; g.dot = d; g.p = { ...q.p }; hot = d; begin(); drawn = 0; return; }
       if (tab === 'hand' && !plain && !cut.on) { const t = touch(x, y); if (!t || !t.r) return; begin(); g.kind = tool === 'pull' ? 'pull' : 'work'; if (g.kind === 'pull') { g.pull = grip(t.r, brush); g.from = t.p.clone(); g.side = t.r[1] < 0 ? -1 : 1; if (g.pull) g.by = g.pull.by.slice(); } }
     };
     const moved = e => {
@@ -198,12 +213,12 @@
       const dx = x - g.px, dy = y - g.py, was = [g.px, g.py]; g.px = x; g.py = y; g.far = max(g.far, hypot(x - g.x, y - g.y)); const px = 2 * lens() * tan(LENS * PI / 360) / high;      // metres to a pixel
       if (fingers.size > 1) { const o = [...fingers.values()].find(o => o !== g), l0 = hypot(was[0] - o.px, was[1] - o.py), l1 = hypot(x - o.px, y - o.py); free(); if (l0 > 20 && l1 > 20) eye.zoom = clamp(eye.zoom * l0 / l1, .22, 1.7); slip(dx / 2 * px, dy / 2 * px); return; }
       if (g.kind === 'slip') { free(); slip(dx * px, dy * px); return; } if (g.far < 4 && g.kind !== 'work') return;
-      if (g.kind === 'turn') { free(); eye.a -= dx * .0075; eye.e = clamp(eye.e + dy * .0055, -.03, 1.5); drawn = 0; } else if (g.kind === 'dot') { touched = true; drag(g, x, y); }
+      if (g.kind === 'turn') { free(); eye.a -= dx * .0075; eye.e = clamp(eye.e + dy * .0055, -.03, 1.5); drawn = 0; } else if (g.kind === 'dot') { touched = true; drag(g, x, y); } else if (g.kind === 'corner') { touched = true; move(g, x, y); }
       else if (g.kind === 'edge' && g.pull && g.start) { const p = onCut(x, y), s = g.start, t = g.pull; if (p) { t.by = g.by.map((b, k) => b + (p[k] - s[k]) * (k === 1 ? g.side : 1)); reach(t); touched = true; changed(); } }
       else if (g.kind === 'pull' && g.pull) { const c = at.camera, M = c.matrixWorld.elements, s = 2 * c.position.distanceTo(g.from) * tan(LENS * PI / 360) / high, a = (x - g.x) * s, b = (g.y - y) * s, wx = M[0] * a + M[4] * b, wy = M[1] * a + M[5] * b, wz = M[2] * a + M[6] * b, t = g.pull; t.by = [g.by[0] - wx, g.by[1] - wz * g.side, g.by[2] + wy]; reach(t); changed(); }
     }, slip = (x, y) => { eye.x = clamp(eye.x - x, -2.4, 2.4); eye.y = clamp(eye.y + y, -.7, 1); drawn = 0; };
     const up = e => {
-      const g = fingers.get(e.pointerId); if (!g) return; fingers.delete(e.pointerId); for (const o of fingers.values()) { o.far = 99; o.x = o.px; o.y = o.py; } if (g.kind === 'dot') { hot = null; end(); drawn = 0; if (g.far < 4) open(g.dot.part, false); else { if (tab !== g.dot.part) open(g.dot.part, false); hint(''); } return; }
+      const g = fingers.get(e.pointerId); if (!g) return; fingers.delete(e.pointerId); for (const o of fingers.values()) { o.far = 99; o.x = o.px; o.y = o.py; } if (g.kind === 'corner') { hot = null; end(); drawn = 0; if (g.far >= 4) hint(''); else hint(`${g.dot.name}. Drag it, and the panels beside it follow.`); return; } if (g.kind === 'dot') { hot = null; end(); drawn = 0; if (g.far < 4) open(g.dot.part, false); else { if (tab !== g.dot.part) open(g.dot.part, false); hint(''); } return; }
       if (g.kind === 'pull' || g.kind === 'work' || g.kind === 'edge') { if (g.kind === 'edge') { hot = null; cut.fresh = false; drawn = 0; } q.pulls = q.pulls.filter(t => hypot(...t.by) > .002); end(); touched = true; return; } if (g.far < 4 && g.kind === 'turn' && e.type === 'pointerup' && tab !== 'hand' && !plain) { const t = touch(g.x, g.y); if (t) open(partOf(t), false); }
     };
     stage.addEventListener('pointerdown', down); stage.addEventListener('pointermove', moved); for (const n of ['pointerup', 'pointercancel']) stage.addEventListener(n, up); stage.addEventListener('contextmenu', e => e.preventDefault()); stage.addEventListener('pointerleave', e => { if (!fingers.size && hot) { hot = null; drawn = 0; } });
@@ -238,7 +253,7 @@
     }
     /* d: one of those kept, to be done away with */
     const remove = d => ask('Delete this car?', `${d.name} will be gone for good.`, [['Delete it', () => done(null, d.id)], ['Keep it', () => { }]]);
-    return { start, remove, tick, leave, save, get open() { return on; }, get design() { return q; }, get ready() { return on && !!model && !stale; }, get spec() { return spec; }, cut, edge: () => cut.dots.filter(d => d.seen).map(d => ({ x: d.x, y: d.y, r: d.r })), dots: () => dots.filter(d => d.seen).map(d => ({ id: d.id, x: d.x, y: d.y })), show: id => open(id, true), eye };
+    return { start, remove, tick, leave, save, get open() { return on; }, get design() { return q; }, get ready() { return on && !!model && !stale; }, get spec() { return spec; }, cut, edge: () => cut.dots.filter(d => d.seen).map(d => ({ x: d.x, y: d.y, r: d.r })), dots: () => [...dots, ...corners].filter(d => d.seen).map(d => ({ id: d.id, side: d.side || 0, x: d.x, y: d.y })), show: id => open(id, true), eye };
   }
   const Designer = { make };
   window.Designer = Designer;

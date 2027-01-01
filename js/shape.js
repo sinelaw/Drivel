@@ -91,6 +91,7 @@
     }
     const eye = C.lamp && { ...C.lamp, far: C.lamp.d1 };
     const hand = pulls.map(q => ({ d: q.at[0], y: q.at[1], z: q.at[2], a: q.by[0], b: q.by[1], c: q.by[2], r: q.r }));
+    const corner = bend(C, design.corners || {}), B = [0, 0, 0];
     function at(d, y0, z, out) {
       const e = y0 < 0 ? -1 : 1, y = y0 * e, u = y / HW, qF = abs(d - dF) / RF, qR = abs(d - dR) / RR, wF = 1 - ss(1.06, 1.7, qF), wR = 1 - ss(1.06, 1.7, qR);
       let D = along(d), Y = y, Z = z + lerp(liftF, liftR, clamp((d - dF) / (dR - dF), -.35, 1.35));
@@ -120,6 +121,11 @@
         const my = w * (clamp(dy, -q.a, q.a) * (q.sy - 1) + q.out) * (1 - ss(.86, 1.02, u) * .85) * ss(0, .05, q.y > .05 ? y : 1), mz = w * (clamp(dz, -q.b, q.b) * (q.sz - 1) + q.up); Y += my; Z += mz; D += .05 * tanh((q.F(y + my, z + mz) - q.F(y, z)) / .05) * (1 - ss(.80, 1, u));
       }
       for (const q of hand) { const a = d - q.d, b = y - q.y, c = z - q.z, l = (a * a + b * b + c * c) / (q.r * q.r); if (l < 1) { const w = (1 - l) * (1 - l); D += q.a * w; Y += q.b * w * ss(0, q.r * .8, y); Z += q.c * w; } const m = y + q.y; if (m < q.r) { const l = (a * a + m * m + c * c) / (q.r * q.r); if (l < 1) { const w = (1 - l) * (1 - l); D += q.a * w * ss(0, .1, q.y); Z += q.c * w * ss(0, .1, q.y); } } }
+      if (corner) {
+        /* the wheel openings stay where the wheels are. The bonnet and the wings above them are free to go, except down into the wheels */
+        corner(d, z, B); const q0 = hypot(d - dF, z - HF) / RF, q1 = hypot(d - dR, z - HR) / RR, a0 = 1 - ss(HF + RF * 1.03, HF + RF * 1.03 + .13, z), a1 = 1 - ss(HR + RR * 1.03, HR + RR * 1.03 + .13, z), near0 = 1 - ss(1.05, 1.5, q0), near1 = 1 - ss(1.05, 1.5, q1), down = B[2] < 0;
+        D += B[0] * (1 - min(1, (1 - ss(1.05, 1.9, q0)) * a0 + (1 - ss(1.05, 1.9, q1)) * a1)); Y *= 1 + B[1]; Z += B[2] * (1 - min(1, near0 * (down ? 1 : a0) + near1 * (down ? 1 : a1)));
+      }
       if (Y < 0 || y < 1e-4) Y = 0; out[0] = D; out[1] = Y * e; out[2] = Z; return out;
     }
     const out1 = Math.max(0, flareF) * .85, out2 = Math.max(0, flareR) * .85;
@@ -203,6 +209,38 @@
     { name: 'Hot rod', p: { wheelF: -35, wheelR: 90, tyre: 70, roof: -55, flareR: 90, crownR: 70, waist: 55, bulge: 90, ride: -20, tailLong: -25, noseLong: 20 } },
     { name: 'High rider', p: { ride: 100, wheelF: 75, wheelR: 75, tyre: 50, chin: 80, rump: 80, skirt: 50, flareF: 45, flareR: 45, arch: 50, roof: 20, body: 20 } },
     { name: 'Streamliner', p: { tailLong: 90, tailSlim: 80, tailHigh: -30, back: 85, noseSlim: 50, noseRound: 60, roof: -20, arc: 40, edges: 60, arch: -60, skirt: -50, wheelbase: 15 } }];
+  /* ---- the corners of the body ----
+     Seen from the side a car is a handful of flat panels that meet at corners. When a corner is moved, each panel it belongs to is stretched evenly between its own corners, so straight edges stay straight, flat panels stay flat,
+     and nothing beyond the next corners moves. A corner goes right across the car, and how far out it is scales the width there. corners: id, and where each is on the car as it was: [d, y, z]. panels: the corners round each, in order.
+     grid: which corners move each place of a fine grid over the side of the car, and by what share. Between the places it is read smoothly, which gives the creases the small radius that bent sheet has */
+  const STEP = .03, NAMES = { b0: 'Front bumper, bottom', b1: 'Sill, front', b2: 'Sill, rear', b3: 'Rear bumper, bottom', m0: 'Nose', m1: 'Door, front', m2: 'Door, rear', m3: 'Tail', u0: 'Front of the bonnet', u1: 'Foot of the windscreen', u2: 'Foot of the rear window', u3: 'Edge of the boot', r1: 'Roof, front', r2: 'Roof, rear' };
+  function cage(C) {
+    if (C.cage) return C.cage; const { L, HW, belt, dF, dR, RF, RR } = C, P = C.shell.P, side = (d, z) => { let m = 0; for (let i = 0; i < P.length; i += 3) if (abs(P[i] - d) < .09 && abs(P[i + 2] - z) < .06) m = max(m, P[i + 1]); return m || HW * .9; };
+    const y = HW * .74, low = C.floor + .05, zF = C.high(.12, y), zR = C.high(L - .12, y), hatch = L - C.end < .45, q = {}; let r2 = C.end - .12, lid = L - .08; while (r2 > C.top + .35 && C.line(r2) < C.roof - .09) r2 -= .02; while (lid > L - .4 && C.high(lid, y) < C.high(L - .45, y) - .07) lid -= .01;
+    const front = z => [C.front(y, z), y, z], rear = z => [C.rear(y, z), y, z], roof = d => { let w = y; while (w > .3 && C.high(d, w) < C.high(d, .05) - .07) w -= .01; return [d, w, C.high(d, w)]; }, on = (d, z) => [d, side(d, z), z], sF = dF + RF * 1.45, sR = dR - RR * 1.45;
+    Object.assign(q, { b0: front(low), b1: on(sF, low), b2: on(sR, low), b3: rear(low), m0: front(lerp(low, zF, .5)), m1: on(sF, lerp(low, belt, .55)), m2: on(sR, lerp(low, belt, .55)), m3: rear(lerp(low, zR, .5)), u0: [.10, y, zF], u1: [C.cowl, y, C.high(C.cowl, y)], u2: [C.end, y, C.high(C.end, y)], u3: [lid, y, C.high(lid, y)] });
+    if (hatch) { const d = C.rear(HW * .3, belt + .02) - .03; q.u3 = on(d, belt); q.u2 = on(d - .6, belt); } if (C.open) { const d = C.D.open[1] + .06; q.r1 = [C.top, .55, C.roof]; q.u2 = [d, y, C.high(d, y)]; } else { q.r1 = roof(C.top + .04); q.r2 = roof(r2); }
+    const ids = Object.keys(q), panels = ['b0 b1 m1 m0', 'b1 b2 m2 m1', 'b2 b3 m3 m2', 'm0 m1 u1 u0', 'm1 m2 u2 u1', 'm2 m3 u3 u2', ...(C.open ? ['u1 u2 r1'] : ['u1 u2 r2', 'u1 r2 r1', ...(hatch ? ['u2 u3 r2'] : [])])].map(s => s.split(' ').map(n => ids.indexOf(n))), at = ids.map(n => [q[n][0], q[n][2]]);
+    /* the shares of the corners of a panel at a place in it: straight lines between corners stay straight. Null outside */
+    const cross = (a, b, p) => (b[0] - a[0]) * (p[1] - a[1]) - (b[1] - a[1]) * (p[0] - a[0]), inside = (v, p) => { const s = v.map((i, k) => cross(at[i], at[v[(k + 1) % v.length]], p)); return s.every(x => x >= -1e-9); };
+    const share = (v, p) => {
+      if (v.length === 3) { const [a, b, c] = v.map(i => at[i]), n = cross(a, b, c); return [cross(b, c, p) / n, cross(c, a, p) / n, cross(a, b, p) / n]; } const [a, b, c, d] = v.map(i => at[i]); let s = .5, w = .5;
+      for (let k = 0; k < 8; k++) { const f = [0, 1].map(j => (1 - w) * ((1 - s) * a[j] + s * b[j]) + w * ((1 - s) * d[j] + s * c[j]) - p[j]), S = [0, 1].map(j => (1 - w) * (b[j] - a[j]) + w * (c[j] - d[j])), T = [0, 1].map(j => (1 - s) * (d[j] - a[j]) + s * (c[j] - b[j])), n = S[0] * T[1] - S[1] * T[0] || 1e-9; s = clamp(s - (f[0] * T[1] - f[1] * T[0]) / n, -.2, 1.2); w = clamp(w - (S[0] * f[1] - S[1] * f[0]) / n, -.2, 1.2); } s = clamp(s, 0, 1); w = clamp(w, 0, 1); return [(1 - s) * (1 - w), s * (1 - w), s * w, (1 - s) * w];
+    };
+    /* outside all panels, as the nearest place on an edge */
+    const edge = p => { let best = 9e9, e = null; for (const v of panels) v.forEach((i, k) => { const j = v[(k + 1) % v.length], a = at[i], b = at[j], x = b[0] - a[0], z = b[1] - a[1], f = clamp(((p[0] - a[0]) * x + (p[1] - a[1]) * z) / (x * x + z * z), 0, 1), l = hypot(a[0] + x * f - p[0], a[1] + z * f - p[1]); if (l < best) { best = l; e = [[i, j], [1 - f, f]]; } }); return e; };
+    const x0 = -.3, w = ceil((L + .6) / STEP), n = ceil((C.roof + .5) / STEP), grid = []; for (let j = 0; j < n; j++) for (let i = 0; i < w; i++) { const p = [x0 + i * STEP, j * STEP], v = panels.find(v => inside(v, p)); grid.push(v ? [v, share(v, p)] : edge(p)); }
+    return C.cage = { ids, panels, corners: q, at, grid, x0, w, n };
+  }
+  /* how far the corners of a design move a place: [d, share of the width, z] over a grid. Null if none was moved */
+  function bend(C, corners) {
+    const G = cage(C), by = G.ids.map(n => corners[n] || null); if (!by.some(b => b)) return null; const { grid, x0, w, n } = G, M = new Float32Array(grid.length * 3), m = by.map((b, i) => b ? [b[0], b[1] / G.corners[G.ids[i]][1], b[2]] : null);
+    grid.forEach(([v, s], o) => { v.forEach((i, k) => { const b = m[i]; if (b) for (let j = 0; j < 3; j++) M[o * 3 + j] += b[j] * s[k]; }); }); const X = [0, 0, 0], Y = [0, 0, 0];
+    return (d, z, out) => { const x = clamp((d - x0) / STEP, 1, w - 2), y = clamp(z / STEP, 1, n - 2), i = Math.round(x), j = Math.round(y), p = x - i, q = y - j; X[0] = (.5 - p) ** 2 / 2; X[1] = .75 - p * p; X[2] = (.5 + p) ** 2 / 2; Y[0] = (.5 - q) ** 2 / 2; Y[1] = .75 - q * q; Y[2] = (.5 + q) ** 2 / 2; out[0] = out[1] = out[2] = 0; for (let k = 0; k < 3; k++) for (let l = 0; l < 3; l++) { const s = X[l] * Y[k], o = ((j + k - 1) * w + i + l - 1) * 3; out[0] += s * M[o]; out[1] += s * M[o + 1]; out[2] += s * M[o + 2]; } };
+  }
+  /* whether the corners can be there: no panel is turned over or pressed flat */
+  const stands = (C, corners) => { const G = cage(C), now = G.ids.map((n, i) => { const b = corners[n]; return b ? [G.at[i][0] + b[0], G.at[i][1] + b[2]] : G.at[i]; }), turn = (A, v, k) => { const a = A[v[k]], b = A[v[(k + 1) % v.length]], c = A[v[(k + 2) % v.length]]; return (b[0] - a[0]) * (c[1] - b[1]) - (b[1] - a[1]) * (c[0] - b[0]); }; return G.panels.every(v => v.every((_, k) => turn(now, v, k) > .06 * turn(G.at, v, k))) && G.ids.every((n, i) => { const b = corners[n]; return !b || (b[1] + G.corners[n][1] > .2 && now[i][1] > .08); }); };
+
   /* Evens out what was done by hand, as heat spreads in a sheet: a pull gets wider and lower and keeps its volume, so small lumps melt into each other and a broad swelling hardly changes. by: how far it spreads, in metres. share(pull): how much of that, 0 to 1 */
   const WIDEST = .8;
   const smooth = (pulls, by, share = () => 1) => { for (const t of pulls) { const r = min(WIDEST, hypot(t.r, by * sqrt(share(t)))), k = (t.r / r) ** 2; if (r > t.r) { t.by = t.by.map(x => x * k); t.r = r; } } return pulls.filter(t => hypot(...t.by) > .001); };
@@ -228,9 +266,9 @@
   /* what came out of the browser's store, or from elsewhere, put in order. Null if it is no design */
   const tidy = q => {
     if (!q || typeof q !== 'object' || !CARS.some(c => c.id === q.of) || !/^my-\w+$/.test(q.id)) return null; const p = {}, num = (v, a, b) => Number.isFinite(v) ? clamp(v, a, b) : 0; for (const c of ALL) { const v = Math.round(num(q.p && q.p[c.id], -100, 100)); if (v) p[c.id] = v; }
-    const three = a => Array.isArray(a) && a.length === 3 && a.every(Number.isFinite), pulls = (Array.isArray(q.pulls) ? q.pulls : []).filter(t => t && three(t.at) && three(t.by) && t.r > 0).slice(0, MOST).map(t => ({ at: t.at.slice(), by: t.by.map(v => num(v, -.3, .3)), r: num(t.r, .05, WIDEST) })), t100 = Number.isFinite(q.t100) ? q.t100 : 0; return { id: q.id, name: String(q.name || 'My car').slice(0, 24), of: q.of, p, pulls, t100 };
+    const three = a => Array.isArray(a) && a.length === 3 && a.every(Number.isFinite), pulls = (Array.isArray(q.pulls) ? q.pulls : []).filter(t => t && three(t.at) && three(t.by) && t.r > 0).slice(0, MOST).map(t => ({ at: t.at.slice(), by: t.by.map(v => num(v, -.3, .3)), r: num(t.r, .05, WIDEST) })), t100 = Number.isFinite(q.t100) ? q.t100 : 0; const corners = {}; for (const n of Object.keys(NAMES)) { const b = q.corners && q.corners[n]; if (three(b) && b.some(v => abs(v) > .002)) corners[n] = b.map(v => +clamp(v, -.9, .9).toFixed(4)); } return { id: q.id, name: String(q.name || 'My car').slice(0, 24), of: q.of, p, pulls, corners, t100 };
   };
-  const Shape = { PARTS, ALL, BY, IDEAS, MOST, smooth, picture, amount, look, warp, home, spec, sprint, surprise, tidy };
+  const Shape = { PARTS, ALL, BY, IDEAS, MOST, NAMES, cage, stands, smooth, picture, amount, look, warp, home, spec, sprint, surprise, tidy };
   root.Shape = Shape;
   if (typeof module !== 'undefined') module.exports = Shape;
 })(typeof window !== 'undefined' ? window : globalThis);
