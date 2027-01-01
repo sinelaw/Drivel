@@ -5,7 +5,7 @@
    Shape.spec(design) gives the figures of the new car, in the form of cars.js: the physics drives with the wheelbase, track, wheels, weight, height and frontal area that the shape has.
    d is metres back from the nose, y out from the middle and z up from the ground, as in tools/cars. */
 (function (root) {
-  const CARS = root.CARS || require('./cars.js'), { min, max, abs, sqrt, exp, hypot, sign, floor, ceil, tanh } = Math;
+  const CARS = root.CARS || require('./cars.js'), { min, max, abs, sqrt, exp, hypot, sign, floor, ceil, tanh, sin, cos, asin, PI } = Math;
   const clamp = (v, a, b) => v < a ? a : v > b ? b : v, lerp = (a, b, t) => a + (b - a) * t, ss = (a, b, x) => { const t = x <= a ? 0 : x >= b ? 1 : (x - a) / (b - a); return t * t * (3 - 2 * t); }, ramp = (a, b, x) => x <= a ? 0 : x >= b ? 1 : (x - a) / (b - a), bell = x => exp(-x * x);
 
   /* The controls. lo and hi: what the two ends are called. by: how far each end goes, in metres for a middling car (shown in cm), or as a share for those with a %. open: false for what an open car has not got */
@@ -195,7 +195,7 @@
 
   /* ---- ready-made ideas, to start from ---- */
   const IDEAS = [
-    { name: 'Low and wide', p: { roof: -45, ride: -60, width: 60, body: -35, flareF: 30, flareR: 40, wheelF: 25, wheelR: 30, tyre: 45, stance: 60 } },
+    { name: 'Low and wide', front: true, p: { roof: -45, ride: -60, width: 60, body: -35, flareF: 30, flareR: 40, wheelF: 25, wheelR: 30, tyre: 45, stance: 60 } },
     { name: 'Long bonnet', p: { wheelbase: 45, noseLong: 30, cabin: 75, roof: -25, screen: 30, tailLong: -35, bonnet: 15, waist: 30, flareR: 25, wheelF: 15, wheelR: 20 } },
     { name: 'Chopped', p: { roof: -85, sill: 30, lean: 35, body: 20, ride: -50, wheelF: 20, wheelR: 35, tyre: 30 } },
     { name: 'Little round one', p: { wheelbase: -70, noseLong: -40, tailLong: -50, roof: 45, arc: 80, noseRound: 70, tailRound: 70, edges: 80, belly: 60, lampBig: 50, noseHigh: 30, wheelF: -15, wheelR: -15 } },
@@ -203,6 +203,21 @@
     { name: 'Hot rod', p: { wheelF: -35, wheelR: 90, tyre: 70, roof: -55, flareR: 90, crownR: 70, waist: 55, bulge: 90, ride: -20, tailLong: -25, noseLong: 20 } },
     { name: 'High rider', p: { ride: 100, wheelF: 75, wheelR: 75, tyre: 50, chin: 80, rump: 80, skirt: 50, flareF: 45, flareR: 45, arch: 50, roof: 20, body: 20 } },
     { name: 'Streamliner', p: { tailLong: 90, tailSlim: 80, tailHigh: -30, back: 85, noseSlim: 50, noseRound: 60, roof: -20, arc: 40, edges: 60, arch: -60, skirt: -50, wheelbase: 15 } }];
+  /* ---- small pictures of a shape ----
+     The outline of a design in SVG, in centimetres with the road at 0: body and glass as one path (the glass is a hole in it), and the wheels. From the side with the nose to the left, or from the front. mid: the middle of the picture */
+  function picture(design, front) {
+    const W = warp(design), { C } = W, { L, HW } = C, o = [0, 0, 0], put = (d, y, z) => { W.at(d, y, z, o); return [o[0], o[1], o[2]]; }, path = a => 'M' + a.map(([x, z]) => `${(x * 100).toFixed(1)} ${(-z * 100).toFixed(1)}`).join('L') + 'Z', span = (a, b, n, f) => Array.from({ length: n + 1 }, (_, i) => f(a + (b - a) * i / n)), rF = C.HF * W.tF, rR = C.HR * W.tR, foot = C.floor + .06;
+    if (front) {
+      const N = 30, h = (C.roof - foot) / N, far = new Float32Array(N + 1), P = C.shell.P; for (let i = 0; i < P.length; i += 3) { const k = Math.round((P[i + 2] - foot) / h); if (k >= 0) far[min(k, N)] = max(far[min(k, N)], P[i + 1]); } for (let k = 1; k < N; k++) if (!far[k]) far[k] = far[k - 1];
+      const half = Array.from(far, (y, k) => { const q = put((C.dF + C.top) / 2, y, foot + k * h); return [q[1], q[2]]; }), both = a => [...a, ...a.map(([y, z]) => [-y, z]).reverse()], rim = C.open ? .05 : .10, glass = half.filter((_, k) => foot + k * h > C.belt + .05 && foot + k * h < C.roof - rim * .7).map(([y, z]) => [max(.1, y - rim), z]), y1 = W.trackF / 2, w = C.s.tyre.F.w * W.tW / 2, top = half[2][1];
+      return { mid: 0, body: path(both(half)) + (glass.length > 1 ? path(both(glass)) : ''), wheels: [1, -1].map(e => path([[e * y1 - w, 0], [e * y1 + w, 0], [e * y1 + w, top], [e * y1 - w, top]])).join('') };
+    }
+    const high = d => max(C.line(d), C.crest(d)), roof = d => put(d, HW * .2, high(d)), up = span(foot, high(.03) - .03, 6, z => put(C.front(.05, z), .05, z)), down = span(high(L - .03) - .03, foot, 6, z => put(C.rear(.05, z), .05, z)), arch = (x, r) => { const R = r + .05, a = asin(clamp((foot + (W.liftF + W.liftR) / 2 - r) / R, -1, .9)); return span(a, PI - a, 14, t => [x + R * cos(t), 0, r + R * sin(t)]); };
+    const xF = W.over, xR = W.over + W.wheelbase, glass = C.open ? [] : span(C.cowl + .2, C.end - .04, 24, d => d).filter(d => C.line(d) - .08 > C.belt + .05), edge = glass.map(d => put(d, HW * .6, C.line(d) - .08)), sill = glass.length > 1 ? [put(glass[glass.length - 1], HW * .6, C.belt + .03), put(glass[0], HW * .6, C.belt + .03)] : [];
+    const flat = a => a.map(p => [p[0], p[2]]), ring = (x, z, r) => `M${((x - r) * 100).toFixed(1)} ${(-z * 100).toFixed(1)}a${(r * 100).toFixed(1)} ${(r * 100).toFixed(1)} 0 1 0 ${(r * 200).toFixed(1)} 0a${(r * 100).toFixed(1)} ${(r * 100).toFixed(1)} 0 1 0 ${(-r * 200).toFixed(1)} 0z`;
+    return { mid: W.L * 50, body: path(flat([...up, ...span(.06, L - .06, 60, roof), ...down, ...arch(xR, rR), ...arch(xF, rF)])) + (glass.length > 1 ? path(flat([...edge, ...sill])) : '') + (C.open ? path(flat([[C.cowl, 0], [C.top, 0], [C.top + .07, 0], [C.cowl + .09, 0]].map(([d], i) => put(d, HW * .2, i % 3 ? C.roof : C.line(d))))) : ''), wheels: ring(xF, rF, rF) + ring(xR, rR, rR) + ring(xF, rF, rF * .45) + ring(xR, rR, rR * .45) };
+  }
+
   /* a surprise, but a sane one: an idea, mixed with a second, and a little of everything else */
   const surprise = of => { const pick = () => IDEAS[floor(Math.random() * IDEAS.length)].p, a = pick(), b = pick(), C = look(of), p = {}; for (const c of ALL) { if (c.open === false && C.open) continue; const v = (a[c.id] || 0) * .6 + (b[c.id] || 0) * .45 + (Math.random() + Math.random() - 1) * 28; if (abs(v) > 4) p[c.id] = Math.round(clamp(v, -100, 100)); } return p; };
   /* what came out of the browser's store, or from elsewhere, put in order. Null if it is no design */
@@ -210,7 +225,7 @@
     if (!q || typeof q !== 'object' || !CARS.some(c => c.id === q.of) || !/^my-\w+$/.test(q.id)) return null; const p = {}, num = (v, a, b) => Number.isFinite(v) ? clamp(v, a, b) : 0; for (const c of ALL) { const v = Math.round(num(q.p && q.p[c.id], -100, 100)); if (v) p[c.id] = v; }
     const three = a => Array.isArray(a) && a.length === 3 && a.every(Number.isFinite), pulls = (Array.isArray(q.pulls) ? q.pulls : []).filter(t => t && three(t.at) && three(t.by) && t.r > 0).slice(0, MOST).map(t => ({ at: t.at.slice(), by: t.by.map(v => num(v, -.3, .3)), r: num(t.r, .05, .8) })), t100 = Number.isFinite(q.t100) ? q.t100 : 0; return { id: q.id, name: String(q.name || 'My car').slice(0, 24), of: q.of, p, pulls, t100 };
   };
-  const Shape = { PARTS, ALL, BY, IDEAS, MOST, amount, look, warp, home, spec, sprint, surprise, tidy };
+  const Shape = { PARTS, ALL, BY, IDEAS, MOST, picture, amount, look, warp, home, spec, sprint, surprise, tidy };
   root.Shape = Shape;
   if (typeof module !== 'undefined') module.exports = Shape;
 })(typeof window !== 'undefined' ? window : globalThis);
