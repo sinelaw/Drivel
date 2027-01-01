@@ -44,6 +44,7 @@
     cracks /*: Map<String, AudioBuffer> */ = new Map();
     inside /*: Boolean | Null */ = null;                                           // whether the ear is in the car
     sea /*: Model | Null */ = null;
+    hush = 1;                                                                      // the car's own sound steps back a little while the radio is on
     constructor(spec) {
       const A = this.ctx = context(); this.spec = spec; this.pack = new Map(); const nodes = this.nodes = [];
       const out = this.out = A.createGain(); out.gain.value = 0; const comp = A.createDynamicsCompressor(); this.out.connect(comp); this.ears = A.createBiquadFilter(); this.ears.type = 'lowpass'; this.ears.frequency.value = 20000; comp.connect(this.ears);
@@ -76,7 +77,7 @@
     /* drowned: how far under water the ear is, 0 to 1. Water shuts out the air's treble, and a closed cabin below the surface much the same */
     update(car, dt, live, loss = 0, inside = false, drowned = 0) {
       const A = this.ctx, t = A.currentTime, S = (p, v, k = 0.03) => p.setTargetAtTime(v, t, k), v = Math.abs(car.vb[0]), dct = car.spec.engine.sound.retard ?? false;
-      S(this.out.gain, live ? 0.8 - 0.55 * loss : 0, 0.08); S(this.ears.frequency, 20000 * 0.015 ** Math.min(1, loss + drowned * 0.95), 0.06); if (car.sea && car.p[2] < 15 && !this.sea) this.soak(); S(this.wet.gain, live ? 0.8 - 0.6 * loss : 0, 0.05); for (const m of this.models) m.set('run', live ? 1 : 0); if (!live) { for (const p of this.pack.values()) { p.M.set('run', 0); p.gain.gain.setTargetAtTime(0, t, 0.05); p.on = false; } return; } if (car.hull.dead && car.rpm < 60) this.eng.set('run', 0); this.enter(inside);
+      S(this.out.gain, live ? (0.8 - 0.55 * loss) * this.hush : 0, 0.08); S(this.ears.frequency, 20000 * 0.015 ** Math.min(1, loss + drowned * 0.95), 0.06); if (car.sea && car.p[2] < 15 && !this.sea) this.soak(); S(this.wet.gain, live ? 0.8 - 0.6 * loss : 0, 0.05); for (const m of this.models) m.set('run', live ? 1 : 0); if (!live) { for (const p of this.pack.values()) { p.M.set('run', 0); p.gain.gain.setTargetAtTime(0, t, 0.05); p.on = false; } return; } if (car.hull.dead && car.rpm < 60) this.eng.set('run', 0); this.enter(inside);
       const late = dct && (car.launching || car.shiftT > 0 && car.nextGear > car.gear && car.shiftT < 0.65 * car.spec.shift);   // the torque is cut with the spark, not the throttle
       this.eng.set('rpm', car.rpm); this.eng.set('load', late || car.cut > 0 ? car.air : car.load || 0); this.eng.set('cut', late || car.cut > 0 ? 1 : 0); this.eng.set('boost', car.boost); this.eng.set('spin', car.spin);
       S(this.gWind.gain, clamp((v / 75) ** 2, 0, 1) * 0.19); S(this.fWind.frequency, 350 + v * 9); S(this.gRoad.gain, clamp(v / 50, 0, 1) * 0.12);

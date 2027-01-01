@@ -31,6 +31,7 @@ The page loads its fonts from the internet.
 - `js/atlas.js`: the large map. `js/airdrop.js` puts the car in the air above a place on it, and the physics does the rest. `node test/airdrop.js` drops every car, and `node test/atlas.js` tries the map in a browser.
 - `js/easy.js`: the three levels. Real, the usual one, is the plain simulation. Arcade has tyres with 2.2 times the grip and no driver blackout, and easy has that and walls: a force field at each edge of the road pushes the car back in the physics. `js/field.js` draws the field. `node test/easy.js` tries it with players who steer badly, and `node test/grip.js` checks that no car rolls over with the added grip. `node test/exits.js` slides every car along the edges of the loops' ends, where nothing may stop it.
 - `art/`: the picture on the loading screen, one for wide windows and one for tall ones. The game draws it itself: `node tools/poster.js` drives the roadster over a hilltop until the physics lifts it off the road, stops time there and saves both. Run it again when the cars, the land or the sky look different, then `node tools/sizes.js`. `--try` makes small ones in `shots/`.
+- `js/radio.js`: the car radio, off at first. It plays the jazz in `music/` with pieces of records from 1906 to 1925 between the songs, through a small car speaker or as recorded. [music/README.md](music/README.md) says where each piece comes from and why it may be used. `js/interior.js` puts a working display in every dashboard. `node test/radio.js` checks it.
 - `js/smooth.js`: the Auto setting for the graphics. It lowers them when pictures come late and raises them again when they come on time. `node test/smooth.js` tries it on machines of different speed.
 - `js/blur.js`: motion blur. Each point smears by how far it really moved between two pictures, worked out from its distance and from what the physics did to the camera, the cars and the wheels. `node test/blur.js` checks it.
 - `js/install.js`: offers phones to install the game: Chrome's own window on Android, and a card that says where to tap on an iPhone. `app/` holds the name, icons and pictures for it, and `node tools/app.js` makes those. `node test/install.js` checks it.
@@ -50,6 +51,7 @@ GitHub Pages publishes the `main` branch as it is, a minute or so after each cha
 
 - [three.js](https://threejs.org) r160, MIT licence, in `lib/`. Its first line, a notice in the console that this kind of file ends with r160, is taken out.
 - Spectators: MakeHuman base mesh, clothes, hair and skins, CC0 1.0, taken from the `ara3d-data` npm package.
+- Spoken pieces on the radio: records from 1906 to 1925 in the public domain, from the [Internet Archive](https://archive.org). [The list](music/README.md#between-the-songs).
 - Fonts: Jost and Marcellus, SIL Open Font License, loaded from Google Fonts.
 - The physics was written from scratch after studying the simuv2 engine of [TORCS](https://torcs.sourceforge.net).
 

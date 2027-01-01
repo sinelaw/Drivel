@@ -56,6 +56,10 @@
 .rail i::before{content:"";position:absolute;inset:0;border-radius:50%;transform:rotate(var(--r,0deg));background:linear-gradient(var(--ink),var(--ink)) 50% 5px/3px 14px no-repeat,radial-gradient(circle,var(--leather) 0 29%,#0007 30% 32%,#fff5 33% 34%,#0000 35%),conic-gradient(from 20deg,var(--nickel-shade),var(--enamel) 9%,var(--nickel) 18%,var(--nickel-shade) 27%,var(--nickel) 38%,var(--enamel) 47%,var(--nickel-shade) 58%,var(--nickel) 68%,var(--enamel) 77%,var(--nickel-shade) 88%,var(--nickel) 95%,var(--nickel-shade));box-shadow:inset 0 0 0 1px #fff8,inset 0 0 0 4px #0002}
 .rail i::after{content:"";position:absolute;inset:0;border-radius:50%;box-shadow:0 3px 10px #0009}.rail.past i::after{box-shadow:0 0 0 5px var(--garnet-lit),0 3px 10px #0009}
 
+/* a button that stays on is lit, and three small bars under the radio's icon move with the music */
+.strip [aria-pressed=true]{color:var(--copper)}.strip em{position:absolute;left:50%;bottom:4px;display:none;gap:2px;height:7px;align-items:flex-end;transform:translateX(-50%)}.strip [aria-pressed=true] em{display:flex}.strip [aria-pressed=true] .icon{transform:translateY(-4px)}
+.strip em i{width:4px;height:100%;background:currentColor;transform-origin:bottom;transform:scaleY(max(.15,var(--a,0)))}.strip em i:nth-child(2){transform:scaleY(max(.15,var(--b,0)))}.strip em i:nth-child(3){transform:scaleY(max(.15,var(--c,0)))}
+
 /* slide: a setting between two ends, with its value beside its name. --f is how far, 0 to 1, and the tick marks the usual */
 .slide{display:grid;grid-template-columns:1fr auto;gap:0 var(--space-3);font:400 16px/1.2 var(--font-text);color:var(--ivory)}.slide output{color:var(--sage);font-variant-numeric:tabular-nums}
 .slide input{--f:.5;appearance:none;-webkit-appearance:none;grid-column:1/-1;width:100%;height:44px;margin:0;cursor:pointer;background:linear-gradient(var(--nickel),var(--nickel)) 50% 50%/2px 16px no-repeat,linear-gradient(90deg,var(--copper) calc(11px + (100% - 22px)*var(--f)),var(--nickel-shade) 0) 50% 50%/100% 4px no-repeat}
