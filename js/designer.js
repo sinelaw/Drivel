@@ -32,7 +32,8 @@
     { id: 'light', part: 'face', name: 'Tail lamp', by: ['tailOut', 'tailUp'], of: 'tail', at: C => [C.rear(C.tail.y, C.tail.z), C.tail.y, C.tail.z], out: [-1, .1, 0] }], lamps = C => C.lamp ? C.lamp.z : .6;
   /* where the camera goes for a group of controls, and for the few that are at the other end of the car */
   const SHOW = { whole: 'corner', nose: 'corner', cabin: 'side', tail: 'hind', sides: 'side', wheels: 'side', face: 'front' }, ends = { tail: 'back', lamp: 'front', grille: 'front' };
-  const TOOLS = [{ id: 'pull', name: 'Pull', note: 'Put your finger on the body and drag it where you want it.' }, { id: 'puff', name: 'Puff out', note: 'Hold or stroke the body, and it swells.' }, { id: 'press', name: 'Press in', note: 'Hold or stroke the body, and it sinks in.' }, { id: 'calm', name: 'Undo spot', note: 'Stroke a place to take away what was done there by hand.' }];
+  const TOOLS = [{ id: 'pull', name: 'Pull', note: 'Put your finger on the body and drag it where you want it.' }, { id: 'puff', name: 'Puff out', note: 'Hold or stroke the body, and it swells.' }, { id: 'press', name: 'Press in', note: 'Hold or stroke the body, and it sinks in.' }, { id: 'smooth', name: 'Smooth', note: 'Stroke a lumpy place, and it evens out.' }, { id: 'calm', name: 'Undo spot', note: 'Stroke a place to take away what was done there by hand.' }];
+  const NONE = 'Nothing has been shaped by hand yet.';
   const TABS = [{ id: 'ideas', name: 'Ideas' }, ...Shape.PARTS, { id: 'hand', name: 'By hand' }];
 
   /* sharp: pixels of the car's drawings. exposure: as in the game. stand: puts a model where the physics has its car. done(design): a design was saved, done(null, id): the one of that id was deleted. */
@@ -127,6 +128,7 @@
       let held = 0, long = false; const b = button('plate', '', e => { if (long) { long = false; return; } f(); hint(name); if (!e.detail) { const n = [...$('dbody').querySelectorAll('.ideas button')].find(n => n.getAttribute('aria-label') === name); if (n) n.focus(); } }), off = () => { clearTimeout(held); b.classList.remove('named'); }; b.innerHTML = svg; b.append(el('span', '', name)); b.setAttribute('aria-label', name);
       b.addEventListener('pointerdown', e => { long = false; if (e.pointerType === 'touch') held = setTimeout(() => { long = true; b.classList.add('named'); }, 350); }); for (const n of ['pointerup', 'pointercancel', 'pointerleave']) b.addEventListener(n, off); b.addEventListener('contextmenu', e => e.preventDefault()); return b;
     };
+    const all = () => [button('quiet', 'Smooth all work by hand', () => { if (!q.pulls.length) { hint(NONE); return; } whole(q.p, Shape.smooth(clone(q.pulls), .2)); hint('Smoother. Press again for more.'); }), button('quiet', 'Take away all work by hand', () => whole(q.p, []))];
     function fill() {
       const B = $('dbody'), part = Shape.PARTS.find(p => p.id === tab), out = []; for (const b of $('dparts').children) { if (b.dataset.tab === tab) b.setAttribute('aria-current', 'true'); else b.removeAttribute('aria-current'); }
       if (part) {
@@ -134,10 +136,10 @@
         out.push(button('quiet', `Reset ${part.id === 'whole' ? 'these' : part.id === 'face' ? 'lamps and grille' : part.name.toLowerCase()}`, () => { begin(); for (const c of part.list) delete q.p[c.id]; end(); changed(); show(); }));
       } else if (tab === 'hand' && cut.on) {
         const { l, i, o } = slide('How far a change spreads', 'Close by', 'Far', 20, 80, spread * 100), set = () => { spread = +i.value / 100; o.textContent = `${i.value} cm`; i.style.setProperty('--f', `${(+i.value - 20) / 60}`); }; i.oninput = set; set();
-        out.push(el('p', '', 'Drag the dots on the edge of the cut. The sheet round them follows in a soft curve. Drag anywhere else to turn the car.'), l, button('quiet', 'Close the cut', () => reveal(false)), button('quiet', 'Take away all work by hand', () => whole(q.p, [])));
+        out.push(el('p', '', 'Drag the dots on the edge of the cut. The sheet round them follows in a soft curve. Drag anywhere else to turn the car.'), l, button('quiet', 'Close the cut', () => reveal(false)), ...all());
       } else if (tab === 'hand') {
         out.push(el('p', '', 'Shape the metal with your finger or the mouse. Both sides change together. Drag beside the car to turn it.'), pick('Tool', TOOLS, tool, id => { tool = id; hint(TOOLS.find(t => t.id === id).note); }));
-        const { l, i, o } = slide('Size of the spot', 'Small', 'Large', 12, 48, brush * 100), set = () => { brush = +i.value / 100; o.textContent = `${i.value} cm`; i.style.setProperty('--f', `${(+i.value - 12) / 36}`); }; i.oninput = set; set(); out.push(l, button('quiet', 'Take away all work by hand', () => whole(q.p, [])));
+        const { l, i, o } = slide('Size of the spot', 'Small', 'Large', 12, 48, brush * 100), set = () => { brush = +i.value / 100; o.textContent = `${i.value} cm`; i.style.setProperty('--f', `${(+i.value - 12) / 36}`); }; i.oninput = set; set(); out.push(l, ...all());
       } else {
         const g = el('div', 'dpicks ideas', ''); for (const s of Shape.IDEAS) g.append(idea(s.name, sketch(s), () => whole(s.p, []))); g.append(idea('Surprise me', '<svg viewBox="0 0 24 24" class="icon" aria-hidden="true"><path d="M6.5 4h11A2.5 2.5 0 0 1 20 6.5v11a2.5 2.5 0 0 1-2.5 2.5h-11A2.5 2.5 0 0 1 4 17.5v-11A2.5 2.5 0 0 1 6.5 4zM8.5 8.5h.01M15.5 8.5h.01M12 12h.01M8.5 15.5h.01M15.5 15.5h.01"/></svg>', () => whole(Shape.surprise(q.of), [])));
         const swap = button('quiet', `Started from: ${C ? C.s.name : ''}. Change`, () => { from = !from; fill(); }), list = el('p', '', 'The car you start from brings its engine, its wheels and its handling.'), cars = pick('Start from', CARS.map(c => ({ id: c.id, name: c.name })), q.of, id => { begin(); q.of = id; from = false; end(); wait(() => { fetch(); show(); }); }); swap.setAttribute('aria-expanded', `${from}`); list.hidden = cars.hidden = !from;
@@ -179,6 +181,7 @@
     function work(g, dt) {
       const t = touch(g.px, g.py); if (!t || !t.r) return; const a = [t.r[0], abs(t.r[1]), t.r[2]];
       if (tool === 'calm') { for (const o of q.pulls) { const l = hypot(o.at[0] - a[0], o.at[1] - a[1], o.at[2] - a[2]) / (.5 * (o.r + brush)); if (l < 1) for (let k = 0; k < 3; k++) o.by[k] *= exp(-5 * dt * (1 - l * l)); } q.pulls = q.pulls.filter(o => hypot(...o.by) > .002); changed(); return; }
+      if (tool === 'smooth') { if (!q.pulls.length) { hint(NONE); return; } q.pulls = Shape.smooth(q.pulls, brush * dt ** .5, o => max(0, 1 - (hypot(o.at[0] - a[0], o.at[1] - a[1], o.at[2] - a[2]) / (.5 * (o.r + brush))) ** 2)); changed(); return; }
       const o = grip(t.r, brush); if (!o) return; const k = (tool === 'puff' ? .16 : -.16) * dt * (brush / .3) ** .5, n = t.n; o.by[0] += n[0] * k; o.by[1] += n[1] * (t.r[1] < 0 ? -1 : 1) * k; o.by[2] += n[2] * k; reach(o); changed();
     }
     const down = e => {
