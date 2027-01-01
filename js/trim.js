@@ -162,11 +162,13 @@
     /** method take(o: Object3D, root: Object3D, lining: Boolean, still: Boolean) => Undefined */
     take(o, root, lining, still) {
       let m = new THREE.Matrix4(), p = o; while (p && p !== root) { p.updateMatrix(); m = p.matrix.clone().multiply(m); p = p.parent; }
-      this.pieces.push({ g: o.geometry, m, lining }); const put = to => { const q = new THREE.Mesh(o.geometry, this.mat); q.matrixAutoUpdate = false; q.matrixWorldAutoUpdate = false; q.frustumCulled = false; q.matrixWorld.copy(m); to.add(q); if (!still) this.moving.push({ o, to: q }); return q; };
+      this.pieces.push({ g: o.geometry, m, lining, o, root }); const put = to => { const q = new THREE.Mesh(o.geometry, this.mat); q.matrixAutoUpdate = false; q.matrixWorldAutoUpdate = false; q.frustumCulled = false; q.matrixWorld.copy(m); to.add(q); if (!still) this.moving.push({ o, to: q }); return q; };
       put(this.all); if (!lining) put(this.some);
       /* until the light has been worked out, everything is a little bright */
       const n = part(o.geometry, 'position').count, a = new Float32Array(n * 2).fill(.4); o.geometry.setAttribute('sees', new THREE.BufferAttribute(a, 2));
     }
+    /* the pieces have moved: where each stands now, for the sky's light */
+    again() { const r = this.r, c = this.cam; c.left = c.bottom = -r; c.right = c.top = r; c.far = 2 * r; c.updateProjectionMatrix(); for (const q of this.pieces) { const { o, root } = q; let m = new THREE.Matrix4(), p = o; while (p && p !== root) { p.updateMatrix(); m = p.matrix.clone().multiply(m); p = p.parent; } q.m.copy(m); } this.done = false; }
     target(size) { const t = new THREE.WebGLRenderTarget(size, size, { minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter }); t.depthTexture = new THREE.DepthTexture(size, size, THREE.UnsignedIntType); return t; }
     /* the camera looks along -l, from the side the light comes from */
     aim(l) { const c = this.cam; c.position.copy(this.at).addScaledVector(l, this.r); c.up.set(0, 0, 1); if (abs(l.z) > .98) c.up.set(1, 0, 0); c.lookAt(this.at); c.updateMatrixWorld(true); return new THREE.Matrix4().multiplyMatrices(c.projectionMatrix, c.matrixWorldInverse); }

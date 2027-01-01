@@ -72,8 +72,8 @@ class Body(Car):
         belt([[f0(y, .40), y] for y in row] + S((.24, .33, .42, .465), .40), .366, .436, .030); belt([[r0(y, .48), y] for y in row] + S((3.68, 3.60, 3.53, 3.49), .48), .445, .520, .026)
         # four small square lamps with pale yellow glass
         for y in (.140, .360):
-            d = f0(y, .45) - .030; c.trim.box([d, y, .452], (.075, .182, .118), (28, 30, 33), 1); c.trim.box([d - .036, y, .452], (.010, .160, .096), (238, 222, 150), 3)
-            for q in np.linspace(-.055, .055, 5): c.trim.tube([[d - .041, y + q, .410], [d - .041, y + q, .494]], .003, (246, 236, 184), 3, 4)
+            d = f0(y, .45) - .030; c.trim.box([d, y, .452], (.075, .182, .118), (28, 30, 33), 1); c.trim.box([d - .036, y, .452], (.010, .160, .096), (238, 222, 150), 2)
+            for q in np.linspace(-.055, .055, 5): c.trim.tube([[d - .041, y + q, .410], [d - .041, y + q, .494]], .003, (246, 236, 184), 2, 4)
             c.trim.box([d + .02, y, .385], (.03, .05, .05), (28, 30, 33), 1)
         # the tail panel: at each end one lamp with white, red and amber glass in one rim, and slats that let the heat out
         a, b = .430, .800; p = np.array([r0(.615, .675) - .018, .615, .675]); q = np.array([r0(b, .675) - r0(a, .675), b - a]); dome(c, p, (q[1], -q[0], .0), .185, .058, .012, .006, ((-1, -.58, (222, 220, 216), 8), (-.58, .42, (150, 8, 14), 7), (.42, 1, (214, 112, 20), 3)), ex=7., rib=.0095, turn=1)
