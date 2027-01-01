@@ -2,7 +2,7 @@
 import sys, json, os, importlib
 from concurrent.futures import ProcessPoolExecutor
 HERE = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, HERE)
-IDS = ['roadster', 'hatch', 'rally', 'tourer', 'supercar', 'coupe', 'muscle', 'city']; OUT = os.path.join(HERE, '../../js/cardata.js')
+IDS = ['roadster', 'hatch', 'rally', 'tourer', 'supercar', 'coupe', 'muscle', 'city']; OUT = os.environ.get('OUT') or os.path.join(HERE, '../../js/cardata.js')
 def one(i): return i, importlib.import_module('car_' + i).Body().bake()
 if __name__ == '__main__':
     head = open(os.path.join(HERE, 'head.txt')).read(); foot = ';\n  window.CarData = CarData;\n})();\n'          # what stands around the figures, with their types

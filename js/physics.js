@@ -376,7 +376,7 @@
     rescue(dt) {
       if (this.hull.sub > 0.15) { this.over = 0; this.righting = null; return false; } if (this.righting !== null) return false;                // nobody heaves at a car in the sea
       this.over = hypot(...this.v) < 1.5 && this.upright()[2] < 0.75 ? this.over + dt : 0; if (this.over < 1.2) return false;
-      this.over = 0; this.righting = { t: 0, dir: 0, next: 5 }; return true;
+      this.over = 0; this.righting = { t: 0, dir: 0, next: 4 }; return true;
     }
 
     /* The push: a turning force from outside, as from people heaving at the sills. It has a limit, and it only turns the car. Weight, the ground and the
@@ -384,7 +384,7 @@
     heave(dt, h) {
       const [x, y, z] = this.upright(), o = this.o, W = this.m * G; h.t += dt;
       if (z > 0.97 || z > 0.9 && this.w.filter(w => w.Fz > 0).length > 2 || h.t > 20) { this.righting = null; return [0, 0]; }
-      let roll = atan2(-y, z); if (h.dir === 0) h.dir = roll < 0 ? -1 : 1; if (h.t > h.next) { h.next += 5; h.dir = -h.dir; } if (abs(roll) > 2.4) roll = h.dir * abs(roll);
+      let roll = atan2(-y, z); if (h.dir === 0) h.dir = roll < 0 ? -1 : 1; if (h.t > h.next) { h.next += 4; h.dir = -h.dir; } if (abs(roll) > 2.4) roll = h.dir * abs(roll);
       const end = smooth(0.6, 0.85, abs(x)), wx = clamp(roll * 1.6, -1.3, 1.3) * (1 - end), wy = clamp(x * z * 1.6, -1, 1) * (1 - end) + sign(x) * end;        // standing on its nose or tail it is tipped down first
       return [clamp((wx - o[0]) * W * 2.5, -W * this.spec.wid * 0.8, W * this.spec.wid * 0.8), clamp((wy - o[1]) * W * 4, -W * 1.3, W * 1.3)];
     }

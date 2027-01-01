@@ -4,7 +4,7 @@ How to design a car that looks as if it could have existed: what holds for every
 
 ![The game's eight cars from the side, to one scale](drawings/family.svg)
 
-These eight are plans, not pictures of the game as it is today. Every car in this book is invented.
+These eight are plans, not pictures of the game. The cars in the game have since been drawn again from these plans, so "today" in the chapters means the cars before that. Every car in this book is invented.
 
 ## Chapters
 
