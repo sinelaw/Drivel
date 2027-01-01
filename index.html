@@ -35,7 +35,7 @@ addEventListener('beforeinstallprompt', e => { if (/Android/.test(navigator.user
 <!-- What the game is made of, in running order: file, bytes, bytes on the way (compressed). After changing files run: node tools/sizes.js -->
 <script type="text/plain" id="files">
   lib/three.min.js 669649 167103
-  js/cars.js 26997 8566
+  js/cars.js 27020 8564
   js/float.js 10585 4294
   js/physics.js 41110 15277
   js/body.js 2877 1301
@@ -70,10 +70,10 @@ addEventListener('beforeinstallprompt', e => { if (/Android/.test(navigator.user
   js/country.js 90308 31635
   js/figure.js 27247 9689
   js/people.js 16676 6995
-  js/cardata.js 2647182 1347218
+  js/cardata.js 2647205 1347234
   js/trim.js 31641 11213
-  js/interior.js 128430 42997
-  js/carmodel.js 48578 17563
+  js/interior.js 129045 43048
+  js/carmodel.js 48647 17585
   js/shape.js 35602 13084
   js/showroom.js 7093 3045
   js/engine.js 23993 9326
@@ -90,10 +90,10 @@ addEventListener('beforeinstallprompt', e => { if (/Android/.test(navigator.user
   js/atlas.js 12591 4985
   js/pointer.js 5033 2350
   js/icons.js 4250 1970
-  js/menu.js 12305 4890
+  js/menu.js 13157 5234
   js/install.js 1953 1019
   js/designer.js 40481 14458
-  js/main.js 95454 33202
+  js/main.js 95459 33204
 </script>
 <script>
 /* Fetches the game's files, shows how much has really arrived, and picks up where it stopped when the connection drops. */
@@ -143,7 +143,7 @@ addEventListener('beforeinstallprompt', e => { if (/Android/.test(navigator.user
   }).catch(e => { clearInterval(beat); $('lsize').textContent = 'The game could not load'; $('lnote').textContent = e.message; $('lagain').hidden = false; });
 })();
 </script>
-<p id="version" data-id="cdfff1f">1 Jan 2027, cdfff1f</p>
+<p id="version" data-id="d64b4fb">1 Jan 2027, d64b4fb</p>
 <script>
 /* Asks the server which version is the newest, at the start, every ten minutes and whenever the player comes back to the page: a browser can go on with an old page for a while. If there is a newer one, the menu offers it: the installed game has no reload button of its own */
 (() => {

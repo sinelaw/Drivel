@@ -9,11 +9,11 @@ function go(id, s, v, until, pace = 1) {
     if (r.x > 5 && r.x < B.gap - 5 && c.w.every(w => w.Fz === 0) && c.R[8] > .9) { r.fall += (c.v[2] - vz) / -.001; r.n++; } if (r.x > -2 && r.x < 2) r.lip = c.speed; if (until(L, c, r, i)) { r.done = true; break; } } Q.v = Q.v0; Q.fast = Q.f0; return r;
 }
 B.v0 = B.v; Q.v0 = Q.v; B.f0 = B.fast; Q.f0 = Q.fast; const over = (L, c, r) => r.x > B.gap + B.down && r.x < 400, kmh = v => (v * 3.6).toFixed(0) + ' km/h';
-for (const id of ['mx5', 'sup']) {
+for (const id of ['roadster', 'supercar']) {
   const slow = go(id, B.s - 180, 33, over), fast = go(id, B.s - 180, 42, over);
   ok(`${id}: falls short when slow`, !slow.done, kmh(slow.lip)); ok(`${id}: gets over with enough speed`, fast.done && fast.c.R[8] > .95, kmh(fast.lip)); ok(`${id}: falls as fast as gravity says`, Math.abs(fast.fall / fast.n - 9.81) < .6, (fast.fall / fast.n).toFixed(2) + ' m/s2');
 }
-const end = L => L.i > Q.b + 4 && L.i < Q.b + 60; for (const id of ['mx5', 'mus']) { const a = go(id, Q.a * T.ds - 90, 17, end), b = go(id, Q.a * T.ds - 90, 31, end); ok(`${id}: too slow for the corkscrew at ${kmh(17)}, and falls off`, a.left || !a.done); ok(`${id}: round it at ${kmh(31)}`, b.done && !b.left && b.c.R[8] > .95); }
+const end = L => L.i > Q.b + 4 && L.i < Q.b + 60; for (const id of ['roadster', 'muscle']) { const a = go(id, Q.a * T.ds - 90, 17, end), b = go(id, Q.a * T.ds - 90, 31, end); ok(`${id}: too slow for the corkscrew at ${kmh(17)}, and falls off`, a.left || !a.done); ok(`${id}: round it at ${kmh(31)}`, b.done && !b.left && b.c.R[8] > .95); }
 /* from a standing start the tiny car can't reach the speed, and takes the road round the buses. The supercar can. */
-{ const a = go('cin', B.s - B.run, 0, over), b = go('sup', B.s - B.run, 0, over); ok('the tiny car goes round', a.done && a.round, a.lip && kmh(a.lip)); ok('the supercar goes over', b.done && !b.round, kmh(b.lip)); }
+{ const a = go('city', B.s - B.run, 0, over), b = go('supercar', B.s - B.run, 0, over); ok('the tiny car goes round', a.done && a.round, a.lip && kmh(a.lip)); ok('the supercar goes over', b.done && !b.round, kmh(b.lip)); }
 console.log(bad ? bad + ' failed' : 'all passed'); process.exit(bad ? 1 : 0);

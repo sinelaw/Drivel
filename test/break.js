@@ -6,7 +6,7 @@ const srv = http.createServer((q, r) => { const f = path.join(root, q.url === '/
 let bad = 0; const ok = (n, c, x) => { if (!c) bad++; console.log(c ? 'ok  ' : 'FAIL', n, x ?? ''); };
 (async () => {
   await new Promise(r => srv.listen(0, r)); const b = await chromium.launch(), c = await b.newContext({ viewport: { width: 640, height: 360 } }), p = await c.newPage(), wrong = []; p.setDefaultTimeout(90000); p.on('pageerror', e => wrong.push(e.message)); p.on('console', m => { if (/Shader Error|not valid/.test(m.text())) wrong.push(m.text().slice(0, 700)); });
-  await c.route('**/fonts.g*/**', r => r.abort()); await c.addInitScript(() => { window.__manual = true; let s = 7; Math.random = () => { s = Math.imul(s ^ s >>> 15, 0x2c1b3c6d) + 0x6d2b79f5 | 0; return ((s ^ s >>> 14) >>> 0) / 4294967296; }; localStorage.setItem('drivel.opt', JSON.stringify({ car: 'ctr', track: 'endless', weather: 'clear', skies: 1, cam: 0, mates: 1 })); });
+  await c.route('**/fonts.g*/**', r => r.abort()); await c.addInitScript(() => { window.__manual = true; let s = 7; Math.random = () => { s = Math.imul(s ^ s >>> 15, 0x2c1b3c6d) + 0x6d2b79f5 | 0; return ((s ^ s >>> 14) >>> 0) / 4294967296; }; localStorage.setItem('drivel.opt', JSON.stringify({ car: 'hatch', track: 'endless', weather: 'clear', skies: 1, cam: 0, mates: 1 })); });
   await p.goto(`http://localhost:${srv.address().port}/`); await p.waitForFunction(() => window.sim && !document.getElementById('drive').disabled); const shot = async n => { fs.mkdirSync('shots', { recursive: true }); await p.screenshot({ path: `shots/${n}.png` }); };
   /* aim(): finds a thing with 14 m of free and even ground before it, and sends the car at it */
   await p.evaluate(() => {

@@ -10,12 +10,19 @@
   /** function loadKept<a>(k: String, d: a) => a */
   const loadKept = (k, d) => { try { const s = localStorage.getItem('drivel.' + k); return s === null || s === 'null' ? d : JSON.parse(s); } catch (e) { return d; } };
   const saveKept = (k, v) => { try { localStorage.setItem('drivel.' + k, JSON.stringify(v)); } catch (e) { } };
+  /* The short names that the cars had at first. What was kept under one, such as the chosen car, a drive to go on with or a best lap, moves to the car's present name */
+  /** const ONCE: Dict<String> */
+  const ONCE = { mx5: 'roadster', ctr: 'hatch', gt3: 'rally', gtr: 'tourer', sup: 'supercar', drf: 'coupe', mus: 'muscle', cin: 'city' };
+  try {
+    for (const k of ['opt', 'journey']) { const d = loadKept(k, { car: '' }), now = ONCE[d.car]; if (now) { d.car = now; saveKept(k, d); } }
+    for (const k of Object.keys(localStorage)) if (/^drivel\.(best|drift)\./.test(k)) { const to = k.split('.').map(w => ONCE[w] || w).join('.'), v = localStorage.getItem(k); if (to !== k && v !== null) { if (localStorage.getItem(to) === null) localStorage.setItem(to, v); localStorage.removeItem(k); } }
+  } catch (e) { }
   const coarse = matchMedia('(pointer: coarse)').matches, low = coarse || (navigator.hardwareConcurrency || 8) <= 4;
   /* feel: the keyboard steering sliders. kept: the player's own choice of aids while a drift car has them off. skies: set once the changing weather has been offered. wet: how rain was kept before there was other weather */
-  const opt = Object.assign({ car: 'mx5', track: 'forest', auto: true, abs: true, tc: true, esc: true, level: '', line: false, weather: '', sound: true, mph: false, tele: true, cam: 0, fx: true, blur: true, radio: false, speaker: true, volume: 60, gfx: 'auto', black: true, rivals: 0, race: 0, mates: -1, count: 3, size: 2, feel: { ...Hands.USUAL }, kept: none(), sight: none(), skies: 0, wet: false }, loadKept('opt', {}));
+  const opt = Object.assign({ car: 'roadster', track: 'forest', auto: true, abs: true, tc: true, esc: true, level: '', line: false, weather: '', sound: true, mph: false, tele: true, cam: 0, fx: true, blur: true, radio: false, speaker: true, volume: 60, gfx: 'auto', black: true, rivals: 0, race: 0, mates: -1, count: 3, size: 2, feel: { ...Hands.USUAL }, kept: none(), sight: none(), skies: 0, wet: false }, loadKept('opt', {}));
   if (!Weather.TYPES[opt.weather]) opt.weather = opt.wet ? 'rain' : 'clear'; opt.wet = false; if (!opt.skies) { opt.skies = 1; if (opt.weather === 'clear') opt.weather = 'mixed'; saveKept('opt', opt); }
   if (!['easy', 'arcade', 'real'].includes(opt.level)) opt.level = loadKept('opt', { easy: false }).easy ? 'easy' : 'real';      // easy: a switch, before there were levels
-  if (!['auto', 'high', 'medium', 'low'].includes(opt.gfx)) opt.gfx = 'auto'; if (!Track.TRACKS.some(t => t.id === opt.track)) opt.track = 'forest'; if (!CARS.some(c => c.id === opt.car) && !/^my-/.test(opt.car)) opt.car = 'mx5'; if (![0, 1, 3, 5].includes(opt.rivals)) opt.rivals = 0; if (![1, 2, 3].includes(opt.race) || !opt.rivals) opt.race = 0; if (![1, 3, 5].includes(opt.count)) opt.count = 3; if (![1, 2, 3].includes(opt.size)) opt.size = 2; if (![0, 1, 3, 5].includes(opt.mates)) opt.mates = opt.race ? 0 : opt.rivals; opt.race = 0; opt.rivals = opt.mates;          // a race is only ever by choice: each visit starts roving
+  if (!['auto', 'high', 'medium', 'low'].includes(opt.gfx)) opt.gfx = 'auto'; if (!Track.TRACKS.some(t => t.id === opt.track)) opt.track = 'forest'; if (!CARS.some(c => c.id === opt.car) && !/^my-/.test(opt.car)) opt.car = 'roadster'; if (![0, 1, 3, 5].includes(opt.rivals)) opt.rivals = 0; if (![1, 2, 3].includes(opt.race) || !opt.rivals) opt.race = 0; if (![1, 3, 5].includes(opt.count)) opt.count = 3; if (![1, 2, 3].includes(opt.size)) opt.size = 2; if (![0, 1, 3, 5].includes(opt.mates)) opt.mates = opt.race ? 0 : opt.rivals; opt.race = 0; opt.rivals = opt.mates;          // a race is only ever by choice: each visit starts roving
   const hands = new Hands(), hex = c => c.toString(16).padStart(6, '0'), label = n => { const e = $(`races-${n}`).nextElementSibling; if (!e) throw new Error('no label'); return e; }, weatherOf = () => Weather.TYPES[opt.weather] || { name: '', note: '' };
 
   /* each track shows its own outline, drawn from the points it is built from */
@@ -26,10 +33,10 @@
   const decades = [...new Set(CARS.map(c => c.era))].sort((a, b) => a - b), decade = n => `${n < 2000 ? n % 100 : n}s`;
   $('cars').insertAdjacentHTML('beforeend', decades.map(n => { const of = CARS.filter(c => c.era === n); return `<div class="era${of.length > 1 ? ' wide' : ''}" role="group" aria-labelledby="era-${n}"><h3 id="era-${n}">${decade(n)}</h3>${of.map(c => `<label class="plate"><input type="radio" name="car" id="car-${c.id}" value="${c.id}"><i class="picture"><canvas id="pic-${c.id}" width="340" height="177" aria-hidden="true"></canvas></i><b>${c.name}</b><span>${c.layout}</span></label>`).join('')}</div>`; }).join(''));
   /** const RESULT: Dict<Number> */
-  const RESULT = { mx5: 11.6, ctr: 9.1, gt3: 6.4, gtr: 3.2, sup: 2.9, drf: 5.9, mus: 6.6, cin: 14.5 };                       // 0-100 km/h as measured in test/validate.js
+  const RESULT = { roadster: 11.6, hatch: 9.1, rally: 6.4, tourer: 3.2, supercar: 2.9, coupe: 5.9, muscle: 6.6, city: 14.5 };                       // 0-100 km/h as measured in test/validate.js
   /* The player's own cars, newest first: each is kept as a design (shape.js), and its figures are worked out when they are first asked for */
   const designs = (q => Array.isArray(q) ? q : [])(loadKept('designs', [])).map(Shape.tidy).filter(d => d !== null), specs = new Map(), specOf = d => { const had = specs.get(d); if (had) return had; const s = Shape.spec(d); specs.set(d, s); return s; }, designOf = id => designs.find(d => d.id === id) || null;
-  if (!CARS.some(c => c.id === opt.car) && !designOf(opt.car)) opt.car = 'mx5';
+  if (!CARS.some(c => c.id === opt.car) && !designOf(opt.car)) opt.car = 'roadster';
   /* keeps a design, or with null does away with the one called id */
   const keepDesign = (d, id) => { const i = designs.findIndex(q => q.id === (d ? d.id : id)); if (d) { if (i < 0) designs.unshift(d); else designs[i] = d; } else if (i >= 0) designs.splice(i, 1); saveKept('designs', designs); showDesigns(); };
   const showDesigns = () => { const box = $('designs'), h = document.createElement('h3'); h.id = 'era-yours'; h.textContent = 'Yours'; box.hidden = !designs.length; box.replaceChildren(h, ...designs.map(d => { const l = document.createElement('label'); l.className = 'plate'; l.innerHTML = `<input type="radio" name="car" id="car-${d.id}" value="${d.id}"><i class="picture"><canvas id="pic-${d.id}" width="340" height="177" aria-hidden="true"></canvas></i><b></b><span>${specOf(d).layout}</span>`; const b = l.querySelector('b'); if (b) b.textContent = d.name; return l; })); };

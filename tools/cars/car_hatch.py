@@ -1,7 +1,7 @@
 """Boxy hot hatch of the eighties: flat panels, tall glass, soft arches, a broad lamp at each corner."""
 from looks import *
 class Body(Car):
-    id = 'ctr'; L = 4.30; over = .85; wb = 2.736; RF = RR = .372; HF = HR = .321; TOP = 1.54; r_ts = .035; r_f = .028; r_r = .030; r_c = .050; r_cw = .040; r_j = .020; r_b = .025; rearview = True; under = False; beside = 1.0; tris = 9600; floor = .20; belt = .96
+    id = 'hatch'; L = 4.30; over = .85; wb = 2.736; RF = RR = .372; HF = HR = .321; TOP = 1.54; r_ts = .035; r_f = .028; r_r = .030; r_c = .050; r_cw = .040; r_j = .020; r_b = .025; rearview = True; under = False; beside = 1.0; tris = 9600; floor = .20; belt = .96
     frontbox = [0, .20, 0, 1.2, .600, .785]; rearbox = [4.08, 5, 0, 1.2, .615, 1.0]
     view = dict(top=1.86, base=1.08, roof=1.485, deck=.985, wr=.62, back=.44)
     def setup(s):
