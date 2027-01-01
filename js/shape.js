@@ -91,7 +91,7 @@
     }
     const eye = C.lamp && { ...C.lamp, far: C.lamp.d1 };
     const hand = pulls.map(q => ({ d: q.at[0], y: q.at[1], z: q.at[2], a: q.by[0], b: q.by[1], c: q.by[2], r: q.r }));
-    const corner = bend(C, design.corners || {}), B = [0, 0, 0];
+    const corner = bend(C, design.corners || {}), B = [0, 0, 0], room = (d, H, R) => clamp(min(C.high(d, HW * .1), C.high(d, HW * .5)) - H - R * 1.03 - .02, .03, .13), roomF = room(dF, HF, RF), roomR = room(dR, HR, RR);
     function at(d, y0, z, out) {
       const e = y0 < 0 ? -1 : 1, y = y0 * e, u = y / HW, qF = abs(d - dF) / RF, qR = abs(d - dR) / RR, wF = 1 - ss(1.06, 1.7, qF), wR = 1 - ss(1.06, 1.7, qR);
       let D = along(d), Y = y, Z = z + lerp(liftF, liftR, clamp((d - dF) / (dR - dF), -.35, 1.35));
@@ -123,7 +123,7 @@
       for (const q of hand) { const a = d - q.d, b = y - q.y, c = z - q.z, l = (a * a + b * b + c * c) / (q.r * q.r); if (l < 1) { const w = (1 - l) * (1 - l); D += q.a * w; Y += q.b * w * ss(0, q.r * .8, y); Z += q.c * w; } const m = y + q.y; if (m < q.r) { const l = (a * a + m * m + c * c) / (q.r * q.r); if (l < 1) { const w = (1 - l) * (1 - l); D += q.a * w * ss(0, .1, q.y); Z += q.c * w * ss(0, .1, q.y); } } }
       if (corner) {
         /* the wheel openings stay where the wheels are. The bonnet and the wings above them are free to go, except down into the wheels */
-        corner(d, z, B); const q0 = hypot(d - dF, z - HF) / RF, q1 = hypot(d - dR, z - HR) / RR, a0 = 1 - ss(HF + RF * 1.03, HF + RF * 1.03 + .13, z), a1 = 1 - ss(HR + RR * 1.03, HR + RR * 1.03 + .13, z), near0 = 1 - ss(1.05, 1.5, q0), near1 = 1 - ss(1.05, 1.5, q1), down = B[2] < 0;
+        corner(d, z, B); const q0 = hypot(d - dF, z - HF) / RF, q1 = hypot(d - dR, z - HR) / RR, a0 = 1 - ss(HF + RF * 1.03, HF + RF * 1.03 + roomF, z), a1 = 1 - ss(HR + RR * 1.03, HR + RR * 1.03 + roomR, z), near0 = 1 - ss(1.05, 1.5, q0), near1 = 1 - ss(1.05, 1.5, q1), down = B[2] < 0;
         D += B[0] * (1 - min(1, (1 - ss(1.05, 1.9, q0)) * a0 + (1 - ss(1.05, 1.9, q1)) * a1)); Y *= 1 + B[1]; Z += B[2] * (1 - min(1, near0 * (down ? 1 : a0) + near1 * (down ? 1 : a1)));
       }
       if (Y < 0 || y < 1e-4) Y = 0; out[0] = D; out[1] = Y * e; out[2] = Z; return out;
