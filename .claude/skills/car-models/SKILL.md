@@ -7,6 +7,8 @@ description: How to make or reshape a car model in Drivel so that it looks like 
 
 The cars were rebuilt several times because they looked like rounded blobs, cartoons, or one piece of plastic in several colours. Work in the order below: detail does not rescue wrong proportions.
 
+**Before you draw, read [the designer's guide](../../../docs/car-design/README.md)**: the basic principles, then the chapter on the car's decade. That chapter has the proportions, the lamps, trim, wheels and cabin of its time, and a plan with figures for each of the game's cars. This skill says how to build that with the tools here.
+
 ## 1. Invent a car, do not copy one
 
 The cars are invented. They should look right for their class and decade, and no one should be able to name the car that one of them was drawn after.

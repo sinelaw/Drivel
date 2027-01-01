@@ -9,4 +9,4 @@
 
 ## Skills
 
-- Making or changing a car's body, windows, lamps, wheels or cabin: read [.claude/skills/car-models/SKILL.md](.claude/skills/car-models/SKILL.md) first.
+- Making or changing a car's body, windows, lamps, wheels or cabin: read [.claude/skills/car-models/SKILL.md](.claude/skills/car-models/SKILL.md) first. It leads to [the car designer's guide](docs/car-design/README.md), which covers each decade.
