@@ -139,7 +139,12 @@
     void rigged(out vec3 p,out vec3 n){ vec4 w=vec4(bw,max(0.,1.-bw.x-bw.y-bw.z)),r=vec4(0.),d=vec4(0.),first=vec4(0.); vec3 flat3=vec3(0.); float body=0.; int y=int(slot+.5);
       for(int k=0;k<4;k++){ int b=int(bi[k]+.5); vec4 a=texelFetch(bones,ivec2(b*2,y),0),e=texelFetch(bones,ivec2(b*2+1,y),0); if(k==0)first=a; float s=dot(a,first)<0.?-w[k]:w[k]; r+=a*s; d+=e*s; flat3+=w[k]*moved(a,e,position); if(b==1||b==2||b==5||b==16)body+=w[k]; }
       float l=length(r); r/=l; d/=l; float mild=min(1.,6.*body*(1.-body)); p=mix(moved(r,d,position),flat3,mild); n=spun(r,normal); }`;
-  /* shirts are stored as grey cloth and take their colour from the wearer; the texture marks them with a lower alpha */
+  /* Suits and dresses are stored as grey cloth and take their colour from the wearer; the texture marks them with a lower alpha. SHADES: the colours to choose from, as many for the men as for the women */
+  const SHADES = {
+    m: [[.018, .030, .078], [.040, .042, .050], [.15, .155, .17], [.40, .26, .13], [.075, .042, .026], [.020, .052, .036],
+      [.64, .58, .46], [.085, .13, .21], [.11, .018, .028], [.32, .32, .32], [.17, .145, .085], [.028, .045, .12]],
+    f: [[.020, .034, .10], [.13, .016, .028], [.016, .13, .080], [.66, .61, .51], [.36, .165, .17], [.075, .028, .065],
+      [.018, .14, .16], [.42, .28, .15], [.15, .22, .33], [.34, .33, .33], [.035, .035, .042], [.28, .225, .31]] };
   const CLOTH = 'vec2 lu=fract(vU*vec2(4.,3.));float cl=lu.x<.5625&&lu.y<.625?1.-smoothstep(.86,.94,t.a):0.;vec3 al=mix(t.rgb,t.rgb*1.7*vT,cl);';
 
   /* the points of one person as they come in the data: 20 bytes each */
@@ -153,6 +158,6 @@
     const g = new THREE.InstancedBufferGeometry(), w3 = new Float32Array(body.bw.length / 4 * 3); for (let i = 0; i < w3.length / 3; i++) for (let k = 0; k < 3; k++) w3[i * 3 + k] = body.bw[i * 4 + k];
     g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(body.P), 3)); g.setAttribute('uv', new THREE.BufferAttribute(body.uv, 2)); g.setAttribute('normal', new THREE.BufferAttribute(body.N, 3)); g.setAttribute('bi', new THREE.BufferAttribute(new Float32Array(body.bi), 4)); g.setAttribute('bw', new THREE.BufferAttribute(w3, 3)); g.setIndex(new THREE.BufferAttribute(body.index, 1)); return g;
   }
-  const Figure = { NB, WIDE: NB * 2, FEATURES, TUNED, ANGLES, MOVES, shape, act, rig, unpack, geometry, SKIN, CLOTH };
+  const Figure = { NB, WIDE: NB * 2, FEATURES, TUNED, ANGLES, MOVES, shape, act, rig, unpack, geometry, SKIN, CLOTH, SHADES };
   window.Figure = Figure;
 })();

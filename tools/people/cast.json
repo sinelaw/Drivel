@@ -5,24 +5,15 @@
   "race": "caucasian",
   "tall": 0.08,
   "skin": "young_caucasian_male",
-  "outfit": "male_casualsuit02",
-  "shoes": "shoes05",
+  "outfit": "toigo_suit_with_jacket_and_bowtie",
+  "shoes": "shoes01",
   "hair": "short02",
   "eyes": "brown",
   "brow": "eyebrow001",
   "smile": 0.8,
   "open": 0.25,
-  "tint": {
-   "outfit": [
-    "shirt",
-    0
-   ]
-  },
-  "tone": [
-   86,
-   64,
-   44
-  ]
+  "tone": [86, 64, 44],
+  "tie": [92, 24, 34]
  },
  {
   "id": "f1",
@@ -30,24 +21,15 @@
   "race": "caucasian",
   "tall": 0.05,
   "skin": "young_caucasian_female",
-  "outfit": "female_casualsuit01",
-  "shoes": "shoes06",
-  "hair": "ponytail01",
+  "outfit": "toigo_female_double-breasted_suit",
+  "shoes": "shoes04",
+  "hair": "rehmanpolanski_hair_bun_brown",
   "eyes": "blue",
   "brow": "eyebrow002",
   "smile": 0.9,
   "open": 0.3,
-  "tint": {
-   "outfit": [
-    "shirt",
-    45
-   ]
-  },
-  "tone": [
-   74,
-   50,
-   34
-  ]
+  "tone": [74, 50, 34],
+  "tie": [130, 36, 52]
  },
  {
   "id": "m2",
@@ -56,24 +38,15 @@
   "tall": 0.2,
   "thin": 0.2,
   "skin": "young_african_male",
-  "outfit": "male_casualsuit04",
-  "shoes": "shoes06",
+  "outfit": "toigo_male_double-breasted_suit",
+  "shoes": "shoes04",
   "hair": "short01",
   "eyes": "darkbrown",
   "brow": "eyebrow003",
   "smile": 0.8,
   "open": 0.3,
-  "tint": {
-   "outfit": [
-    "shirt",
-    140
-   ]
-  },
-  "tone": [
-   22,
-   18,
-   16
-  ]
+  "tone": [22, 18, 16],
+  "tie": [150, 112, 44]
  },
  {
   "id": "f2",
@@ -82,24 +55,17 @@
   "tall": -0.05,
   "heavy": 0.25,
   "skin": "middleage_african_female",
-  "outfit": "female_casualsuit02",
-  "shoes": "shoes05",
+  "outfit": "aethelraed_flapper_dress",
+  "shoes": "shoes04",
   "hair": "afro01",
   "eyes": "darkbrown",
   "brow": "eyebrow002",
   "smile": 1,
   "open": 0.2,
-  "tint": {
-   "outfit": [
-    "shirt",
-    300
-   ]
-  },
-  "tone": [
-   24,
-   18,
-   16
-  ]
+  "tone": [24, 18, 16],
+  "stockings": true,
+  "plain": 0.55,
+  "untie": 7
  },
  {
   "id": "m3",
@@ -107,23 +73,13 @@
   "race": "asian",
   "tall": 0.05,
   "skin": "young_asian_male",
-  "outfit": "male_casualsuit03",
+  "outfit": "male_elegantsuit01",
   "shoes": "shoes04",
   "hair": "short01",
   "eyes": "darkbrown",
   "brow": "eyebrow001",
   "smile": 0.6,
-  "tint": {
-   "hair": [
-    "hair",
-    0.5
-   ]
-  },
-  "tone": [
-   24,
-   22,
-   22
-  ]
+  "tone": [24, 22, 22]
  },
  {
   "id": "f3",
@@ -132,24 +88,15 @@
   "tall": 0.1,
   "thin": 0.2,
   "skin": "young_asian_female",
-  "outfit": "female_sportsuit01",
-  "shoes": "shoes05",
+  "outfit": "toigo_female_double-breasted_suit",
+  "shoes": "shoes04",
   "hair": "toigo_blunt_bob",
   "eyes": "darkbrown",
   "brow": "eyebrow002",
   "smile": 0.7,
   "open": 0.1,
-  "tint": {
-   "outfit": [
-    "shirt",
-    185
-   ]
-  },
-  "tone": [
-   34,
-   24,
-   20
-  ]
+  "tone": [34, 24, 20],
+  "tie": [38, 60, 104]
  },
  {
   "id": "m4",
@@ -159,18 +106,16 @@
   "heavy": 0.4,
   "tall": 0.0,
   "skin": "old_caucasian_male",
-  "outfit": "male_casualsuit06",
+  "outfit": "toigo_male_double-breasted_suit",
   "shoes": "shoes01",
   "hat": "fedora01",
   "hair": "short04",
   "eyes": "blue",
   "brow": "eyebrow003",
   "smile": 0.5,
-  "tone": [
-   128,
-   122,
-   114
-  ]
+  "tone": [128, 122, 114],
+  "tie": [110, 30, 36],
+  "felt": [92, 74, 56]
  },
  {
   "id": "f4",
@@ -180,17 +125,15 @@
   "heavy": 0.3,
   "tall": -0.05,
   "skin": "old_caucasian_female",
-  "outfit": "female_elegantsuit01",
+  "outfit": "toigo_female_suit",
   "shoes": "shoes04",
   "hair": "toigo_curled_under_bob",
   "eyes": "green",
   "brow": "eyebrow002",
   "smile": 0.7,
-  "tone": [
-   150,
-   147,
-   142
-  ]
+  "tone": [150, 147, 142],
+  "stockings": true,
+  "skirt": true
  },
  {
   "id": "m5",
@@ -200,17 +143,14 @@
   "heavy": 0.45,
   "tall": 0.05,
   "skin": "middleage_caucasian_male",
-  "outfit": "male_casualsuit01",
-  "shoes": "shoes02",
+  "outfit": "toigo_suit_with_jacket_and_bowtie",
+  "shoes": "shoes04",
   "hair": "short04",
   "eyes": "grey",
   "brow": "eyebrow001",
   "smile": 0.5,
-  "tone": [
-   58,
-   44,
-   34
-  ]
+  "tone": [58, 44, 34],
+  "tie": [28, 36, 70]
  },
  {
   "id": "f5",
@@ -219,24 +159,17 @@
   "old": 0.2,
   "tall": 0.12,
   "skin": "young_caucasian_female2",
-  "outfit": "female_casualsuit01",
-  "shoes": "shoes05",
+  "outfit": "aethelraed_flapper_dress",
+  "shoes": "shoes04",
   "hair": "long01",
   "eyes": "brown",
   "brow": "eyebrow002",
   "smile": 0.8,
   "open": 0.2,
-  "tint": {
-   "outfit": [
-    "shirt",
-    350
-   ]
-  },
-  "tone": [
-   54,
-   33,
-   24
-  ]
+  "tone": [54, 33, 24],
+  "stockings": true,
+  "plain": 1,
+  "untie": 7
  },
  {
   "id": "m6",
@@ -246,17 +179,13 @@
   "heavy": 0.15,
   "tall": 0.05,
   "skin": "middleage_asian_male",
-  "outfit": "male_casualsuit05",
-  "shoes": "shoes02",
+  "outfit": "male_elegantsuit01",
+  "shoes": "shoes04",
   "hair": "short02",
   "eyes": "darkbrown",
   "brow": "eyebrow003",
   "smile": 0.6,
-  "tone": [
-   36,
-   30,
-   28
-  ]
+  "tone": [36, 30, 28]
  },
  {
   "id": "m7",
@@ -266,23 +195,14 @@
   "heavy": 0.2,
   "tall": 0.05,
   "skin": "middleage_african_male",
-  "outfit": "male_casualsuit02",
-  "shoes": "shoes01",
+  "outfit": "toigo_suit_with_dinner_jacket",
+  "shoes": "shoes04",
   "hat": "fedora_cocked",
   "hair": "short04",
   "eyes": "darkbrown",
   "brow": "eyebrow003",
   "smile": 0.9,
-  "tint": {
-   "outfit": [
-    "shirt",
-    28
-   ]
-  },
-  "tone": [
-   46,
-   43,
-   42
-  ]
+  "tone": [46, 43, 42],
+  "felt": [48, 48, 52]
  }
 ]
