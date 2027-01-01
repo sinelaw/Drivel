@@ -23,7 +23,7 @@ addEventListener('beforeinstallprompt', e => { if (/Android/.test(navigator.user
 <body class="menu">
 <div id="load">
   <!-- a moment from the game itself, taken by tools/poster.js -->
-  <picture><source media="(max-aspect-ratio: 1/1)" srcset="art/hill-tall.webp"><img src="art/hill-wide.webp" alt="A red grand tourer takes off over a hilltop, with the sun on one side and a thunderstorm on the other" fetchpriority="high"></picture>
+  <picture><source media="(max-aspect-ratio: 1/1)" srcset="art/hill-tall.webp"><img src="art/hill-wide.webp" alt="A red roadster takes off over a hilltop, with the sun on one side and a thunderstorm on the other" fetchpriority="high"></picture>
   <div>
     <h1 class="title">Drivel</h1><p id="lsize">Starting</p>
     <div id="lbar" class="gauge" role="progressbar" aria-label="Loading the game" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><i></i></div>
@@ -141,7 +141,7 @@ addEventListener('beforeinstallprompt', e => { if (/Android/.test(navigator.user
   }).catch(e => { clearInterval(beat); $('lsize').textContent = 'The game could not load'; $('lnote').textContent = e.message; $('lagain').hidden = false; });
 })();
 </script>
-<p id="version" data-id="243f20c">1 Jan 2027, 243f20c</p>
+<p id="version" data-id="5d97b78">1 Jan 2027, 5d97b78</p>
 <script>
 /* Asks the server which version is the newest, at the start, every ten minutes and whenever the player comes back to the page: a browser can go on with an old page for a while. If there is a newer one, the menu offers it: the installed game has no reload button of its own */
 (() => {
