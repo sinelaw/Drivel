@@ -1,0 +1,59 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 1000" width="1200" height="1000" role="img" aria-label="Cuts through a window, a headlamp, a wheel opening and a grille, wrong and right"><title>Cuts through a window, a headlamp, a wheel opening and a grille, wrong and right</title><defs></defs><rect width="1200" height="1000" fill="#fbfaf7"/>
+<text x="30.0" y="48.0" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="26" fill="#1d2328" stroke="#fbfaf7" stroke-width="5" stroke-linejoin="round" paint-order="stroke" text-anchor="start" font-weight="600">A window</text>
+<text x="630.0" y="48.0" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="26" fill="#1d2328" stroke="#fbfaf7" stroke-width="5" stroke-linejoin="round" paint-order="stroke" text-anchor="start" font-weight="600">The edge of a wheel opening</text>
+<text x="30.0" y="538.0" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="26" fill="#1d2328" stroke="#fbfaf7" stroke-width="5" stroke-linejoin="round" paint-order="stroke" text-anchor="start" font-weight="600">A headlamp</text>
+<text x="630.0" y="538.0" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="26" fill="#1d2328" stroke="#fbfaf7" stroke-width="5" stroke-linejoin="round" paint-order="stroke" text-anchor="start" font-weight="600">A grille</text>
+<rect x="30" y="70" width="270" height="290" rx="10" fill="#fff" stroke="#c2331f" stroke-width="2.5"/>
+<text x="165.0" y="392.0" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="19" fill="#c2331f" stroke="#fbfaf7" stroke-width="5" stroke-linejoin="round" paint-order="stroke" text-anchor="middle">dark paint on one smooth shell</text>
+<path d="M150 95 C190 160 205 250 205 335" fill="none" stroke="#3d454b" stroke-width="14" stroke-linejoin="round"/><path d="M150 95 C190 160 205 250 205 335" fill="none" stroke="#8b9399" stroke-width="11" stroke-linejoin="round"/>
+<path d="M156 102 C190 165 200 210 203 268" stroke="#0f1315" stroke-width="5" fill="none"/>
+<rect x="310" y="70" width="270" height="290" rx="10" fill="#fff" stroke="#1f7a4a" stroke-width="2.5"/>
+<text x="445.0" y="392.0" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="19" fill="#1f7a4a" stroke="#fbfaf7" stroke-width="5" stroke-linejoin="round" paint-order="stroke" text-anchor="middle">a pane set 7 mm into a hole</text>
+<path d="M425 95 L441 122 L417 130" fill="none" stroke="#3d454b" stroke-width="14" stroke-linejoin="round"/><path d="M425 95 L441 122 L417 130" fill="none" stroke="#8b9399" stroke-width="11" stroke-linejoin="round"/>
+<path d="M455 285 L484 270 L485 335" fill="none" stroke="#3d454b" stroke-width="14" stroke-linejoin="round"/><path d="M455 285 L484 270 L485 335" fill="none" stroke="#8b9399" stroke-width="11" stroke-linejoin="round"/>
+<path d="M428 130 C452 180 464 230 468 282" fill="none" stroke="#274a5e" stroke-width="8"/><path d="M428 130 C452 180 464 230 468 282" fill="none" stroke="#8fc0d8" stroke-width="6"/>
+<rect x="330" y="285" width="68" height="45" rx="14" fill="#8a5a3a"/>
+<text x="330.0" y="270.0" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="17" fill="#66717a" stroke="#fbfaf7" stroke-width="5" stroke-linejoin="round" paint-order="stroke" text-anchor="start">cabin</text>
+<rect x="630" y="70" width="270" height="290" rx="10" fill="#fff" stroke="#c2331f" stroke-width="2.5"/>
+<text x="765.0" y="392.0" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="19" fill="#c2331f" stroke="#fbfaf7" stroke-width="5" stroke-linejoin="round" paint-order="stroke" text-anchor="middle">cut into the fender&#x27;s round top</text>
+<path d="M655 150 C740 105 790 130 803 205" fill="none" stroke="#3d454b" stroke-width="14" stroke-linejoin="round"/><path d="M655 150 C740 105 790 130 803 205" fill="none" stroke="#8b9399" stroke-width="11" stroke-linejoin="round"/>
+<rect x="716" y="222" width="76" height="118" rx="14" fill="#24272a"/>
+<text x="812.0" y="170.0" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="17" fill="#c2331f" stroke="#fbfaf7" stroke-width="5" stroke-linejoin="round" paint-order="stroke" text-anchor="start">gapes</text>
+<rect x="910" y="70" width="270" height="290" rx="10" fill="#fff" stroke="#1f7a4a" stroke-width="2.5"/>
+<text x="1045.0" y="392.0" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="19" fill="#1f7a4a" stroke="#fbfaf7" stroke-width="5" stroke-linejoin="round" paint-order="stroke" text-anchor="middle">5 cm of flat side above it,</text>
+<text x="1045.0" y="414.8" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="19" fill="#1f7a4a" stroke="#fbfaf7" stroke-width="5" stroke-linejoin="round" paint-order="stroke" text-anchor="middle">then folded inwards</text>
+<path d="M935 118 C1030 100 1085 104 1092 150 L1094 196 L1068 203" fill="none" stroke="#3d454b" stroke-width="14" stroke-linejoin="round"/><path d="M935 118 C1030 100 1085 104 1092 150 L1094 196 L1068 203" fill="none" stroke="#8b9399" stroke-width="11" stroke-linejoin="round"/>
+<rect x="1000" y="222" width="76" height="118" rx="14" fill="#24272a"/>
+<line x1="1118" y1="128" x2="1118" y2="196" stroke="#1f7a4a" stroke-width="2.5"/>
+<text x="1126.0" y="168.0" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="17" fill="#1f7a4a" stroke="#fbfaf7" stroke-width="5" stroke-linejoin="round" paint-order="stroke" text-anchor="start">5 cm</text>
+<rect x="30" y="560" width="270" height="290" rx="10" fill="#fff" stroke="#c2331f" stroke-width="2.5"/>
+<text x="165.0" y="882.0" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="19" fill="#c2331f" stroke="#fbfaf7" stroke-width="5" stroke-linejoin="round" paint-order="stroke" text-anchor="middle">a white disc stuck on</text>
+<path d="M215 585 C160 640 150 760 160 825" fill="none" stroke="#3d454b" stroke-width="14" stroke-linejoin="round"/><path d="M215 585 C160 640 150 760 160 825" fill="none" stroke="#8b9399" stroke-width="11" stroke-linejoin="round"/>
+<rect x="132" y="650" width="14" height="104" rx="4" fill="#fff" stroke="#3d454b" stroke-width="2"/>
+<rect x="310" y="560" width="270" height="290" rx="10" fill="#fff" stroke="#1f7a4a" stroke-width="2.5"/>
+<text x="445.0" y="882.0" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="19" fill="#1f7a4a" stroke="#fbfaf7" stroke-width="5" stroke-linejoin="round" paint-order="stroke" text-anchor="middle">glass, bulb, mirror bowl, dark well</text>
+<path d="M500 585 C452 610 440 622 436 640 L545 640 L545 765 L436 765 C436 785 440 805 446 825" fill="none" stroke="#3d454b" stroke-width="14" stroke-linejoin="round"/><path d="M500 585 C452 610 440 622 436 640 L545 640 L545 765 L436 765 C436 785 440 805 446 825" fill="none" stroke="#8b9399" stroke-width="11" stroke-linejoin="round"/>
+<path d="M450 652 C530 655 530 750 450 753" fill="none" stroke="#9aa6ae" stroke-width="7"/><circle cx="484" cy="702" r="9" fill="#f5c84a" stroke="#8a6a10" stroke-width="1.5"/>
+<path d="M440 650 C412 672 412 733 440 755" fill="none" stroke="#274a5e" stroke-width="8"/><path d="M440 650 C412 672 412 733 440 755" fill="none" stroke="#8fc0d8" stroke-width="6"/>
+<circle cx="441" cy="646" r="7" fill="#e6eaec" stroke="#3d454b" stroke-width="2"/><circle cx="441" cy="759" r="7" fill="#e6eaec" stroke="#3d454b" stroke-width="2"/>
+<rect x="630" y="560" width="270" height="290" rx="10" fill="#fff" stroke="#c2331f" stroke-width="2.5"/>
+<text x="765.0" y="882.0" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="19" fill="#c2331f" stroke="#fbfaf7" stroke-width="5" stroke-linejoin="round" paint-order="stroke" text-anchor="middle">bars drawn on the paint</text>
+<path d="M770 585 C752 660 752 750 765 825" fill="none" stroke="#3d454b" stroke-width="14" stroke-linejoin="round"/><path d="M770 585 C752 660 752 750 765 825" fill="none" stroke="#8b9399" stroke-width="11" stroke-linejoin="round"/>
+<rect x="742" y="640" width="10" height="9" fill="#1d2328"/>
+<rect x="742" y="664" width="10" height="9" fill="#1d2328"/>
+<rect x="742" y="688" width="10" height="9" fill="#1d2328"/>
+<rect x="742" y="712" width="10" height="9" fill="#1d2328"/>
+<rect x="742" y="736" width="10" height="9" fill="#1d2328"/>
+<rect x="742" y="760" width="10" height="9" fill="#1d2328"/>
+<rect x="910" y="560" width="270" height="290" rx="10" fill="#fff" stroke="#1f7a4a" stroke-width="2.5"/>
+<text x="1045.0" y="882.0" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="19" fill="#1f7a4a" stroke="#fbfaf7" stroke-width="5" stroke-linejoin="round" paint-order="stroke" text-anchor="middle">bars over a black hole 5 cm deep</text>
+<path d="M1040 585 L1028 632 L1096 636 L1096 786 L1028 790 L1040 825" fill="none" stroke="#3d454b" stroke-width="14" stroke-linejoin="round"/><path d="M1040 585 L1028 632 L1096 636 L1096 786 L1028 790 L1040 825" fill="none" stroke="#8b9399" stroke-width="11" stroke-linejoin="round"/>
+<rect x="1080" y="644" width="9" height="134" fill="#0c0e0f"/>
+<rect x="1032" y="650" width="22" height="9" rx="4" fill="#e6eaec" stroke="#3d454b" stroke-width="2"/>
+<rect x="1032" y="673" width="22" height="9" rx="4" fill="#e6eaec" stroke="#3d454b" stroke-width="2"/>
+<rect x="1032" y="696" width="22" height="9" rx="4" fill="#e6eaec" stroke="#3d454b" stroke-width="2"/>
+<rect x="1032" y="719" width="22" height="9" rx="4" fill="#e6eaec" stroke="#3d454b" stroke-width="2"/>
+<rect x="1032" y="742" width="22" height="9" rx="4" fill="#e6eaec" stroke="#3d454b" stroke-width="2"/>
+<rect x="1032" y="765" width="22" height="9" rx="4" fill="#e6eaec" stroke="#3d454b" stroke-width="2"/>
+<text x="30.0" y="965.0" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="19" fill="#66717a" stroke="#fbfaf7" stroke-width="5" stroke-linejoin="round" paint-order="stroke" text-anchor="start">Each cut runs from the outside on the left to the inside on the right, except the wheel opening, which is seen from ahead.</text>
+</svg>
