@@ -72,14 +72,32 @@ def grille_bars(c, P, zs, r, col, kind, out=.0, n=18, flat=.6, y0=0.):
         if x.is_empty: continue
         y1 = x.bounds[2]; f = c.F0 if hasattr(c, 'F0') else c.F
         c.trim.tube([[float(f(np.array(y), np.array(z))) + .012 - out, y, z] for y in np.linspace(y0, y1, n)], r, col, kind, 5, flat)
-def mirror(c, d, y, z, sz=(.085, .105, .062), paint=True, foot=None, col=(12, 13, 14), ex=3.6):
-    """door mirror: painted shell, dark glass, stalk to the door"""
-    k = 6 if paint else 0; c.trim.ball([d, y, z], sz, (255, 255, 255), k, nu=20, nv=10, ex=ex); c.trim.ball([d + sz[0] * .55, y, z], (sz[0] * .52, sz[1] * .80, sz[2] * .76), (22, 28, 34), 2, nu=16, nv=6, ex=ex)
-    f = foot or [d - .02, y - .15, z - .09]; c.trim.tube([f, [(f[0] + d) / 2, (f[1] + y) / 2 + .01, (f[2] + z) / 2 - .012], [d, y - sz[1] * .4, z - sz[2] * .5]], .014, col, 1, 6)
 def wiper(c, a, b, side=0):
     """from pivot a to tip b, both as [y, z] on the windscreen"""
     p = [[float(c.CF(np.array(abs(y)), np.array(z))) - .012, y, z + .010] for y, z in zip(np.linspace(a[0], b[0], 7), np.linspace(a[1], b[1], 7))]; c.one.tube(p, .006, (9, 9, 10), 1, 4)
 
+def dome(c, p, axis, w, h, up=.020, ring=.007, parts=((-1, 1, (150, 8, 14), 7),), ex=2., rib=.0075, col=(232, 234, 236), kind=0, turn=0.):
+    """a lamp of the old kind, all its colours behind one rim: glass that bulges out of a bright rim, with fine ribs pressed into it. w, h: half its width and height; ex: 2 is an oval, more is squarer.
+    parts: the colours from the bottom to the top of the glass, each as [from, to, colour, finish], -1 to 1. turn: 90 degrees puts the parts side by side, from the inner end to the outer one"""
+    p, x = np.array(p, float), np.array(axis, float); x /= np.linalg.norm(x); v = np.array([0, 0, 1.]); v -= x * (v @ x); v /= np.linalg.norm(v); u = np.cross(v, x); front = u[1] < 0; u *= np.sign(u[1]); at = lambda a, b, o: p + np.multiply.outer(a, u) + np.multiply.outer(b, v) + np.multiply.outer(o, x)
+    t = np.linspace(0, 2 * np.pi, 41); sg = lambda q: np.sign(q) * np.abs(q) ** (2 / ex); cs, sn = sg(np.cos(t)), sg(np.sin(t)); G = [at((w + e) * cs, (h + e) * sn, np.full(41, o)) for e, o in ((ring * 1.2, -.030), (ring * 1.2, .002), (ring * .8, .008), (ring * .1, .009), (-ring * .35, .003))]; c.trim.grid(G, col, kind, flip=not front)
+    L, S = (w, h) if turn else (h, w)
+    for a0, a1, cl, kd in parts:
+        n = max(3, int((a1 - a0) * L / (rib / 4))); A = np.linspace(a0, a1, n) * .985; B = np.linspace(-1, 1, 13); rows = []
+        for a in A:
+            b = B * (1 - abs(a) ** ex) ** (1 / ex) * .985; q = np.clip(np.abs(a) ** ex + np.abs(b) ** ex, 0, 1); o = up * (1 - q) ** .5 + .0011 * np.cos(a * L / rib * 2 * np.pi) + .001; rows.append(at(a * L + 0 * b, b * S, o) if turn else at(b * S, a * L + 0 * b, o))
+        c.trim.grid(rows, cl, kd, flip=bool(turn) == front)
+        if a0 > -1: b = B * (1 - abs(a0) ** ex) ** (1 / ex); q = np.clip(np.abs(a0) ** ex + np.abs(b) ** ex, 0, 1); o = up * (1 - q) ** .5 + .002; c.trim.tube(at(a0 * L + 0 * b, b * S, o) if turn else at(b * S, a0 * L + 0 * b, o), .0024, col, kind if kind != 6 else 0, 5)
+def twin(c, y, z, r, low, r1, axis=(-1, 0, 0), col=(232, 234, 236), kind=0, amber=(224, 126, 30), out=.008, bulge=.34):
+    """a round headlamp and the amber glass below it in one housing of their own, which stands clear of the body all the way round. low: how far under the lamp the lower end's middle is, r1: that end's radius"""
+    x = np.array(axis, float); x /= np.linalg.norm(x); v = np.array([0, 0, 1.]); v -= x * (v @ x); v /= np.linalg.norm(v); u = np.cross(x, v); t = np.linspace(0, 2 * np.pi, 61); R = r * 1.20
+    from shapely.geometry import Point, LineString
+    hull = Point(0, 0).buffer(R, 32).union(Point(0, -low).buffer(r1, 32)).convex_hull; reach = lambda a: np.array([LineString([(0, 0), (np.cos(q), np.sin(q))]).intersection(hull).length for q in a]); E = reach(t)
+    at = lambda a, e, o: np.array([0, y, z]) + np.multiply.outer(np.cos(a) * e, u) + np.multiply.outer(np.sin(a) * e, v) + np.multiply.outer(np.broadcast_to(o, np.shape(a)), x)
+    # as far forwards as it takes for the whole rim to clear the body
+    d = min(float(np.min(c.F0(q[:, 1], q[:, 2]) - q[:, 0])) for q in (at(t, E * f, 0.) for f in (.5, .75, 1.))) - out; p = np.array([d, y, z]); G = [at(t, E + e, o) + [d, 0, 0] for e, o in ((.000, -.10), (.000, -.004), (-.002, .003), (-.006, .006), (-.010, .004), (-.011, -.004))]; c.trim.grid(G, col, kind)
+    f = np.linspace(.0, 1., 5); w = np.linspace(-np.pi, 0, 41); e = reach(w) - .011; keep = e > r * 1.12 + .004; w, e = w[keep], e[keep]; rows = [at(w, r * 1.10 + (e - r * 1.10) * q, -.003 + .012 * np.sin(np.pi * q) ** .6 + .0008 * (-1) ** k) + [d, 0, 0] for k, q in enumerate(f)]; c.trim.grid(rows, amber, 3, flip=True)
+    c.trim.grid([at(t, r * 1.05, -.005) + [d, 0, 0], at(t, E - .009, -.005) + [d, 0, 0]], col, kind); round_lamp(c, p - x * .002, r, x, bulge=bulge); return p
 def rim(c, v, P, r=.007, col=(228, 230, 232), kind=0, out=0., off=.002, step=3):
     """a bead laid round an outline on the front or back face"""
     from shapely.geometry import box

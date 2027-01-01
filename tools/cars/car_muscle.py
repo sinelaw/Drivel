@@ -1,56 +1,70 @@
-"""Hardtop muscle coupe of about 1970: long bonnet, short tail, hips over the rear wheels. One lamp a side at the ends of a wide grille, and two thin bars of light a side behind."""
+"""A long American hardtop of 1970 built for straight roads: a level bonnet, one round lamp in a square box each side of a low grille, no pillar behind the doors, a hip over the back wheel, and a sunken black band across the tail."""
 from looks import *
+soft = lambda t, q=6e-5: (np.sqrt(t * t + q) + t) / 2
 class Body(Car):
-    id = 'muscle'; L = 5.009; over = .950; wb = 2.845; RF = .388; RR = .378; HF = HR = .345; TOP = 1.36; belt = .95; floor = .19; r_ts = .042; r_f = .035; r_r = .040; r_c = .026; r_cw = .034; r_j = .018; tris = 9000; under = False
-    frontbox = [0, .20, 0, 1.2, .30, .822]; rearbox = [4.88, 5.2, 0, 1.2, .30, .86]; view = dict(top=2.24, base=1.66, roof=1.325, deck=.985, wr=.64, dash=1.005); plate = [5.0, .375, 0]
+    id = 'muscle'; L = 5.01; over = .95; wb = 2.845; RF = .392; RR = .380; HF = HR = .335; TOP = 1.345; belt = .955; r_ts = .034; r_f = .026; r_r = .022; r_c = .050; r_cw = .030; r_j = .016; r_b = .03; tris = 11000; floor = .27; under = False
+    frontbox = [0, .30, 0, 1.2, .600, .862]; rearbox = [4.72, 5.1, 0, 1.2, .620, .905]; plate = [5.0, .537, 0]
+    view = dict(top=2.15, base=1.68, roof=1.322, deck=.995, wr=.62)
     def setup(s):
-        s.pl = cv((0, .880), (.10, .908), (.45, .935), (.95, .948), (1.6, .930), (2.4, .915), (3.0, .922), (3.75, .955), (4.4, .935), (4.85, .900), (5.009, .880)); s.sec = cv((.22, .095), (.30, .058), (.42, .024), (.56, .006), (.70, 0), (.80, .006), (.86, .022), (.92, .055), (1.0, .120))
-        s.tc = cv((0, .838), (.06, .866), (.25, .898), (.6, .925), (1.0, .945), (1.6, .960), (2.2, .962), (3.0, .960), (3.6, .982), (4.0, .968), (4.35, .932), (4.7, .885), (4.92, .845), (5.009, .815))
-        s.fb = cv((0, 0), (.02, .001), (.45, .032), (.62, .046), (.76, .060), (.87, .092), (.95, .16)); s.fv = cv((.22, .20), (.30, .11), (.38, .045), (.48, .012), (.60, 0), (.74, .002), (.82, .018), (.92, .08)); s.rb = cv((0, 0), (.45, .012), (.70, .040), (.86, .085), (.95, .17)); s.rv = cv((.25, .42), (.36, .26), (.46, .13), (.56, .045), (.66, .008), (.74, 0), (.82, .014), (.92, .06))
-        s.ws = cv((.90, 1.57), (.955, 1.65), (1.30, 2.10), (1.45, 2.32)); s.rf = cv((1.5, 1.02), (1.85, 1.205), (2.12, 1.300), (2.38, 1.328), (2.65, 1.336), (2.95, 1.328), (3.20, 1.306), (3.42, 1.258), (3.60, 1.196), (3.80, 1.122), (4.00, 1.052), (4.20, .990), (4.42, .938), (4.7, .84)); s.cp = cv((1.6, .785), (2.0, .810), (2.5, .818), (3.0, .816), (3.5, .796), (3.9, .766), (4.4, .720))
-        s.gr = rnd([(0, .800), (.560, .790), (.585, .700), (.560, .590), (0, .565)], .014, True); s.lb = [rnd([(y - .083, .757), (y + .083, .757), (y + .083, .591), (y - .083, .591)], .045) for y in (.735,)]; s.lo = rnd([(0, .375), (.44, .375), (.42, .290), (0, .290)], .018, True)
-        
-        s.dlo = rnd([(1.925, .970), (2.205, 1.264), (2.36, 1.282), (2.75, 1.282), (3.05, 1.258), (3.27, 1.208), (3.430, 1.118), (3.290, .974), (2.4, .966)], .022)
-        s.wsP = screen(s, .972, 1.288, .755, .640); s.bw = rnd([(3.485, 0), (3.500, .575), (4.120, .645), (4.170, 0), (4.120, -.645), (3.500, -.575)], .045); s.draw(); s.fit()
-    # a long crease from the front wheel that rises over the rear one, and a waist between them
-    def S(s, d, z): return s.pl(d) - s.sec(z) + s.arch(d, z, (.016, .020), .13) + .013 * bell(z, .800 + .020 * ss(2.9, 3.8, d), .030) * ss(.25, .8, d) - .014 * bell(z, .54, .11) * ss(1.35, 1.8, d) * ss(3.35, 2.9, d)
+        s.pl = cv((0, .905), (.15, .926), (.5, .940), (.95, .948), (1.7, .938), (2.5, .938), (3.1, .946), (3.795, .957), (4.4, .946), (4.8, .930), (5.01, .908))
+        s.tc = cv((0, .868), (.06, .884), (.45, .932), (1.05, .964), (1.66, .996), (2.5, 1.000), (3.5, 1.010), (3.93, 1.006), (4.35, .996), (4.85, .978), (5.01, .970))
+        s.fb = cv((0, 0), (.5, .010), (.70, .024), (.82, .046), (.88, .085), (.92, .16), (.95, .26)); s.fv = cv((.30, .155), (.40, .118), (.50, .098), (.64, .078), (.80, .046), (.85, .044), (.90, .070))
+        s.rb = cv((0, 0), (.5, .008), (.72, .024), (.84, .050), (.90, .095), (.94, .19)); s.rv = cv((.30, .160), (.42, .100), (.55, .060), (.68, .044), (.88, .058), (.94, .074), (.99, .11))
+        s.ws = cv((.94, 1.628), (.975, 1.672), (1.300, 2.088), (1.345, 2.165)); s.rf = cv((1.90, 1.225), (2.085, 1.300), (2.22, 1.324), (2.44, 1.335), (2.90, 1.324), (3.12, 1.292), (3.28, 1.238), (3.93, .998), (4.3, .86))
+        s.cp = cv((1.6, .765), (2.2, .800), (2.9, .802), (3.5, .776), (4.0, .715))
+        s.gr = rnd([(0, .836), (.537, .834), (.487, .655), (0, .655)], .018, True); s.lb = rnd([(.602, .838), (.846, .836), (.838, .607), (.600, .607)], .030); s.lo = rnd([(0, .428), (.405, .428), (.385, .338), (0, .338)], .016, True)
+        s.bd = rnd([(0, .862), (.886, .862), (.852, .672), (0, .672)], .022, True)
+        s.dlo = rnd([(1.875, .984), (2.192, 1.243), (2.45, 1.278), (2.86, 1.270), (3.10, 1.218), (3.318, 1.050), (3.235, .990), (2.6, .982)], .026)
+        s.wsP = screen(s, 1.006, 1.268, .722, .618); s.bw = rnd([(3.235, 0), (3.240, .30), (3.262, .555), (3.30, .585), (3.82, .682), (3.868, .655), (3.876, .30), (3.878, 0), (3.876, -.30), (3.868, -.655), (3.82, -.682), (3.30, -.585), (3.262, -.555), (3.240, -.30)], .03)
+        s.draw(); s.fit()
+    def S(s, d, z):
+        za = .826 + .050 * ss(.1, 1.5, d) - .016 * ss(1.7, 2.35, d); ka = ss(.10, .30, d) * ss(2.55, 1.9, d); zb = .845 + .074 * ss(2.75, 3.65, d) - .050 * ss(4.1, 4.95, d); kb = ss(2.55, 3.2, d); kl = ss(1.40, 1.7, d) * ss(3.36, 3.1, d)
+        b = s.pl(d) - .80 * np.maximum(.60 - z, 0) ** 2 - .34 * soft(.395 - z, .0012) - .55 * np.maximum(z - .70, 0) ** 2 - .36 * soft(z - za) * ka - .46 * soft(z - zb) * kb + .007 * kl * ridge(z, .497, .022, .07) - .012 * ka * bell(z, za - .085, .055)
+        return b + s.arch(d, z, (.006, .014), .10)
     def T(s, d, y):
-        y = np.abs(y); return s.tc(d) - .030 * (y / .86) ** 4 + .022 * bell(y, .74, .09) * ss(.05, .5, d) * ss(2.2, 1.7, d) + .040 * bell(d, 3.80, .50) * bell(y, .74, .12) + .030 * ss(.300, .200, y) * ss(.55, 1.35, d) * ss(1.62, 1.56, d) - .008 * ss(.55, .40, y) * ss(4.1, 4.3, d)
+        y = np.abs(y); dome = ss(.06, .40, d) * ss(1.70, 1.50, d); return s.tc(d) - (.075 - .022 * ss(2.4, 3.6, d)) * (y / .9) ** 3 + .026 * bell(d, 3.75, .55) * bell(y, .88, .16) + .016 * dome * ss(.515 - .05 * d, .445 - .05 * d, y) + .012 * ss(4.66, 4.92, d) * ss(.90, .75, y)
     def F0(s, y, z): y = np.abs(y); return s.fb(y) + s.fv(z)
-    def F(s, y, z): return s.F0(y, z) + press(s.gr, y, z, .060) + press(s.lb[0], y, z, .020) + press(s.lo, y, z, .05) + well(s, y, z, .735, .674, .074, .045)[2]
+    def F(s, y, z): return s.F0(y, z) + press(s.gr, y, z, .070) + press(s.lb, y, z, .042) + press(s.lo, y, z, .05) + well(s, y, z, .7225, .748, .076, .045)[2]
     def R0(s, y, z): y = np.abs(y); return s.L - s.rb(y) - s.rv(z)
-    def R(s, y, z): return s.R0(y, z)
-    def B(s, d, y): return .282 + .05 * ss(3.95, 4.95, d) + .03 * ss(.60, .15, d)
-    def CF(s, y, z): return s.ws(z) + .22 * (np.abs(y) / .75) ** 2.4
-    def CT(s, d, y): return s.rf(d) - .020 * (np.abs(y) / .66) ** 2.6
-    def CS(s, d, z): return s.cp(d) - .45 * (z - .97)
-    def CR(s, y, z): return 4.56 - .1 * (np.abs(y) / .6) ** 2 + 0 * z
-    def plate_at(s): return [4.985, .392, 0]
+    def R(s, y, z): return s.R0(y, z) - press(s.bd, y, z, .045)
+    def B(s, d, y): return .282 + .045 * ss(4.05, 4.90, d) + .030 * ss(.60, .15, d)
+    def CF(s, y, z): return s.ws(z) + .20 * (np.abs(y) / .74) ** 2.4
+    def CT(s, d, y): return s.rf(d) - .042 * (np.abs(y) / .62) ** 2.6
+    def CS(s, d, z): return s.cp(d) - .385 * (z - .955) - .16 * np.maximum(z - 1.05, 0) ** 2
+    def CR(s, y, z): return 4.22 - .2 * (np.abs(y) / .7) ** 2 + 0 * z
+    def plate_at(s): return [5.016, .537, 0]
     def gaps(c):
-        c.seam(('f', [[0, .814], [.44, .814], [.53, .825]]), ('t', [[.09, .575], [.22, .600], [.9, .615], [1.35, .635], [1.62, .68]]))
-        c.seam(('t', [[4.215, 0], [4.215, .54], [4.28, .622], [4.70, .625], [4.84, .605], [4.90, .565]]), ('r', [[.535, .812], [0, .812]]))
-        c.seam(('s', [[1.795, .957], [1.765, .82], [1.742, .56], [1.747, .37], [1.785, .335], [2.905, .335], [2.955, .38], [2.985, .60], [2.960, .840], [2.865, .957]]))
+        c.seam(('f', [[0, .876], [.35, .875], [.60, .872], [.655, .876]]), ('t', [[.115, .664], [.22, .672], [.8, .652], [1.45, .628], [1.585, .622]]))
+        c.seam(('t', [[3.915, 0], [3.915, .45], [3.920, .640], [3.96, .668], [4.45, .676], [4.86, .684]]), ('r', [[.684, .955], [.676, .920], [.655, .900], [.40, .892], [0, .888]]))
+        c.seam(('s', [[1.700, .966], [1.672, .83], [1.660, .66], [1.662, .42], [1.684, .376], [1.73, .362], [2.82, .362], [2.880, .382], [2.915, .47], [2.932, .64], [2.928, .82], [2.915, .982]]))
     def draw(c):
-        ink = ['#0b0c0d', .34, 0]
-        c.fill('s', [(1.36, .352), (3.35, .352), (3.35, .320), (1.36, .320)], *ink)
         c.gaps()
-        c.fill('f', c.gr, *HOLE); bars(c, 'f', c.gr, np.arange(.562, .79, .0175), .0045, ['#3a3e42', .3, .7]); bars_v(c, 'f', c.gr, np.arange(.04, .60, .06), .003, ['#24272a', .4, .5])
-        for P in c.lb: c.fill('f', outset(P, -.004), '#3b3e42', .3, .8)
-        c.fill('f', c.lo, *HOLE); bars(c, 'f', c.lo, [.318, .346], .005)
-        window(c, 't', c.wsP, CHROME, .016); window(c, 't', c.bw, CHROME, .016); window(c, 's', c.dlo, CHROME, .015); c.line('s', [[2.885, .955], [2.935, 1.28]], .012, *CHROME, clip=outset(c.dlo, .002)); c.line('t', [[float(c.CF(np.array(y), np.array(.960))) - .038, y] for y in np.linspace(-.66, .66, 15)], .034, *BLACK)
-        c.line('t', [[1.575, 0], [1.575, .30]], .012, *BLACK)
-        c.line('s', [[1.365, .306], [3.40, .306]], .014, *CHROME)
-        c.line('s', [[.478, .452], [.538, .452]], .011, '#d8842a', .12); c.line('s', [[.478, .474], [.538, .474]], .011, '#d8842a', .12); c.line('s', [[4.70, .690], [4.82, .690]], .030, '#8c0c0c', .12, 0, .2)
+        c.fill('f', c.gr, *HOLE); c.fill('f', c.lb, '#0c0d0e', .5); c.fill('f', c.lo, '#0a0b0c', .7); bars(c, 'f', c.lo, (.362, .386, .410), .006, SATIN)
+        c.fill('r', c.bd, '#0b0c0d', .6)
+        c.line('t', [[float(c.CF(np.array(y), np.array(.975))) - .020, y] for y in np.linspace(-.70, .70, 15)], .050, *BLACK)
+        window(c, 't', c.wsP, CHROME, .016); window(c, 't', c.bw, CHROME, .016); window(c, 's', c.dlo, CHROME, .012); c.line('s', [[2.905, .96], [2.952, 1.30]], .014, *CHROME, clip=c.dlo)
+        c.fill('s', [(1.26, .340), (3.46, .340), (3.46, .1), (1.26, .1)], '#141618', .6); c.line('s', [[1.318, .350], [3.434, .350]], .013, *CHROME, curved=False)
+        c.fill('s', rnd([(.470, .662), (.585, .664), (.585, .698), (.470, .696)], .006), '#c9731c', .15); c.fill('s', rnd([(4.50, .676), (4.625, .676), (4.625, .710), (4.50, .710)], .006), '#8b0d12', .15, 0, .06)
     def fit(c):
-        ch = (232, 234, 236); c.lips(.008, inset=0, col=ch, kind=0); rim(c, 'f', c.gr, .007); [rim(c, 'f', P, .006) for P in c.lb]
-        grille_bars(c, outset(c.gr, -.004), (.640, .725), .006, ch, 0); c.one.tube([[float(c.F0(np.array(0.), np.array(z))) + .006, 0, z] for z in np.linspace(.575, .795, 5)], .014, ch, 0, 6)
-        for y, z, r in ((.735, .674, .0740),): round_lamp(c, [float(c.F0(np.array(y), np.array(z))) + .016, y, z], r, (-1, .06, 0), glass=(186, 197, 204), bulge=.30)
-        # bumpers: a flat chromed blade across each end, wrapped round the corner. The front one follows the pointed nose and holds the indicators, the rear one the lamps and a black pad
-        prof = [[-.050, 1], [.008, 1], [.020, .985], [.027, .93], [.032, .60], [.029, .30], [.020, .07], [.010, .01], [-.030, 0]]
-        side = lambda ds, z, o=.010: [[d, float(c.S(np.array(d), np.array(z))) + o] for d in ds]
-        f = Blade(c, [[float(c.fb(np.array(y))) - .004, y] for y in np.linspace(0, .86, 16)] + side((.200, .30, .40, .46), .62), .388, .556, prof, dip=lambda y: -.022 * ss(.46, 0, y)); f.patch(.560, .735, .30, .68, .003, (30, 32, 34), 1); f.patch(.570, .725, .36, .62, .008, (206, 208, 204), 3)
-        r = Blade(c, [[c.L - float(c.rb(np.array(y))) + .006, y] for y in np.linspace(0, .85, 16)] + side((4.83, 4.72, 4.60, 4.52), .66), .428, .640, prof); r.patch(.255, .820, .16, .84, .004, (18, 19, 21), 1); [r.patch(.265, .810, a, b, .010, (150, 12, 10), 7) for a, b in ((.22, .43), (.57, .78))]; r.patch(.265, .340, .22, .43, .013, (214, 210, 206), 3)
-        mirror(c, 2.02, .955, 1.040, (.062, .070, .050), paint=False, foot=[2.05, .82, .965], col=ch, ex=2.4); handle(c, 2.72, 2.86, .872, out=.022, rise=0)
-        for a, b in (((.60, .990), (.04, 1.010)), ((.02, .990), (-.54, 1.010))): wiper(c, a, b)
-        for y in (.225,): c.trim.tube([[d, y, float(c.T(np.array(d), np.array(y))) + .010] for d in (1.30, 1.34, 1.38)], .012, ch, 0, 6)
-        c.exhaust = [tailpipe(c, .60 * q, .285, .036, .05) for q in (1, -1)]
+        ch = (232, 234, 236); c.lips(.009, inset=0, col=ch, kind=0); rim(c, 'f', c.gr, .006, ch); rim(c, 'f', c.lb, .006, ch); rim(c, 'r', c.bd, .006, ch)
+        grille_bars(c, outset(c.gr, -.006), [.678 + i * .0235 for i in range(7) if i != 3], .0045, (120, 128, 134), 0, -.020); grille_bars(c, outset(c.gr, -.004), (.749,), .0085, ch, 0, .004)
+        d = float(c.F0(np.array(.7225), np.array(.748))) + .028; round_lamp(c, [d, .7225, .748], .0745, (-1, 0, 0), bulge=.30)
+        # the amber glass sits under it in the same box, behind one bright bar
+        f0 = lambda y, z: float(c.F0(np.array(float(y)), np.array(float(z)))); Y = np.r_[.614, np.linspace(.614, .828, 6), .828]; c.trim.grid([[[f0(y, z) + (.034 if i in (0, 7) or j in (0, 3) else .008), y, z] for i, y in enumerate(Y)] for j, z in enumerate((.615, .615, .647, .647))], (226, 128, 30), 3); c.trim.tube([[f0(y, .655) + .006, y, .655] for y in np.linspace(.604, .836, 6)], .0042, ch, 0, 5)
+        # one long lamp a side in the band: red glass with a bright bar across it and white glass at its inner end, all in one rim, and a ribbed plate between them
+        at = lambda y, z, o: [float(c.R0(np.array(float(y)), np.array(float(z)))) - .046 + o, y, z]
+        def block(P, out, col, kind, n=9, m=4):
+            (y0, z0), (y1, z1), (y2, z2), (y3, z3) = P; G = []
+            for j in range(-1, m + 1):
+                v = min(max(j, 0), m - 1) / (m - 1); row = []
+                for i in range(-1, n + 1): u = min(max(i, 0), n - 1) / (n - 1); a = [y0 + (y1 - y0) * u, z0 + (z1 - z0) * u]; b = [y3 + (y2 - y3) * u, z3 + (z2 - z3) * u]; row.append(at(a[0] + (b[0] - a[0]) * v, a[1] + (b[1] - a[1]) * v, 0 if i in (-1, n) or j in (-1, m) else out))
+                G.append(row)
+            c.trim.grid(G, col, kind)
+        y, z = .622, .767; p = np.array(at(y, z, .016)); q = np.array(at(.80, z, 0)) - np.array(at(.45, z, 0)); dome(c, p, (q[1], -q[0], .06), .205, .066, .016, .0075, ((-1, -.66, (222, 220, 216), 8), (-.66, .17, (150, 8, 14), 7), (.17, 1, (150, 8, 14), 7)), ex=7., rib=.0085, turn=1)
+        block([(0, .697), (.372, .697), (.372, .818), (0, .818)], .020, (132, 140, 145), 0, 6, 3)
+        for z in (.716, .737, .758, .779, .800): c.trim.tube([at(y, z, .024) for y in np.linspace(0, .366, 5)], .0045, (168, 175, 180), 0, 4)
+        # blade bumpers
+        prof = [[-.03, 1.], [.010, 1.], [.026, .92], [.033, .78], [.034, .50], [.030, .22], [.020, .06], [.006, 0], [-.03, 0]]; row = np.linspace(0, .86, 16); S = lambda ds: [[d, float(c.S(np.array(d), np.array(.53))) + .006] for d in ds]
+        Blade(c, [[float(c.fb(np.array(y))) + .036, y] for y in row] + S((.24, .32, .40, .46)), .462, .586, prof, dip=lambda y: -.025 * ss(.54, .44, y)); Blade(c, [[c.L - float(c.rb(np.array(y))) - .034, y] for y in row] + S((4.78, 4.66, 4.50, 4.37)), .474, .600, prof)
+        handle(c, 2.655, 2.825, .806, ch, 0, .009); wiper(c, (.56, .992), (-.02, 1.012)); wiper(c, (.02, .992), (-.54, 1.012))
+        c.exhaust = [[4.87, y, .318, .034] for y in (.60, -.60)]

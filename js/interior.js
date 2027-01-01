@@ -16,17 +16,17 @@
   /* ---- how each car is furnished ----
      eye: seat of the eye [d, y, z]. dash: z of its rear edge, how far ahead of the eye, how the hood over the dials stands up [middle y, half width, height, reach], the face [height, lean].
      back: where the cabin ends behind the seats, shelf: height behind them. glass: extra panes for the mirror to look through, seen from above */
-  /** type Furnish = { trim: Number, second: Number, roof: Number, belt?: Number, back: Number, shelf: Number, mirror?: Number[], side: Number[], look?: String, hub: Number, chrome?: Boolean, glass?: Number[][], slats?: Number } */
+  /** type Furnish = { trim: Number, second: Number, roof: Number, belt?: Number, back: Number, shelf: Number, mirror?: Number[], look?: String, hub: Number, chrome?: Boolean } */
   /** const ROOM: Dict<Furnish> */
   const ROOM = {
-    roadster: { trim: 0x6e1c20, second: 0x15161a, roof: 0, belt: .862, back: 2.56, shelf: .80, mirror: [1.725, 1.095], side: [1.600, .800, .945, .040, .040, .0152], look: 'round', hub: .175, chrome: true },
-    hatch: { trim: 0x1b1c1f, second: 0x3b3e43, roof: 0x4c4d50, back: 3.50, shelf: .985, side: [1.70, 1.0, 1.045, .090, .056, .083], hub: .180 },
-    rally: { trim: 0x18191b, second: 0x2a2c2f, roof: 0x46484c, back: 2.60, shelf: .93, side: [1.80, .93, .985, .073, .045, .061], hub: .172, glass: [[2.80, .44], [3.74, .44]], slats: 9 },
-    tourer: { trim: 0x6f4931, second: 0x17181a, roof: 0x8f6a4e, back: 3.62, shelf: .955, side: [2.10, .955, 1.005, .090, .051, .094], hub: .178 },
-    supercar: { trim: 0x1b1c1e, second: 0x8f3a10, roof: 0x55575b, back: 2.86, shelf: .86, side: [1.86, .99, .93, .086, .043, .083], hub: .172 },
-    coupe: { trim: 0x17181a, second: 0x202225, roof: 0x1a6a84, back: 3.30, shelf: .93, side: [1.99, .955, 1.02, .088, .049, .086], hub: .172 },
-    muscle: { trim: 0x1c1d1f, second: 0x222326, roof: 0x6e6f70, back: 3.42, shelf: .960, side: [2.02, .955, 1.04, .060, .041, .068], look: 'round', hub: .190, chrome: true },
-    city: { trim: 0xa69c86, second: 0xe9e1cc, roof: 0x9a9586, back: 2.16, shelf: .845, mirror: [1.10, 1.165], side: [.955, .69, .95, .041, .041, .0118], look: 'round', hub: .185, chrome: true }
+    roadster: { trim: 0x6e1c20, second: 0x15161a, roof: 0, belt: .862, back: 2.56, shelf: .80, mirror: [1.725, 1.095], look: 'round', hub: .175, chrome: true },
+    hatch: { trim: 0x1b1c1f, second: 0x3b3e43, roof: 0x4c4d50, back: 2.80, shelf: .930, hub: .180 },
+    rally: { trim: 0x18191b, second: 0x2a2c2f, roof: 0x46484c, back: 2.46, shelf: .80, hub: .172 },
+    tourer: { trim: 0x6f4931, second: 0x17181a, roof: 0x8f6a4e, back: 3.44, shelf: .965, hub: .178 },
+    supercar: { trim: 0x1b1c1e, second: 0x8f3a10, roof: 0x55575b, back: 2.72, shelf: .86, hub: .172 },
+    coupe: { trim: 0x17181a, second: 0x202225, roof: 0x1a6a84, back: 3.24, shelf: .90, hub: .172 },
+    muscle: { trim: 0x1c1d1f, second: 0x222326, roof: 0x6e6f70, back: 3.32, shelf: .965, look: 'round', hub: .190, chrome: true },
+    city: { trim: 0xa69c86, second: 0xe9e1cc, roof: 0x9a9586, back: 2.16, shelf: .845, mirror: [1.10, 1.165], look: 'round', hub: .185, chrome: true }
   };
 
   /* The door mirrors, the same inside and outside. at: the middle of the glass [d, y, z], foot: where the arm meets the door [y, z], turn: towards the driver, w, h: half the glass, len: how far the shell reaches forwards, sail: a black corner in the window behind it */
@@ -34,13 +34,13 @@
   /** const SIDES: Dict<Side> */
   const SIDES = {
     roadster: { kind: 'round', at: [1.760, 0.755, .985], foot: [0.655, .855], turn: .26, w: .050, h: .050 },
-    hatch: { kind: 'drop', at: [1.607, 0.979, 1.045], foot: [0.850, .975], turn: .20, w: .088, h: .056, len: .118, sail: true },
-    rally: { kind: 'race', at: [1.731, 0.823, .975], foot: [0.816, .840], turn: .22, w: .076, h: .046, len: .125 },
-    tourer: { kind: 'drop', at: [2.248, 0.929, 1.000], foot: [0.780, .930], turn: .20, w: .094, h: .049, len: .135, sail: true },
-    supercar: { kind: 'wedge', at: [1.957, 0.905, .880], foot: [0.778, .815], turn: .20, w: .080, h: .039, len: .125 },
-    coupe: { kind: 'classic', at: [2.088, 0.912, .985], foot: [0.801, .915], turn: .22, w: .070, h: .046, chrome: false },
-    muscle: { kind: 'classic', at: [1.941, 0.941, 1.035], foot: [0.824, .945], turn: .22, w: .066, h: .046, chrome: true },
-    city: { kind: 'round', at: [1.228, 0.687, 1.010], foot: [0.574, .885], turn: .26, w: .052, h: .052 }
+    hatch: { kind: 'drop', at: [1.500, 0.920, 1.035], foot: [0.790, .965], turn: .20, w: .088, h: .056, len: .118, sail: true },
+    rally: { kind: 'race', at: [1.690, 0.840, .965], foot: [0.724, .848], turn: .22, w: .076, h: .046, len: .125 },
+    tourer: { kind: 'drop', at: [2.140, 1.012, 1.015], foot: [0.894, .948], turn: .20, w: .094, h: .049, len: .135, sail: true },
+    supercar: { kind: 'wedge', at: [1.790, 0.985, .920], foot: [0.862, .856], turn: .20, w: .080, h: .039, len: .125 },
+    coupe: { kind: 'classic', at: [1.930, 0.932, .975], foot: [0.831, .885], turn: .22, w: .070, h: .046, chrome: false },
+    muscle: { kind: 'classic', at: [2.090, 0.985, 1.045], foot: [0.876, .952], turn: .22, w: .066, h: .046, chrome: true },
+    city: { kind: 'round', at: [1.228, 0.687, 1.010], foot: [0.590, .885], turn: .26, w: .052, h: .052 }
   };
 
   /* ---- dial faces, drawn on one sheet ---- */
@@ -110,7 +110,7 @@
     };
     const side = field(0, 2, 1, .5, D.L, .25, s.hgt + .1, .02), top = field(0, 1, 2, .5, D.L, 0, 1, .02), rear = field(1, 2, 0, 0, 1, .4, s.hgt + .1, .02);
     /* the panes, as they are drawn on the body */
-    const pairs = P => Array.from({ length: P.length / 2 }, (_, i) => [P[i * 2] / 1000, P[i * 2 + 1] / 1000]), panes = D.art.filter(a => a.kind === 0 && a.col === '#0a0f13' && !(id === 'rally' && a.v === 't' && a.P[0] > 2800)).map(a => ({ v: a.v, P: pairs(a.P) })), { glass } = O; if (glass) { const [[a, y], [b]] = glass; panes.push({ v: 't', P: [[a, -y], [b, -y], [b, y], [a, y]] }); }
+    const pairs = P => Array.from({ length: P.length / 2 }, (_, i) => [P[i * 2] / 1000, P[i * 2 + 1] / 1000]), panes = D.art.filter(a => a.kind === 0 && a.col === '#0a0f13').map(a => ({ v: a.v, P: pairs(a.P) }));
     const box = P => [min(...P.map(p => p[0])), max(...P.map(p => p[0])), min(...P.map(p => p[1])), max(...P.map(p => p[1]))], sides = panes.filter(p => p.v === 's'), screen = panes.find(p => p.v === 't' && box(p.P)[0] < E[0]), back = panes.find(p => p.v === 'r' || p.v === 't' && p !== screen);
     /* the lowest a pane reaches at x, NaN where there is none */
     const edge = (P, x) => { let r = NaN; for (let i = 0; i < P.length; i++) { const a = P[i], b = P[(i + 1) % P.length]; if ((a[0] <= x) === (b[0] <= x)) continue; const y = lerp(a[1], b[1], (x - a[0]) / (b[0] - a[0])); if (!(y >= r)) r = y; } return r; };
@@ -155,7 +155,6 @@
         const at = i => { const z = lerp(zA, zB, i / (levels - 1)), h = (zB - zA) / levels * .75; let a = null, b = null; for (const q of cuts) { const y = q[1] * e, d = nose - q[0]; if (y < .2 || abs(q[2] + cg - z) > h) continue; if (q[9] > q[10]) { if (!b || d < nose - b[0]) b = q; } else if (d < dEnd && (!a || y > a[1] * e)) a = q; } return a && b ? [a, b].map(q => new THREE.Vector3(q[0], q[1], lerp(q[2], z - cg, .7))) : null; };
         const found = Array.from({ length: levels }, (_, i) => at(i)).filter(r => r), broad = r => r[0].distanceTo(r[1]), wide0 = Math.min(...found.map(broad)), rows = found.filter(r => broad(r) < wide0 * 1.7), even = k => { for (let t = 0; t < 3; t++) { const c = rows.map(r => r[k].clone()); for (let i = 1; i < rows.length - 1; i++) rows[i][k].copy(c[i]).multiplyScalar(2).add(c[i - 1]).add(c[i + 1]).multiplyScalar(.25); } }; if (rows.length < 4) continue; even(0); even(1);
         const n9 = rows.length - 1, more = k => [0, 1].map(j => rows[k ? n9 : 0][j].clone().multiplyScalar(k ? 2.4 : 1.7).addScaledVector(rows[k ? n9 - 1 : 1][j], k ? -1.4 : -.7)); K.skin([more(0), ...rows, more(1)].map(([a, b], i) => { const w = b.clone().sub(a).normalize(), A = a.clone().addScaledVector(w, -.007), B = b.clone().addScaledVector(w, .007), m = A.clone().add(B).multiplyScalar(.5), q = new THREE.Vector3(nose - E[0], 0, m.z).sub(m); q.addScaledVector(w, -q.dot(w)).normalize(); return [[A, -.030], [A, 0], [A.clone().lerp(B, .12), .009], [m, .013], [B.clone().lerp(A, .12), .009], [B, 0], [B, -.030]].map(([p, h]) => { const o = p.clone().addScaledVector(q, h - (i > n9 + 1 ? .06 : 0)); return [nose - o.x, o.y, o.z + cg]; }); }), id === 'city' || id === 'coupe' ? paint(colour) : suede(id === 'tourer' ? 0x6f4931 : id === 'hatch' ? O.roof : 0x3b3a39), 2, 3); }
-      const { slats } = O; if (slats && glass) { const [[a, y], [b]] = glass; for (let i = 0; i < slats; i++) { const d = a + .09 + i * .105; K.block([d, 0, top(min(d, b), .2) - .012], [.075, y * 2, .006], paint(colour), .002, [.05, 0, 0]); } }
     }
 
     /* ---- furniture ---- */
@@ -172,7 +171,7 @@
   }
 
   /* where the driver's eyes are */
-  const eye = (s, D) => { const V /*: View */ = D.view, soft = s.id === 'roadster'; return [V.top + (soft ? .42 : V.back || .34), V.eye || .36, (soft ? 1.235 : V.roof) - (soft ? .16 : .19)]; };
+  const eye = (s, D) => { const V /*: View */ = D.view, soft = s.id === 'roadster'; return [V.top + (soft ? .42 : V.back || .34), V.eye || .36, (soft ? 1.235 : V.roof) - (soft ? .16 : V.roof < 1.2 ? .155 : .19)]; };
 
   /* The windows as holes: white where glass is the last thing drawn on the body. Laid out like the paint sheet, see drawArt in carmodel.js */
   /** type Drawn = { v: String, kind: Number, P: Number[], w: Number, col: String, r: Number, m: Number, g: Number, clip?: Number[] } */
@@ -205,17 +204,17 @@
       tourer: { z: ez - .205, gap: .640, arch: .030, bands: [{ m: BROWN, P: [[-.16, .012], [-.05, .008], [-.008, -.004], [.004, -.020], [-.002, -.036]], sew: 0x8a5e40 }, { m: T, P: [[-.004, -.037], [.006, -.046], [.008, -.075], [-.006, -.125], [-.024, -.150]], sew: 0xa87a56 }, { m: T, P: [[-.026, -.151], [.006, -.160], [.024, -.190], [.020, -.245], [-.020, -.300], [-.12, -.350], [-.25, -.40]] }] },
       roadster: { z: ez - .195, gap: .640, arch: .012, bands: [{ m: T, P: [[-.10, .010], [-.03, .010], [0, -.004], [.006, -.020], [-.004, -.036]], sew: 0x6b2416 }, { m: [0x26272b, .5, 0, 1, 0], P: [[-.010, -.037], [-.012, -.10], [-.016, -.170], [-.020, -.190]] }, { m: T, P: [[-.022, -.191], [-.006, -.197], [0, -.215], [-.02, -.250], [-.14, -.31], [-.27, -.36]] }] },
       hatch: { z: ez - .225, gap: .640, arch: .008, bands: [{ m: PLASTIC, P: [[-.16, .006], [-.03, .004], [-.004, -.004], [.002, -.014], [-.002, -.026]] }, { m: vinyl(0x3c3c3f), P: [[-.012, -.027], [-.014, -.08], [-.020, -.150], [-.022, -.165]] }, { m: vinyl(0x541c1e), P: [[-.022, -.166], [.012, -.172], [.022, -.186], [.022, -.225], [.006, -.262], [-.10, -.31], [-.25, -.38]] }] },
-      rally: { z: ez - .205, gap: .665, arch: .004, bands: [{ m: SOFT, P: [[-.12, .004], [-.02, .004], [.002, -.004], [.004, -.018], [-.004, -.026]], sew: 0xa88820 }, { m: CARBON, P: [[-.012, -.027], [-.018, -.10], [-.026, -.195]] }, { m: plain(0x333437, .55), P: [[-.026, -.196], [-.05, -.215], [-.20, -.30], [-.28, -.38]] }] },
-      supercar: { z: ez - .225, gap: .640, arch: .045, bands: [{ m: SOFT, P: [[-.18, .020], [-.06, .012], [-.010, -.002], [.004, -.018], [-.006, -.034]], sew: 0xb8521a }, { m: NAPPA, P: [[-.010, -.035], [.004, -.044], [.002, -.080], [-.030, -.125], [-.050, -.140]] }, { m: SOFT, P: [[-.052, -.141], [-.022, -.152], [-.012, -.180], [-.040, -.235], [-.13, -.30], [-.27, -.37]] }] },
+      rally: { z: ez - .185, gap: .665, arch: .004, bands: [{ m: SOFT, P: [[-.12, .004], [-.02, .004], [.002, -.004], [.004, -.018], [-.004, -.026]], sew: 0xa88820 }, { m: CARBON, P: [[-.012, -.027], [-.018, -.10], [-.026, -.195]] }, { m: plain(0x333437, .55), P: [[-.026, -.196], [-.05, -.215], [-.20, -.30], [-.28, -.38]] }] },
+      supercar: { z: ez - .200, gap: .640, arch: .045, bands: [{ m: SOFT, P: [[-.18, .020], [-.06, .012], [-.010, -.002], [.004, -.018], [-.006, -.034]], sew: 0xb8521a }, { m: NAPPA, P: [[-.010, -.035], [.004, -.044], [.002, -.080], [-.030, -.125], [-.050, -.140]] }, { m: SOFT, P: [[-.052, -.141], [-.022, -.152], [-.012, -.180], [-.040, -.235], [-.13, -.30], [-.27, -.37]] }] },
       coupe: { z: ez - .215, gap: .640, arch: .022, bands: [{ m: PLASTIC, P: [[-.16, .012], [-.05, .008], [-.008, -.004], [.002, -.018], [-.004, -.034]] }, { m: vinyl(0x3c3c3f), P: [[-.010, -.035], [-.002, -.045], [-.004, -.10], [-.020, -.155]] }, { m: PLASTIC, P: [[-.022, -.156], [.008, -.166], [.018, -.195], [.010, -.245], [-.06, -.30], [-.25, -.38]] }] },
       muscle: { z: ez - .190, gap: .640, arch: .004, bands: [{ m: vinyl(0x403f40), P: [[-.12, .006], [-.02, .008], [.012, .000], [.020, -.014], [.012, -.028], [-.012, -.034]] }, { m: plain(0x2c2d2f, .5), P: [[-.022, -.035], [-.024, -.10], [-.030, -.172]] }, { m: vinyl(0x403f40), P: [[-.030, -.173], [-.004, -.178], [.004, -.196], [-.010, -.225], [-.12, -.28], [-.27, -.36]] }] },
       city: { z: ez - .195, gap: .660, arch: .046, bands: [{ m: paint(colour), P: [[-.12, .016], [-.062, .013], [-.024, .000], [-.006, -.020], [.002, -.046], [.001, -.078], [-.004, -.110], [-.016, -.140], [-.040, -.156], [-.075, -.160]] }, { m: plain(0x26262a, .9), P: [[-.076, -.161], [-.12, -.20], [-.25, -.36]] }] }
     }, A = pick(DASH, id), arch = y => A.arch * abs(y / .72) ** 2.4, zL = y => A.z - arch(y) * .6, dL = y => ed - A.gap + arch(y), dip = (y, dz) => { const w = some({ roadster: 0, muscle: 0, city: 0 }, id, .100); return w * (1 - ease(.170, .215, abs(y - ey))) * (1 - ease(.17, .25, -dz)); }, hw = d => wide(d) - .022;
     const line = A.bands.map(b => curve(b.P, 5)), all = line.flat(), across = (dd, dz) => ys.map(t => { const y = t * hw(ed - A.gap); return [dL(y) + dd - dip(y, dz), y, zL(y) + dz]; });
     const faceAt = (y, z) => { const h = z - zL(y); for (let i = 3; i < all.length - 1; i++) { const a = all[i], b = all[i + 1]; if (a[1] >= h && b[1] <= h && h < -.004) return dL(y) + lerp(a[0], b[0], (a[1] - h) / (a[1] - b[1] + 1e-9)) - dip(y, h); } return dL(y); };
-    { const front = y => base(min(abs(y), (screen ? box(screen.P)[3] : .7) - .02)) + .004, first = line[0]; const near = ys.map(t => { const y = t * hw(ed - A.gap), d = front(y); return [d, y, k.open ? .855 : min(top(d + .02, abs(y)) - .018, zL(y) + .02)]; }), start = across(first[0][0], first[0][1]), G = []; for (let i = 0; i < 5; i++) { const f = i / 5; G.push(near.map((p, j) => { const q = start[j], z = lerp(p[2], q[2], ease(0, .85, f)); return [min(lerp(p[0], q[0], f), q[0]), p[1], k.open ? z : min(z, top(max(lerp(p[0], q[0], f), p[0]) + .012, abs(p[1])) - .014)]; })); }
+    { const half = (screen ? box(screen.P)[3] : .7) - .02, front = y => base(min(abs(y), half)) + .004, first = line[0]; const near = ys.map(t => { const y = t * hw(ed - A.gap), d = front(y); return [d, y, k.open ? .855 : min(top(d + .02, min(abs(y), half)) - .018, zL(y) + .02)]; }), foot = near.map(([d, y, z]) => [d - .004, y, k.open ? z : max(z, top(d + .02, min(abs(y), half)) - .012)]), start = across(first[0][0], first[0][1]), G = []; for (let i = 0; i < 5; i++) { const f = i / 5; G.push(near.map((p, j) => { const q = start[j], z = lerp(p[2], q[2], ease(0, .85, f)); return [min(lerp(p[0], q[0], f), q[0]), p[1], k.open ? z : min(z, top(max(lerp(p[0], q[0], f), p[0]) + .012, abs(p[1])) - .014)]; })); }
       const deepen = (o, f) => { for (let i = o; i < K.C.length / 3; i++) { const g = f(i - o); for (let j = 0; j < 3; j++) K.C[i * 3 + j] *= g; } };
-      line.forEach((P, i) => { const o = K.C.length / 3; K.sheet([...(i ? [] : G), ...P.map(([a, b]) => across(a, b))], A.bands[i].m); if (!i) deepen(o, n => { const row = floor(n / ys.length), t = abs(ys[n % ys.length]); return (row < 5 ? [.22, .62, .88, 1, 1][row] : 1) * (1 - .55 * ease(.93, 1, t)); }); });
+      line.forEach((P, i) => { const o = K.C.length / 3; K.sheet([...(i ? [] : [foot, ...G]), ...P.map(([a, b]) => across(a, b))], A.bands[i].m); if (!i) deepen(o, n => { const row = floor(n / ys.length), t = abs(ys[n % ys.length]); return (row < 6 ? [.22, .22, .62, .88, 1, 1][row] : 1) * (1 - .55 * ease(.93, 1, t)); }); });
       /* the seam under the rolled edge, sewn twice */
       A.bands.forEach(({ P, sew }) => { if (sew === undefined) return; const q = curve(P, 6), n = q.length; for (const f of [.60, .78]) { const [a, b] = q[floor(n * f)]; K.stitch(across(a + .0006, b + .0004), plain(sew, .8)); } });
       /* demister slots at the foot of the windscreen */
@@ -451,10 +450,9 @@
 
     /* ---- behind the seats ---- */
     if (!k.open) {
-      const b = O.back, z = O.shelf, wB = d => wide(d) - .035, m = pick({ hatch: vinyl(0x1a1b1d), rally: suede(0x1b1c1e), tourer: hide(0x17181a), supercar: suede(0x1c1d20), coupe: paint(colour), muscle: vinyl(0x131416), city: cloth(0x2a2a2a) }, id), end = back ? (back.v === 'r' ? s.len - (id === 'hatch' ? .70 : .30) : box(back.P)[1] - .02) : b + .3, stop = min(end, k.D.L - .12);
+      const b = O.back, z = O.shelf, wB = d => wide(d) - .035, m = pick({ hatch: vinyl(0x1a1b1d), rally: suede(0x1b1c1e), tourer: hide(0x17181a), supercar: suede(0x1c1d20), coupe: paint(colour), muscle: vinyl(0x131416), city: cloth(0x2a2a2a) }, id), end = back ? (back.v === 'r' ? s.len - (id === 'hatch' ? .16 : .30) : box(back.P)[1] - .02) : b + .3, stop = min(end, k.D.L - .12);
       K.sheet([[b - .10, floorZ - .03], [b - .02, z - .06], [b, z - .008], [b + .02, z], [lerp(b, stop, .5), z], [stop, z]].map(([d, h]) => rowN(t => [d, t * wB(min(d, b + .5)), h])), m);
       if (id === 'hatch' || id === 'tourer' || id === 'muscle' || id === 'city') { const n = id === 'city' ? 1 : 2, W2 = id === 'city' ? .86 : id === 'tourer' ? .44 : .56; for (let i = 0; i < n; i++) { const y = n === 1 ? 0 : (i ? -1 : 1) * W2 * .52; K.pad([b - .28, y, .46], [.44, W2, .16], seatM, .4, [-.08, 0, 0]); K.pad([b - .06, y, .46 + (z - .40) / 2], [.13, W2, z - .42], seatM, .4, [-.2, 0, 0]); K.pad([b - .085, y, .46 + (z - .40) / 2], [.12, W2 * .6, z - .50], mid, .35, [-.2, 0, 0]); if (id === 'hatch') K.pad([b, y, z + .05], [.08, .24, .12], seatM, .5, [-.1, 0, 0]); } }
-      if (id === 'supercar') { for (let i = 0; i < 6; i++) for (const e of [1, -1]) K.bar([3.10 + i * .11, e * .05, z + .005], [3.10 + i * .11, e * .17, z - .02], .022, STEEL, .026, 14); K.block([3.38, 0, z + .01], [.62, .10, .05], CARBON, .02); }
     } else K.pad([ed + .30, 0, .83], [.02, 1.0, .01], T, .5);
 
     /* ---- mirrors ---- */
@@ -516,6 +514,6 @@
       try { r.setRenderTarget(q.t); r.render(scene, c); q.on.value = 1; } finally { r.setRenderTarget(was); scene.onBeforeRender = hook; r.shadowMap.autoUpdate = auto; for (const p of this.list) p.o.visible = true; back(); } return 1;
     }
   }
-  const Interior = { build, eye, live, Mirrors, doorMirrors, pane, mirrorAt: id => pick(ROOM, id).side };      // mirrorAt: where the body has its own door mirror
+  const Interior = { build, eye, live, Mirrors, doorMirrors, pane };
   window.Interior = Interior;
 })();
