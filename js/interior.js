@@ -167,6 +167,11 @@
       group,
       /* the sun as seen from the car's own axes */
       light(r, car, sun) { inv.copy(car.matrixWorld).invert(); U.toCar.value.copy(inv); shade.draw(r, S.copy(sun).transformDirection(inv), low); },
+      /* a car that the player designed: the cabin is built as that of the car it started from, and moves into the new shape with the body. home: see Shape.home */
+      settle(home, warp, cg1) {
+        const loose = new Set(fitted.mirrors.map(m => m.g)); home.take(group, new Set(), [...loose]); home.move(warp, cg1); for (const m of fitted.mirrors) m.p.set(...home.point([m.p.x, m.p.y, m.p.z])); for (const q of [shade.at, shade.eye]) q.set(...home.point([q.x, q.y, q.z]));
+        shade.r *= Math.max(1, warp.wheelbase / s.wheelbase); shade.again();
+      },
       free() { for (const f of bin) f(); }
     });
   }

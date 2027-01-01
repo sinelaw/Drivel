@@ -28,7 +28,7 @@
 
   /* cards: each car, its colour and the canvas its picture goes on. stand(car, model, far): puts a model where the physics has its car. exposure: as in the game */
   function open(cards, stand, exposure) {
-    const still = matchMedia('(prefers-reduced-motion: reduce)'), slots = cards.map(({ spec, colour, canvas }) => ({ spec, colour, canvas, g: canvas.getContext('2d'), model: none(), ready: false, done: false }));
+    const still = matchMedia('(prefers-reduced-motion: reduce)'), hang = list => list.map(({ spec, colour, canvas }) => ({ spec, colour, canvas, g: canvas.getContext('2d'), model: none(), ready: false, done: false })); let slots = hang(cards);
     let place = none(), closed = false, busy = false, wait = 0, slow = 0, tired = false, era = 0;      // closed: there are no graphics for it. busy: a car is being made ready. tired: the pictures were too much, so they stand still. era: counts the times all was given back
     const inSight = s => { const r = s.canvas.getBoundingClientRect(); return r.width > 0 && r.bottom > 0 && r.top < innerHeight; };
     const only = s => { for (const o of slots) { const m = o.model; if (m) m.group.visible = o === s; } };
@@ -55,8 +55,10 @@
     }
     /* gives the models and their graphics memory back. The pictures stay on the page until they are drawn again. */
     function drop() { era++; busy = false; for (const s of slots) { const m = s.model; if (m) m.free(); s.model = null; s.ready = s.done = false; } const at = place; place = null; if (at) { at.renderer.dispose(); at.renderer.forceContextLoss(); } }
-    return { tick, drop, get state() { return { pictures: slots.filter(s => s.done).length, models: slots.filter(s => s.model !== null).length, still: tired || still.matches }; } };
+    /* other cars to show: the player has designed one, or done away with one */
+    const show = cards => { drop(); tired = false; slow = 0; slots = hang(cards); };
+    return { tick, drop, show, get state() { return { pictures: slots.filter(s => s.done).length, models: slots.filter(s => s.model !== null).length, still: tired || still.matches }; } };
   }
-  const Showroom = { open };
+  const Showroom = { open, studio };
   window.Showroom = Showroom;
 })();

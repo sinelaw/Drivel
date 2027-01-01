@@ -43,7 +43,7 @@
     /* player: their car. Its driver is told about the others too, while the autopilot has the wheel */
     constructor(T, player, n) {
       this.T = T; this.player = entry(player, player.spec, player.spec.look.colour, 0, 1); this.going = false; this.tick = 0; this.race = none(); this.hit = this.loud = 0; this.usual = 0; this.grip = -1; this.plan = 1;
-      this.cars = field(player.spec.id, n).map(({ spec, colour }, k) => entry(new Phys.Car(spec, T.ground), spec, colour, k + 1, 0.95 - 0.06 * k));
+      this.cars = field((player.spec.rest || player.spec).id, n).map(({ spec, colour }, k) => entry(new Phys.Car(spec, T.ground), spec, colour, k + 1, 0.95 - 0.06 * k));
       for (const e of this.cars) e.car.things = player.things;
       const sea = player.sea; if (sea) for (const e of this.cars) e.car.sea = { t: sea.t, level: (x, y, z, t) => sea.level(x, y, z, t) };        // the same waves for all, but each car counts its own time
       this.all = [this.player, ...this.cars]; this.pairs = []; for (let i = 0; i < this.all.length; i++) for (let j = 0; j < i; j++) this.pairs.push(new Pair(this.all[j].car, this.all[i].car));
