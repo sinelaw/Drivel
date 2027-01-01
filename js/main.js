@@ -383,6 +383,7 @@ function play(renderer) {
   const designer = Designer.make({ sharp: SHARP, exposure: renderer.toneMappingExposure, stand, done: (d, id) => { const base = carOf().rest; keepDesign(d, id); pictures.show(cards()); const j = loadKept('journey', none()), own = d ? d.id : id; if (j && j.car === own) { j.car = ''; saveKept('journey', j); } if (d) takeCar(d.id, true); else if (opt.car === id) takeCar(base ? base.id : 'roadster', true); const e = $('car-' + opt.car).parentElement; if (e) e.scrollIntoView({ block: 'nearest' }); } });
   const design = (d, old) => { pictures.drop(); const ok = designer.start(d, old); $('dnote').hidden = ok; if (!ok) $('dnote').textContent = 'There is no graphics memory left for the designer. Close other tabs and try again.'; };
   $('design').onclick = () => { const c = carOf(), names = designs.map(d => d.name); let n = 1, name = 'My car'; while (names.includes(name)) name = `My car ${++n}`; design({ id: 'my-' + Date.now().toString(36), name, of: (c.rest || c).id, p: {}, pulls: [] }, false); };
+  $('undesign').onclick = () => { const d = designOf(opt.car); if (d) designer.remove(d); };
   $('redesign').onclick = () => { const d = designOf(opt.car); if (d) design(d, true); };
   const sprayC = k => { const c = climate.p.cover, d = Nature.AIRU.dimA.value; return [[0.80, d.x], [0.83, d.y], [0.85, d.z]].map(([v, s]) => min(1, lerp(v, s * 1.7, c) * k)); }, lerp = (a, b, t) => a + (b - a) * t;
   /* what broke since the last picture: pieces fly, and it is heard */
