@@ -39,7 +39,7 @@ The page loads its fonts from the internet.
 
 ## Checks and publishing
 
-Every pull request is checked on GitHub: the cars against real figures, laps of every track, and the page in a browser (`.github/workflows/check.yml`). Run the driving part yourself with `node test/check.js`.
+Every pull request is checked on GitHub: the cars against test figures of their kind and age, laps of every track, and the page in a browser (`.github/workflows/check.yml`). Run the driving part yourself with `node test/check.js`.
 
 `node tools/types.js` checks the types of all the game's code with [inty](https://github.com/sinelaw/inty): each file with those it uses, and with `js/main.js` all of them together. What the game uses of three.js is described for it in `tools/types/three.d.js`. It needs a few small additions to inty that are not in a release yet. It is a trial, and it does not run on GitHub.
 
@@ -55,7 +55,7 @@ GitHub Pages publishes the `main` branch as it is, a minute or so after each cha
 - Fonts: Jost and Marcellus, SIL Open Font License, loaded from Google Fonts.
 - The physics was written from scratch after studying the simuv2 engine of [TORCS](https://torcs.sourceforge.net).
 
-The cars are drawn after real ones. Drivel is not connected with or endorsed by any car maker.
+The cars are invented, each in the style of its decade, and so is the sign on their steering wheels. Drivel is not connected with or endorsed by any car maker.
 
 ## Licence
 
