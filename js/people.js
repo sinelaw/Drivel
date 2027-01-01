@@ -3,11 +3,10 @@
 (function () {
   const { sin, cos, PI, min, max, abs, floor, ceil, hypot, atan2 } = Math, clamp = (v, a, b) => v < a ? a : v > b ? b : v, lerp = (a, b, t) => a + (b - a) * t;
   let seed = 23; const rnd = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; }, wrapA = a => atan2(sin(a), cos(a));
-  const { NB, WIDE, SKIN, CLOTH } = Figure, SITS = ['rest', 'lean', 'sitclap', 'sitcheer'], STANDS = ['cheer', 'clap', 'wave', 'fist', 'hips', 'film', 'stand', 'point'], KINDS = 4;
+  const { NB, WIDE, SKIN, CLOTH, SHADES } = Figure, SITS = ['rest', 'lean', 'sitclap', 'sitcheer'], STANDS = ['cheer', 'clap', 'wave', 'fist', 'hips', 'film', 'stand', 'point'], KINDS = 4;
 
   const LIGHT = `vec3 sunC=mix(vec3(1.36,1.04,.70),dimS,wet)*sunK,skyC=mix(vec3(.30,.40,.60),dimA,wet); vec3 v=normalize(vRel); float nl=dot(N,SUN);
     vec3 c=al*(sunC*vS*(max(nl,0.)*1.25+vec3(.10,.035,.02)*smoothstep(-.35,.15,nl))+skyC*(.55+.45*N.y)*.95+vec3(.05,.045,.03)*max(-N.y,0.)); c+=al*sunC*vS*pow(1.-abs(dot(N,v)),3.)*max(dot(v,SUN),0.)*1.4;`;
-  const TINT = [[.50, .035, .03], [.03, .10, .38], [.72, .70, .66], [.035, .035, .04], [.62, .40, .04], [.03, .22, .10], [.60, .16, .03], [.16, .42, .62], [.30, .05, .22], [.33, .32, .31], [.70, .62, .46], [.05, .30, .32]];
   let shots /*: Texture[] | Null */ = null;   // the photographs of everyone, taken once and used on every circuit
   const CW = 1.4, CH = 2.8, COLS = 32, ROWS = 16, YAWS = 5, YSTEP = .70;
 
@@ -19,16 +18,18 @@
     const D = PeopleData; const CAP = low ? 16 : 34, NEAR = low ? 25 : 32, raw = Uint8Array.from(atob(D.geo), c => c.charCodeAt(0)).buffer, group = new THREE.Group(); scene.add(group);
 
     /* where everyone is: { x, y, z in three.js axes, a: the way they face, c: who, k: which of their poses } */
-    const L /*: Person[] */ = [], z0 = 0.2, put = (x, y, z, a, sit, shade) => L.push({ x, y: z, z: -y, a, c: 0, k: 0, sit, shade, t: floor(rnd() * TINT.length), ph: rnd() * 6.28, sp: .85 + rnd() * .3, s: .97 + rnd() * .06, w: 0, on: false, look: null, size: null, i: 0 });
+    const L /*: Person[] */ = [], z0 = 0.2, put = (x, y, z, a, sit, shade) => L.push({ x, y: z, z: -y, a, c: 0, k: 0, sit, shade, t: floor(rnd() * SHADES.m.length), ph: rnd() * 6.28, sp: .85 + rnd() * .3, s: .97 + rnd() * .06, w: 0, on: false, look: null, size: null, i: 0 });
     for (let r = 0; r < 9; r++) for (let x = -93.6; x < 53.6; x += .60 + rnd() * .16) { if (rnd() < .10) continue; const sit = rnd() < .52; put(x, 21.2 + r * 1.05 + (sit ? .10 : -.22 + rnd() * .1), z0 + 1.876 + r * .55, (rnd() - .5) * .4, sit, r > 5 ? .8 : 1); }
     const spot = (i, s, far) => { i = (i % T.N + T.N) % T.N; if (T.loops.some(q => i > q.a - 30 && i < q.b + 30)) return; const w = s > 0 ? T.wl[i] : T.wr[i], d = s * (w + far), x = T.x[i] - T.ty[i] * d, y = T.y[i] + T.tx[i] * d, zv = T.height(i, 0, s * (w + .4)), h = land(x, y); if (h.lake < 1.4) return; const f = clamp((far - 4) / 7, 0, 1), z = far < 4 ? zv : max(h.z, lerp(zv, h.z - .15, f)); for (const q of L) if (hypot(q.x - x, q.z + y) < .55) return; put(x, y, z - .01, atan2(T.ty[i] * s, T.tx[i] * s) + (rnd() - .5) * .5, false, .9); };
     for (const [f] of T.names) { const i = floor(f * T.N), out = T.sm[i] < 0 ? 1 : -1; for (let k = 0; k < 46; k++) spot(floor(i + (rnd() - .5) * 44), rnd() < .82 ? out : -out, .75 + rnd() ** 1.5 * 3.1); }
     for (let k = 0; k < 90; k++) spot(floor(rnd() * T.N), rnd() < .5 ? 1 : -1, .75 + rnd() * 2);
 
+    const shade = q => (D.people[q.c].sex === 'm' ? SHADES.m : SHADES.f)[q.t];
+
     /* each person has two standing and two seated acts */
     const NC = D.people.length, moves = {}; for (const k of [...SITS, ...STANDS]) moves[k] = Figure.act(k);
     const acts = D.people.map((c, i) => [STANDS[i * 3 % 8], STANDS[(i * 3 + 1 + (i / 3 | 0)) % 8], SITS[i % 4], SITS[(i + 2 + (i >> 2)) % 4]].map(k => moves[k]));
-    L.forEach(q => { do q.c = floor(rnd() * NC); while (q.sit && D.people[q.c].id === 'f4');   // a pencil skirt does not sit down well
+    L.forEach(q => { do q.c = floor(rnd() * NC); while (q.sit && D.people[q.c].skirt);   // a pencil skirt does not sit down well
       q.k = (q.sit ? 2 : 0) + (rnd() < .5 ? 1 : 0); q.w = acts[q.c][q.k].w * q.sp; });
 
     /* bodies */
@@ -64,7 +65,7 @@
       /* the stand is one batch, the trackside groups are split by place so that those behind the camera are skipped */
       const cells /*: Map<String, Person[]> */ = new Map(); L.forEach(q => { const k = q.z < -20 && q.z > -31 && abs(q.x + 20) < 75 ? `stand${floor(q.x / 38)}` : `${floor(q.x / 90)},${floor(q.z / 90)}`, there = cells.get(k); if (there) there.push(q); else cells.set(k, [q]); });
       const bg = new THREE.CircleGeometry(.42, 12); bg.rotateX(-PI / 2); const feet = L.filter(q => q.y > -99 && !(q.z < -20 && q.z > -31 && abs(q.x + 20) < 75)), blobs = new THREE.InstancedMesh(bg, new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: .34, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2, fog: false }), feet.length), M = new THREE.Matrix4(); feet.forEach((q, i) => blobs.setMatrixAt(i, M.makeTranslation(q.x, q.y + .03, q.z))); blobs.computeBoundingSphere(); group.add(blobs);
-      for (const Q of cells.values()) { const g = new THREE.InstancedBufferGeometry(), four = () => new Float32Array(Q.length * 4), ia = four(), ib = four(), ic = four(), id = four(), size = new THREE.InstancedBufferAttribute(ib, 4), box = new THREE.Box3(), v = new THREE.Vector3(); g.setAttribute('position', new THREE.Float32BufferAttribute([-.5, 0, 0, .5, 0, 0, .5, 1, 0, -.5, 1, 0], 3)); g.setIndex([0, 1, 2, 0, 2, 3]); Q.forEach((q, i) => { ia.set([q.x, q.y, q.z, q.a], i * 4); ib.set([cellOf(q.c, q.k, 0), q.ph, q.w, q.s], i * 4); id.set(TINT[q.t], i * 4); ic.set([q.shade, q.sit ? .3 : .55, ...span[q.c * KINDS + q.k]], i * 4); box.expandByPoint(v.set(q.x, q.y + 1, q.z)); q.size = size; q.i = i; }); g.setAttribute('ia', new THREE.InstancedBufferAttribute(ia, 4)); size.setUsage(THREE.DynamicDrawUsage); g.setAttribute('ib', size); g.setAttribute('ic', new THREE.InstancedBufferAttribute(ic, 4)); g.setAttribute('id', new THREE.InstancedBufferAttribute(id, 4)); g.instanceCount = Q.length; const ball = box.getBoundingSphere(new THREE.Sphere()); ball.radius += 2; g.boundingSphere = ball; const m = new THREE.Mesh(g, mat); group.add(m); }
+      for (const Q of cells.values()) { const g = new THREE.InstancedBufferGeometry(), four = () => new Float32Array(Q.length * 4), ia = four(), ib = four(), ic = four(), id = four(), size = new THREE.InstancedBufferAttribute(ib, 4), box = new THREE.Box3(), v = new THREE.Vector3(); g.setAttribute('position', new THREE.Float32BufferAttribute([-.5, 0, 0, .5, 0, 0, .5, 1, 0, -.5, 1, 0], 3)); g.setIndex([0, 1, 2, 0, 2, 3]); Q.forEach((q, i) => { ia.set([q.x, q.y, q.z, q.a], i * 4); ib.set([cellOf(q.c, q.k, 0), q.ph, q.w, q.s], i * 4); id.set(shade(q), i * 4); ic.set([q.shade, q.sit ? .3 : .55, ...span[q.c * KINDS + q.k]], i * 4); box.expandByPoint(v.set(q.x, q.y + 1, q.z)); q.size = size; q.i = i; }); g.setAttribute('ia', new THREE.InstancedBufferAttribute(ia, 4)); size.setUsage(THREE.DynamicDrawUsage); g.setAttribute('ib', size); g.setAttribute('ic', new THREE.InstancedBufferAttribute(ic, 4)); g.setAttribute('id', new THREE.InstancedBufferAttribute(id, 4)); g.instanceCount = Q.length; const ball = box.getBoundingSphere(new THREE.Sphere()); ball.radius += 2; g.boundingSphere = ball; const m = new THREE.Mesh(g, mat); group.add(m); }
       ready = true;
     }
 
@@ -75,7 +76,7 @@
       if (clock > .12) { clock = 0; const R = out.near, S /*: { d: Number, q: Person }[] */ = []; for (const q of L) { const x = q.x - c.x, z = q.z - c.z, d = hypot(x, z, q.y + 1 - c.y); if (d < R && x * fwd.x + z * fwd.z > -2) S.push({ d: d - (q.on ? 1.5 : 0), q }); } S.sort((a, b) => a.d - b.d); const next = new Set(S.slice(0, out.cap).map(s => s.q)); for (const q of live) if (!next.has(q)) { q.on = false; show(q, true); } for (const q of next) if (!q.on) { q.on = true; show(q, false); } live = [...next]; }
       const n = new Array(NC).fill(0); live.forEach((q, i) => {
         const turnTo = clamp(wrapA(atan2(carV.x - q.x, carV.z - q.z) - q.a), -1.2, 1.2), body = q.a + turnTo * (q.sit ? .3 : .55), look = [clamp(wrapA(atan2(carV.x - q.x, carV.z - q.z) - body), -1.1, 1.1), clamp(atan2(q.y + 1.5 - carV.y - .6, hypot(carV.x - q.x, carV.z - q.z)), -.2, .5)], { at, slot, sh, fig } = bodies[q.c], k = n[q.c], w = sin(t * q.w + q.ph);
-        n[q.c]++; const was = q.look ?? look[0], now = was + (look[0] - was) * min(1, dt * 7); q.look = now; Figure.rig(fig, acts[q.c][q.k], .5 + .5 * w, [now, look[1]], BD, i * NB * 8); at.setXYZW(k, q.x, q.y, q.z, body); slot.setX(k, i); const [r, g, b] = TINT[q.t]; sh.setXYZW(k, r, g, b, q.shade);
+        n[q.c]++; const was = q.look ?? look[0], now = was + (look[0] - was) * min(1, dt * 7); q.look = now; Figure.rig(fig, acts[q.c][q.k], .5 + .5 * w, [now, look[1]], BD, i * NB * 8); at.setXYZW(k, q.x, q.y, q.z, body); slot.setX(k, i); const [r, g, b] = shade(q); sh.setXYZW(k, r, g, b, q.shade);
       });
       if (live.length) bones.needsUpdate = true; bodies.forEach(({ m, g, at, slot, sh }, i) => { m.visible = n[i] > 0; g.instanceCount = n[i]; if (n[i]) at.needsUpdate = slot.needsUpdate = sh.needsUpdate = true; });
     }};
