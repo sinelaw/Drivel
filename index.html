@@ -72,7 +72,7 @@ addEventListener('beforeinstallprompt', e => { if (/Android/.test(navigator.user
   js/people.js 16816 7053
   js/cardata.js 2785476 1404838
   js/trim.js 31202 11111
-  js/interior.js 126849 42491
+  js/interior.js 127427 42681
   js/carmodel.js 46675 16788
   js/showroom.js 6882 2961
   js/engine.js 23993 9326
@@ -82,15 +82,16 @@ addEventListener('beforeinstallprompt', e => { if (/Android/.test(navigator.user
   js/cabin.js 3951 1885
   js/rain.js 9987 4243
   js/crack.js 4248 1807
-  js/audio.js 16242 5820
+  js/radio.js 14485 5916
+  js/audio.js 16404 5880
   js/dial.js 7903 2870
   js/field.js 5299 2492
   js/atlas.js 12591 4985
   js/pointer.js 5033 2350
-  js/icons.js 3585 1719
-  js/menu.js 9878 3979
+  js/icons.js 3823 1800
+  js/menu.js 9994 4013
   js/install.js 1953 1019
-  js/main.js 91717 31841
+  js/main.js 93789 32568
 </script>
 <script>
 /* Fetches the game's files, shows how much has really arrived, and picks up where it stopped when the connection drops. */
@@ -140,7 +141,7 @@ addEventListener('beforeinstallprompt', e => { if (/Android/.test(navigator.user
   }).catch(e => { clearInterval(beat); $('lsize').textContent = 'The game could not load'; $('lnote').textContent = e.message; $('lagain').hidden = false; });
 })();
 </script>
-<p id="version" data-id="7a68c08">31 Dec 2026, 7a68c08</p>
+<p id="version" data-id="8c1b560">1 Jan 2027, 8c1b560</p>
 <script>
 /* Asks the server which version is the newest, at the start, every ten minutes and whenever the player comes back to the page: a browser can go on with an old page for a while. If there is a newer one, the menu offers it: the installed game has no reload button of its own */
 (() => {
@@ -162,6 +163,7 @@ addEventListener('beforeinstallprompt', e => { if (/Android/.test(navigator.user
   <div id="laps" class="figures"><b id="now">0:00.000</b><span id="delta"></span><p><span id="klast">Last</span> <i id="last">–</i></p><p><span id="kbest">Best</span> <i id="best">–</i></p></div>
   <canvas id="map" width="280" height="280" role="button" aria-label="Map. Opens the large map" title="Large map"></canvas>
   <div id="tools" class="strip"><button id="bcam" data-icon="camera"><span>Camera</span></button><button id="bback" data-icon="rewind" hidden><span>Rewind</span></button><button id="breset" data-icon="reset"><span>Reset</span></button><button id="bpause" data-icon="pause"><span>Pause</span></button></div>
+  <div id="radio" class="strip"><button id="bradio" data-icon="radio" aria-pressed="false"><span>Radio</span><em aria-hidden="true"><i></i><i></i><i></i></em></button><button id="bnext" data-icon="next" hidden><span>Next song</span></button></div><p id="song" class="figures" role="status"></p>
   <canvas id="gmeter" width="288" height="176" aria-label="G-force monitor"></canvas>
   <canvas id="tele" width="440" height="400" aria-label="Tyre and grip telemetry"></canvas>
   <div id="dash"><canvas id="dial" width="480" height="480"></canvas><canvas id="tach" width="400" height="48"></canvas><div id="nums" class="figures"><b id="gear">1</b><b id="speed">0</b><span id="unit">km/h</span></div><div id="lamps" class="tell"><i id="labs">ABS</i><i id="ltc">TC</i><i id="lesc">ESC</i><i id="lauto">Autopilot</i><i id="leasy" hidden>Easy</i></div></div>
@@ -217,10 +219,12 @@ addEventListener('beforeinstallprompt', e => { if (/Android/.test(navigator.user
     <label class="switch">Stability control<input type="checkbox" id="oesc" checked></label>
     <label class="switch">Suggested line<input type="checkbox" id="oline"></label>
     <label class="switch">Sound<input type="checkbox" id="osound" checked></label>
+    <label class="switch">Radio through car speakers<input type="checkbox" id="ospeaker" checked></label>
     <label class="switch">Miles per hour<input type="checkbox" id="omph"></label>
     <label class="switch">Driver blackout<input type="checkbox" id="oblack" checked></label>
     <label class="switch">Glare, mist and grass<input type="checkbox" id="ofx" checked></label>
     <label class="switch">Motion blur<input type="checkbox" id="oblur" checked></label>
+    <label class="slide" for="ovolume">Radio volume<output id="ovolumev"></output><input type="range" id="ovolume" min="0" max="100"></label>
   </fieldset>
   <fieldset id="gfx" data-in="setup"><legend>Graphics</legend>
     <label class="plate"><input type="radio" name="gfx" id="gfx-auto" value="auto"><b>Auto</b></label><label class="plate"><input type="radio" name="gfx" id="gfx-high" value="high"><b>High</b></label><label class="plate"><input type="radio" name="gfx" id="gfx-medium" value="medium"><b>Medium</b></label><label class="plate"><input type="radio" name="gfx" id="gfx-low" value="low"><b>Low</b></label>
@@ -236,8 +240,8 @@ addEventListener('beforeinstallprompt', e => { if (/Android/.test(navigator.user
   </details>
   <div id="go"><button id="drive" class="start" disabled>Preparing the track</button><button id="watch" class="quiet" disabled>Watch a lap</button><button id="rnew" class="quiet" hidden>Restart</button><button id="rleave" class="quiet" hidden>Leave race</button></div>
   <details id="keys" data-in="setup"><summary>Controls</summary>
-    <dl id="ktouch"><dt>Left pad</dt><dd>Put your thumb down and slide it to steer</dd><dt>Right slider</dt><dd>Up for gas, down for brake, middle to coast. Farther presses harder. Copper means the tyres are at their limit</dd><dt>Reverse</dt><dd>Hold the slider down when stopped, then up to drive off forwards</dd><dt>Handbrake</dt><dd>Hold to lock the rear wheels</dd><dt data-icon="camera">Camera</dt><dd>Chase, driver, bonnet, trackside</dd><dt data-icon="reset">Reset</dt><dd>Back to the road</dd><dt data-icon="rewind">Rewind</dt><dd>In a race, turns back time by 2 seconds. Hold it to go farther</dd><dt data-icon="pause">Pause</dt><dd>The back button does it too</dd><dt>+ and −</dt><dd>Shift, when automatic gears are off</dd><dt>Tap the map</dt><dd>A large map. Tap a place on it for directions or to be dropped there</dd><dt>Tap the view</dt><dd>What is there, and directions to it</dd><dt>Launch control</dt><dd>At a stop, hold gas and brake with two fingers, then let go of the brake</dd><dt>Pace</dt><dd>While the autopilot drives, slide it up or down to choose how hard. In the red it is faster than the bends allow, and at the very top it crashes a lot</dd></dl>
-    <dl id="kkeys"><dt>W A S D or arrows</dt><dd>Drive. Tap to steer a little, hold to turn hard. Hold brake when stopped to reverse</dd><dt>Space</dt><dd>Handbrake</dd><dt>Q, E</dt><dd>Shift down, up (manual gears)</dd><dt>Click on the view</dt><dd>What is there, and directions to it</dd><dt>M, or click on the map</dt><dd>A large map. Click a place on it for directions or to be dropped there</dd><dt>C</dt><dd>Camera: chase, driver, bonnet, trackside</dd><dt>T</dt><dd>Tyre telemetry</dd><dt>L</dt><dd>Suggested line</dd><dt>O</dt><dd>Autopilot</dd><dt>Comma, full stop</dt><dd>Autopilot slower, faster. The red part is too fast for the bends</dd><dt>R</dt><dd>Reset: back to the road</dd><dt>Backspace</dt><dd>In a race, turns back time by 2 seconds. Hold it to go farther</dd><dt>P or Esc</dt><dd>Pause. From there you can also leave a race</dd><dt>Brake + throttle at a stop</dt><dd>Launch control: release the brake to go</dd><dt>Gamepad</dt><dd>Left stick, triggers, bumpers to shift, left face button to rewind a race</dd></dl>
+    <dl id="ktouch"><dt>Left pad</dt><dd>Put your thumb down and slide it to steer</dd><dt>Right slider</dt><dd>Up for gas, down for brake, middle to coast. Farther presses harder. Copper means the tyres are at their limit</dd><dt>Reverse</dt><dd>Hold the slider down when stopped, then up to drive off forwards</dd><dt>Handbrake</dt><dd>Hold to lock the rear wheels</dd><dt data-icon="camera">Camera</dt><dd>Chase, driver, bonnet, trackside</dd><dt data-icon="radio">Radio</dt><dd>Jazz on or off. The arrow beside it skips to the next song</dd><dt data-icon="reset">Reset</dt><dd>Back to the road</dd><dt data-icon="rewind">Rewind</dt><dd>In a race, turns back time by 2 seconds. Hold it to go farther</dd><dt data-icon="pause">Pause</dt><dd>The back button does it too</dd><dt>+ and −</dt><dd>Shift, when automatic gears are off</dd><dt>Tap the map</dt><dd>A large map. Tap a place on it for directions or to be dropped there</dd><dt>Tap the view</dt><dd>What is there, and directions to it</dd><dt>Launch control</dt><dd>At a stop, hold gas and brake with two fingers, then let go of the brake</dd><dt>Pace</dt><dd>While the autopilot drives, slide it up or down to choose how hard. In the red it is faster than the bends allow, and at the very top it crashes a lot</dd></dl>
+    <dl id="kkeys"><dt>W A S D or arrows</dt><dd>Drive. Tap to steer a little, hold to turn hard. Hold brake when stopped to reverse</dd><dt>Space</dt><dd>Handbrake</dd><dt>Q, E</dt><dd>Shift down, up (manual gears)</dd><dt>Click on the view</dt><dd>What is there, and directions to it</dd><dt>M, or click on the map</dt><dd>A large map. Click a place on it for directions or to be dropped there</dd><dt>B, N</dt><dd>Car radio on or off, next song</dd><dt>C</dt><dd>Camera: chase, driver, bonnet, trackside</dd><dt>T</dt><dd>Tyre telemetry</dd><dt>L</dt><dd>Suggested line</dd><dt>O</dt><dd>Autopilot</dd><dt>Comma, full stop</dt><dd>Autopilot slower, faster. The red part is too fast for the bends</dd><dt>R</dt><dd>Reset: back to the road</dd><dt>Backspace</dt><dd>In a race, turns back time by 2 seconds. Hold it to go farther</dd><dt>P or Esc</dt><dd>Pause. From there you can also leave a race</dd><dt>Brake + throttle at a stop</dt><dd>Launch control: release the brake to go</dd><dt>Gamepad</dt><dd>Left stick, triggers, bumpers to shift, left face button to rewind a race</dd></dl>
   </details>
 </main>
 <aside id="install" class="card" aria-labelledby="ititle" hidden><img src="app/icon-192.png" alt="" width="52" height="52"><p><b id="ititle">Play full screen</b>Tap <span data-icon="share">Share</span>, in the toolbar or under •••, then <span data-icon="add">Add to Home Screen</span></p><button id="ino" data-icon="close" aria-label="Not now"></button></aside>

@@ -44,6 +44,8 @@ jobs:
         run: node test/touch.js
       - name: Icons, and the words that go with them
         run: node test/icons.js
+      - name: The car radio
+        run: node test/radio.js quick
       - name: Offers phones to install the game
         run: node test/install.js
       - name: Offers a new version in the menu
