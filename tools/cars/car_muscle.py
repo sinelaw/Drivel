@@ -1,7 +1,7 @@
 """Hardtop muscle coupe of about 1970: long bonnet, short tail, hips over the rear wheels. One lamp a side at the ends of a wide grille, and two thin bars of light a side behind."""
 from looks import *
 class Body(Car):
-    id = 'mus'; L = 5.009; over = .950; wb = 2.845; RF = .388; RR = .378; HF = HR = .345; TOP = 1.36; belt = .95; floor = .19; r_ts = .042; r_f = .035; r_r = .040; r_c = .026; r_cw = .034; r_j = .018; tris = 9000; under = False
+    id = 'muscle'; L = 5.009; over = .950; wb = 2.845; RF = .388; RR = .378; HF = HR = .345; TOP = 1.36; belt = .95; floor = .19; r_ts = .042; r_f = .035; r_r = .040; r_c = .026; r_cw = .034; r_j = .018; tris = 9000; under = False
     frontbox = [0, .20, 0, 1.2, .30, .822]; rearbox = [4.88, 5.2, 0, 1.2, .30, .86]; view = dict(top=2.24, base=1.66, roof=1.325, deck=.985, wr=.64, dash=1.005); plate = [5.0, .375, 0]
     def setup(s):
         s.pl = cv((0, .880), (.10, .908), (.45, .935), (.95, .948), (1.6, .930), (2.4, .915), (3.0, .922), (3.75, .955), (4.4, .935), (4.85, .900), (5.009, .880)); s.sec = cv((.22, .095), (.30, .058), (.42, .024), (.56, .006), (.70, 0), (.80, .006), (.86, .022), (.92, .055), (1.0, .120))

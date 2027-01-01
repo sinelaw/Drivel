@@ -43,7 +43,7 @@
   const CARS = [
     {
       /* A small open car of the early sixties. stop100 and skid are estimates. */
-      id: 'mx5', name: 'Roadster', era: 1960, layout: 'RWD', engineName: '1.8 L four',
+      id: 'roadster', name: 'Roadster', era: 1960, layout: 'RWD', engineName: '1.8 L four',
       blurb: 'Light, simple and honest, on thin tyres. It slides early and gently, so it is a good one to learn on.',
       mass: 940 + 80, front: 0.53,
       wheelbase: 2.309, trackF: 1.496, trackR: 1.503,
@@ -70,7 +70,7 @@
     },
     {
       /* A light hatchback of the early eighties. The body is drawn about an eighth larger than such cars were. So that it goes as they did, the final drive (3.65) is raised by as much as the wheels are larger, and yawIndex is lowered until the car is as quick to turn as one of the usual size. Some of stop100 and skid are estimates. */
-      id: 'ctr', name: 'Hot hatch', era: 1980, layout: 'FWD', engineName: '1.8 L four',
+      id: 'hatch', name: 'Hot hatch', era: 1980, layout: 'FWD', engineName: '1.8 L four',
       blurb: 'Hardly heavier than the roadster, and eager. The front wheels pull and steer, so it runs wide if you rush it, and tucks its nose in when you lift off.',
       mass: 840 + 80, front: 0.62,                                   // (S) 840 kg
       wheelbase: 2.736, trackF: 1.626, trackR: 1.613, cg: 0.52, len: 4.595, wid: 1.890, hgt: 1.407,
@@ -95,7 +95,7 @@
     },
     {
       /* A short car of the seventies with its engine behind the seats. The body is drawn about an eighth larger than such cars were. As for the hot hatch, the final drive (3.824) is raised by as much as the rear wheels are larger, and yawIndex is lowered to give it a short car's quickness. stop100 and skid are estimates. */
-      id: 'gt3', name: 'Rally car', era: 1970, layout: 'RWD', engineName: '2.4 L V6',
+      id: 'rally', name: 'Rally car', era: 1970, layout: 'RWD', engineName: '2.4 L V6',
       blurb: 'A light wedge with its V6 in the middle, just behind the seats. It turns the moment you ask and spins if you lift off in a bend. Be quick with the wheel.',
       mass: 980 + 80, front: 0.39,                                   // (S) 980 kg
       wheelbase: 2.457, trackF: 1.601, trackR: 1.630, cg: 0.45, len: 4.570, wid: 1.852, hgt: 1.279,
@@ -119,7 +119,7 @@
       look: { hood: 0.40, cabin: 'fastback', colour: 0xe6e3da }
     },
     {
-      id: 'gtr', name: 'Grand tourer', era: 2000, layout: 'AWD', engineName: '3.8 L V6',
+      id: 'tourer', name: 'Grand tourer', era: 2000, layout: 'AWD', engineName: '3.8 L V6',
       blurb: 'Heavy and very fast. All four wheels pull it out of corners, once its two turbos are up to speed.',
       mass: 1760 + 80, front: 0.54,                                  // (S)
       wheelbase: 2.780, trackF: 1.590, trackR: 1.600, cg: 0.49, len: 4.710, wid: 1.895, hgt: 1.370, // (S)
@@ -143,7 +143,7 @@
       look: { hood: 0.56, cabin: 'coupe', colour: 0x5c1220 }
     },
     {
-      id: 'sup', name: 'Supercar', era: 2010, layout: 'RWD', engineName: '6.5 L V12',
+      id: 'supercar', name: 'Supercar', era: 2010, layout: 'RWD', engineName: '6.5 L V12',
       blurb: 'Mid-engined and brutally quick. The weight sits between the axles, so it turns fast and can let go fast.',
       mass: 1419 + 80, front: 0.42,                                  // (S) 1,419 kg DIN; the split is an estimate
       wheelbase: 2.670, trackF: 1.674, trackR: 1.629, cg: 0.42, len: 4.543, wid: 1.930, hgt: 1.196, // (S)
@@ -168,7 +168,7 @@
     },
     {
       /* A light coupe of the nineties; the engine (a 5.3 L cross-plane V8, a common swap), tyres, steering and suspension are typical club drift parts, so there are no published figures to match. */
-      id: 'drf', name: 'Drift coupe', era: 1990, layout: 'RWD', engineName: '5.3 L V8', tuned: true, selfSteer: true, aids: { tc: false, esc: false },
+      id: 'coupe', name: 'Drift coupe', era: 1990, layout: 'RWD', engineName: '5.3 L V8', tuned: true, selfSteer: true, aids: { tc: false, esc: false },
       blurb: 'Set up to slide: a 400 hp V8, a locking diff, extra steering lock and rear tyres that let go gently.',
       mass: 1240 + 80, front: 0.55,
       wheelbase: 2.525, trackF: 1.560, trackR: 1.540, cg: 0.46, len: 4.445, wid: 1.800, hgt: 1.265,  // (S) wheelbase and length
@@ -193,7 +193,7 @@
     },
     {
       /* Published figures for such cars vary a lot between period tests. Power and torque are what the engine gives as fitted, not the gross figures of the advertisements; stop100 is worked out from a test that braked from 80 mph. */
-      id: 'mus', name: 'Muscle car', era: 1970, layout: 'RWD', engineName: '7.4 L V8',
+      id: 'muscle', name: 'Muscle car', era: 1970, layout: 'RWD', engineName: '7.4 L V8',
       blurb: 'A huge V8 that stumbles and rumbles at idle and pulls from nothing. Fast in a straight line, soft and heavy everywhere else, so brake early.',
       mass: 1769 + 80, front: 0.57,                                  // (S) about 3,900 lb, 57/43
       wheelbase: 2.845, trackF: 1.524, trackR: 1.519, cg: 0.54, len: 5.009, wid: 1.915, hgt: 1.336, // (S)
@@ -221,7 +221,7 @@
     },
     {
       /* A tiny car of the sixties with a tuned twin behind the seats. Nobody seems to have published the acceleration of such cars, so stop100 and skid are estimates. */
-      id: 'cin', name: 'City car', era: 1960, layout: 'RWD', engineName: '0.7 L twin',
+      id: 'city', name: 'City car', era: 1960, layout: 'RWD', engineName: '0.7 L twin',
       blurb: 'Two cylinders, 38 hp and less than half a tonne. Keep your foot down and do not lose speed in the bends, because it takes an age to come back.',
       mass: 470 + 80, front: 0.44,                                   // (S) 470 kg
       wheelbase: 1.840, trackF: 1.121, trackR: 1.135, cg: 0.48, len: 2.970, wid: 1.320, hgt: 1.325, // (S)

@@ -1,7 +1,7 @@
 /* How well the autopilot drifts. node test/autodrift.js [laps] [-v] */
 const { Car } = require('../js/physics.js'), CARS = require('../js/cars.js'), { build, Driver } = require('../js/track.js'), { slide, SET } = require('../js/drifter.js'), T = build('drift');
 function run(set, laps = 2, o = {}) {
-  const c = new Car(CARS.find(c => c.id === 'drf'), T.ground); c.grip = T.def.grip * (o.grip || 1); c.aids.tc = c.aids.esc = false; T.place(c, o.at ?? T.length - 14, 0); for (let i = 0; i < 400; i++) c.step(.001); const d = new Driver(T, c, .92), D = slide(d, set || {}); d.find(false);
+  const c = new Car(CARS.find(c => c.id === 'coupe'), T.ground); c.grip = T.def.grip * (o.grip || 1); c.aids.tc = c.aids.esc = false; T.place(c, o.at ?? T.length - 14, 0); for (let i = 0; i < 400; i++) c.step(.001); const d = new Driver(T, c, .92), D = slide(d, set || {}); d.find(false);
   const L = {}, r = { t: 0, slide: 0, deg: 0, v: 0, off: 0, hit: 0, spin: 0, jerk: 0, laps: [], gap: 0, hb: 0, max: 0, seg: [] }; let prev = o.at ?? T.length - 14, st = 0, start = null, gap = 0, bad = 0, wild = 0, ps = 0;
   for (let i = 0; i < laps * 130000 && r.laps.length < laps; i++) {
     if (i % 5 === 0) { d.drive(.005); r.jerk += Math.abs(c.in.steer - ps); ps = c.in.steer; } c.step(.001); if (i % 2 === 0) { const h = T.walls(c); if (h > .5) r.hit = Math.max(r.hit, h); }

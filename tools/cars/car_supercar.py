@@ -1,7 +1,7 @@
 """Mid-engined supercar of the twenty-tens: two separate mouths, slit lamps, a slatted box intake ahead of each rear wheel and one line of light across the tail."""
 from looks import *
 class Body(Car):
-    id = 'sup'; L = 4.543; over = 1.055; wb = 2.67; RF = .366; RR = .386; HF = .327; HR = .3455; TOP = 1.23; r_ts = .045; r_f = .035; r_r = .022; r_c = .040; r_cw = .050; r_j = .016; floor = .13; belt = .85; cut = .73; tris = 12000
+    id = 'supercar'; L = 4.543; over = 1.055; wb = 2.67; RF = .366; RR = .386; HF = .327; HR = .3455; TOP = 1.23; r_ts = .045; r_f = .035; r_r = .022; r_c = .040; r_cw = .050; r_j = .016; floor = .13; belt = .85; cut = .73; tris = 12000
     frontbox = [0, 1.02, .50, 1.2, .42, .80]; rearbox = [4.16, 5, .30, 1.2, .60, .845]; view = dict(top=2.14, base=1.20, roof=1.19, deck=.80, wr=.55); plate = [4.535, .520, .03]
     def setup(s):
         s.pl = cv((0, .68), (.15, .81), (.5, .905), (1.05, .960), (1.8, .905), (2.6, .930), (3.6, .968), (4.1, .948), (4.543, .85)); s.sec = cv((.11, .10), (.20, .05), (.35, .012), (.50, 0), (.64, .004), (.74, .018), (.82, .050), (.90, .110), (1.0, .20))

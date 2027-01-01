@@ -1,7 +1,7 @@
 """Nineties coupe in drift dress: a closed nose over one wide intake, flat lamps, and a bar of light a side behind."""
 from looks import *
 class Body(Car):
-    id = 'drf'; L = 4.445; over = .905; wb = 2.525; RF = RR = .366; HF = HR = .316; TOP = 1.30; r_ts = .035; r_f = .032; r_r = .022; r_c = .035; r_cw = .045; r_j = .014; floor = .13; belt = .92; tris = 12000
+    id = 'coupe'; L = 4.445; over = .905; wb = 2.525; RF = RR = .366; HF = HR = .316; TOP = 1.30; r_ts = .035; r_f = .032; r_r = .022; r_c = .035; r_cw = .045; r_j = .014; floor = .13; belt = .92; tris = 12000
     frontbox = [0, .80, .34, 1.2, .52, .74]; rearbox = [4.05, 5, .36, 1.2, .66, .90]; view = dict(top=2.30, base=1.50, roof=1.26, deck=.895, wr=.59); plate = [4.435, .570, 0]
     def setup(s):
         s.pl = cv((0, .72), (.12, .800), (.4, .865), (.9, .895), (1.8, .866), (2.7, .872), (3.43, .898), (4.0, .876), (4.445, .79)); s.sec = cv((.12, .02), (.22, .0), (.32, .012), (.55, 0), (.66, .006), (.78, .030), (.88, .07), (.98, .13))
