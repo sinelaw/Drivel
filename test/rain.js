@@ -7,7 +7,7 @@ const play = (name, o, rain, w) => { const m = new Rain({ loud: 1, ...o }, sr), 
   const d = a.subarray(sr / 2), L = rms(d), hop = d.map((x, i) => i ? x - d[i - 1] : 0), pitch = rms(hop) / L * sr / 2 / Math.PI; console.log(`${name}: ${(dB(L) + 94).toFixed(0)} dB, pitch about ${pitch.toFixed(0)} Hz, peaks ${dB(top(d) / L).toFixed(0)} dB over it, ${cpu.toFixed(1)}% of one core`); return { L: dB(L) + 94, pitch, d }; };
 const g = [1, 12, 28].map(R => play(`ground-${R}mm`, { shell: null }, R, .5)), shell = (k, v, R = 28) => play(`${k}-${R}mm-${v}ms`, { shell: Cabin.sheets(id(k).cabin) }, R, v);
 check(g[1].L > g[0].L + 5 && g[2].L > g[1].L + 3, 'harder rain is louder'); check(g[2].L > 55 && g[2].L < 75, 'a cloudburst on the road is as loud as a busy street, not more'); check(g[2].pitch < 4500, 'and patters rather than hisses');
-const steel = shell('ctr', 0), fast = shell('ctr', 30), bare = shell('drf', 0), canvas = shell('cin', 0), open = shell('mx5', 0); shell('gt3', 0);
+const steel = shell('hatch', 0), fast = shell('hatch', 30), bare = shell('coupe', 0), canvas = shell('city', 0), open = shell('roadster', 0); shell('rally', 0);
 check(fast.L > steel.L + 6, 'the windscreen is hit harder at speed'); check(bare.L > steel.L + 3 && canvas.L > steel.L + 3, 'a bare roof and a canvas one are louder than a lined one'); check(open.L < canvas.L, 'no roof, no drumming');
 check(play('dry', { shell: null }, 0, 1).d.every(x => x === 0), 'silent when dry');
 /* The shell: what each filter really does at a pitch, against what the panels ask for */
@@ -16,5 +16,5 @@ for (const c of CARS) for (const k of Cabin.KINDS) { const h = Cabin.filter(c.ca
 check(off < 1, `the filters follow the panels to within ${off.toFixed(2)} dB`);
 const say = (c, k) => [125, 500, 2000, 8000].map(f => dB(Cabin.curve(c.cabin, k, f)).toFixed(0)).join('/'); for (const c of CARS) console.log(`${c.id}: at 125/500/2000/8000 Hz engine ${say(c, 'engine')} dB, thunder ${say(c, 'far')} dB`);
 const lose = (k, f, kind = 'far') => -dB(Cabin.curve(id(k).cabin, kind, f)); for (const c of CARS.filter(c => c.cabin.gap < .1)) check(lose(c.id, 2000) > lose(c.id, 125) + 12 && lose(c.id, 125) < 12, c.id, 'lets the rumble in and keeps the treble out');
-check(lose('mx5', 2000) < 6, 'the open roadster keeps hardly anything out'); check(lose('ctr', 4000) > lose('cin', 4000) + 6 && lose('ctr', 1000, 'engine') > lose('drf', 1000, 'engine') + 4, 'a well sealed and lined car is quieter than an old or a stripped one');
+check(lose('roadster', 2000) < 6, 'the open roadster keeps hardly anything out'); check(lose('hatch', 4000) > lose('city', 4000) + 6 && lose('hatch', 1000, 'engine') > lose('coupe', 1000, 'engine') + 4, 'a well sealed and lined car is quieter than an old or a stripped one');
 process.exit(bad ? 1 : 0);

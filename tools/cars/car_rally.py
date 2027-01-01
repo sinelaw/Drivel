@@ -1,7 +1,7 @@
 """Mid-engined rally wedge of the seventies, with two broad lamps on its nose and a bar of light across its tail."""
 from looks import *
 class Body(Car):
-    id = 'gt3'; L = 4.16; over = .875; wb = 2.457; RF = .392; RR = .412; HF = .343; HR = .361; TOP = 1.25; r_ts = .030; r_f = .032; r_r = .018; r_c = .028; r_cw = .032; r_j = .012; floor = .165; belt = .88; cut = .74; tris = 12000
+    id = 'rally'; L = 4.16; over = .875; wb = 2.457; RF = .392; RR = .412; HF = .343; HR = .361; TOP = 1.25; r_ts = .030; r_f = .032; r_r = .018; r_c = .028; r_cw = .032; r_j = .012; floor = .165; belt = .88; cut = .74; tris = 12000
     frontbox = None; view = dict(top=1.90, base=1.28, roof=1.22, deck=.855, wr=.59); plate = [4.10, .535, -.16]
     def setup(s):
         s.pl = cv((0, .60), (.10, .72), (.35, .82), (.9, .868), (1.6, .872), (2.3, .885), (3.3, .905), (3.9, .895), (4.16, .87)); s.sec = cv((.14, .07), (.3, .03), (.52, .008), (.60, 0), (.72, .022), (.85, .06), (1.0, .12))

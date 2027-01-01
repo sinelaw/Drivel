@@ -1,7 +1,7 @@
 """Long-bonnet grand tourer with a low dark mouth, small almond lamps and a slim bar of light a side behind."""
 from looks import *
 class Body(Car):
-    id = 'gtr'; L = 4.71; over = .907; wb = 2.78; RF = .398; RR = .400; HF = .356; HR = .354; TOP = 1.30; belt = .91; r_ts = .050; r_f = .050; r_r = .026; r_c = .045; r_cw = .055; r_j = .016; tris = 12000
+    id = 'tourer'; L = 4.71; over = .907; wb = 2.78; RF = .398; RR = .400; HF = .356; HR = .354; TOP = 1.30; belt = .91; r_ts = .050; r_f = .050; r_r = .026; r_c = .045; r_cw = .055; r_j = .016; tris = 12000
     frontbox = [0, .98, .44, 1.2, .52, .84]; rearbox = [4.20, 5, .40, 1.2, .66, .92];
     def setup(s):
         s.pl = cv((0, .70), (.15, .80), (.4, .880), (.9, .937), (1.5, .918), (2.1, .893), (2.9, .905), (3.7, .950), (4.2, .918), (4.71, .80)); s.sec = cv((.12, .07), (.22, .035), (.40, .012), (.55, 0), (.68, .004), (.78, .016), (.86, .050), (.93, .100), (1.0, .17))

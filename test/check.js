@@ -15,7 +15,7 @@ for (const t of ['forest', 'stunt', 'drift']) if (!part || part === t) {
   for (const c of CARS) { const rows = s.split('\n').filter(l => l.startsWith(c.id + ' grip')); ok(`${c.id} laps the ${t} track cleanly`, rows.length > 0 && rows.every(l => /laps [\d.]+ [\d.]+ vmax/.test(l) && num(l, /offroad s ([\d.]+)/) <= 2 && num(l, /wall hit ([\d.]+)/) <= .5), rows.map(l => l.slice(4, 60)).join(' | ')); }
   if (t === 'stunt') ok('no car leaves a loop or the corkscrew at racing speed', (s.match(/loop\d: in at/g) || []).length === CARS.length * 4 && !s.includes('LEFT THE ROAD'));
 }
-if (!part || part === 'endless') { const s = run('tour.js', 'mx5', '10'); ok('10 km of endless road without leaving it', num(s, /off the road ([\d.]+)/) <= 1 && num(s, /stopped ([\d.]+)/) <= 5 && num(s, /hardest wall ([\d.]+)/) <= 1, s.slice(0, 80)); }
+if (!part || part === 'endless') { const s = run('tour.js', 'roadster', '10'); ok('10 km of endless road without leaving it', num(s, /off the road ([\d.]+)/) <= 1 && num(s, /stopped ([\d.]+)/) <= 5 && num(s, /hardest wall ([\d.]+)/) <= 1, s.slice(0, 80)); }
 if (!part || part === 'pace') { const s = run('pace.js'); ok('the pace slider, on every kind of track', s.includes('all passed'), s.split('\n').filter(l => l.startsWith('FAIL')).join('; ')); }
 if (!part || part === 'smooth') { const s = run('smooth.js'); ok('the automatic graphics level', s.includes('all passed'), s.split('\n').filter(l => l.startsWith('FAIL')).join('; ')); }
 if (!part || part === 'keys') { const s = run('keys.js'); ok('steering with keys', s.includes('all passed'), s.split('\n').filter(l => l.startsWith('FAIL')).join('; ')); }
@@ -38,7 +38,7 @@ if (!part || part === 'airdrop') { const s = run('airdrop.js'); ok('airdropped c
 if (!part || part === 'thumb') { const s = run('thumb.js'); ok('a thumb steers gently with the extra grip', s.includes('all passed'), s.split('\n').filter(l => l.startsWith('FAIL')).join('; ')); }
 if (!part || part === 'grip') { const s = run('grip.js'); ok('extra grip, and no car rolls over with it', s.includes('all passed'), s.split('\n').filter(l => l.startsWith('FAIL')).join('; ')); }
 /* Easy: players who hold gas and wheel, or press keys at random, in the dry, the wet and on snow */
-if (!part || part === 'easy') for (const [car, track, sky] of [['mx5', 'forest', 'clear'], ['mus', 'drift', 'storm'], ['gt3', 'stunt', 'clear'], ['ctr', 'endless', 'snow']]) { const s = run('easy.js', car, track, sky, '40'); ok(`easy keeps the ${car} on the road: ${track}, ${sky}`, (s.match(/^ok /gm) || []).length === 4 && !s.includes('FAIL'), s.split('\n').filter(l => l.startsWith('FAIL')).join('; ')); }
+if (!part || part === 'easy') for (const [car, track, sky] of [['roadster', 'forest', 'clear'], ['muscle', 'drift', 'storm'], ['rally', 'stunt', 'clear'], ['hatch', 'endless', 'snow']]) { const s = run('easy.js', car, track, sky, '40'); ok(`easy keeps the ${car} on the road: ${track}, ${sky}`, (s.match(/^ok /gm) || []).length === 4 && !s.includes('FAIL'), s.split('\n').filter(l => l.startsWith('FAIL')).join('; ')); }
 /* Along the edges of the loops' ends, in every level */
 if (!part || part === 'exits') { const s = run('exits.js'); ok('nothing stops a car where the rail of a loop ends', s.includes('ok  ') && !s.includes('FAIL'), s.split('\n').filter(l => l.startsWith('FAIL')).slice(0, 5).join('; ')); }
 console.log(bad ? bad + ' failed' : 'all passed'); process.exit(bad ? 1 : 0);

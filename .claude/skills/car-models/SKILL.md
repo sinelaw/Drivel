@@ -68,7 +68,7 @@ In the car files, d is metres back from the nose, y out from the middle and z up
 Bake after each change. One car takes about a minute, and the drawings are made in the browser, so a change to `js/carmodel.js` alone needs no bake.
 
 ```
-MESHOPT=/dir/with/node_modules/ python3 tools/cars/bake.py gtr
+MESHOPT=/dir/with/node_modules/ python3 tools/cars/bake.py tourer
 node tools/sizes.js
 ```
 
@@ -81,7 +81,7 @@ A new car also needs its figures in `js/cars.js`, its paint and wheels in `js/ca
 Tests do not see an ugly car. Take pictures in the game, and open them at full size:
 
 ```
-node test/shot.js '[{"n":"car","js":"document.getElementById(`car-gtr`).click()"},
+node test/shot.js '[{"n":"car","js":"document.getElementById(`car-tourer`).click()"},
  {"n":"behind","js":"sim.start(true);for(let i=0;i<120;i++)sim.quick(1/60);sim.opt.cam=0;sim.render(1/60);document.getElementById(`hud`).hidden=true;const c=sim.car.p,R=sim.car.R,at=(x,y,z)=>[0,1,2].map(i=>c[i]+R[i*3]*x+R[i*3+1]*y+R[i*3+2]*z);sim.look(...at(-5,3,1),...at(0,0,.1),35)"}]'
 ```
 

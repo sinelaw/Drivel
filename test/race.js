@@ -1,7 +1,7 @@
 /* Races, with the autopilot in the player's place: everyone waits for the start, everyone gets home, and the order is right. node test/race.js [track] [size] */
 const { Car } = require('../js/physics.js'), CARS = require('../js/cars.js'), Track = require('../js/track.js'), { Field } = require('../js/rivals.js'), { Race } = require('../js/race.js'); require('../js/drifter.js'); let bad = 0;
 const ok = (n, c, x = '') => { if (!c) bad++; console.log(c ? 'ok  ' : 'FAIL', n, x); }, only = process.argv[2], size = +process.argv[3] || 1;
-for (const [track, id, seed] of [['forest', 'mx5', 1], ['stunt', 'gtr', 1], ['drift', 'mx5', 1], ['endless', 'mx5', 3], ['endless', 'sup', 8]]) {
+for (const [track, id, seed] of [['forest', 'roadster', 1], ['stunt', 'tourer', 1], ['drift', 'roadster', 1], ['endless', 'roadster', 3], ['endless', 'supercar', 8]]) {
   if (only && only !== track) continue; const T = Track.build(track, seed), c = new Car(CARS.find(c => c.id === id), T.ground), F = new Field(T, c, 3), name = track + ' ' + seed; c.grip = T.def.grip || 1;
   if (T.endless) T.place(c, T.net.start); else T.place(c, ...Field.grid(T, 3)); const d = F.player.driver = new Track.Driver(T, c, 0.92, 0.7); F.weather(c, 1, 99); let t = Date.now(); const R = new Race(T, F, size); t = Date.now() - t; d.find(false);
   if (R.course) { const L = R.course; ok(`${name}: a course that never turns back or meets itself`, L.bad === 0 && L.at[L.M - 1] > R.length, `${R.length / 1000} km, ${L.turns.length} junctions, picked in ${t} ms`); }

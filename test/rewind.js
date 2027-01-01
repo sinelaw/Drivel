@@ -1,7 +1,7 @@
 /* Turning back time in a race: everything is as it was, the physics then goes the very same way again, and the tape seen backwards runs through the places where the cars have been. node test/rewind.js [track] */
 const { Car } = require('../js/physics.js'), CARS = require('../js/cars.js'), Track = require('../js/track.js'), { Field } = require('../js/rivals.js'), { Race } = require('../js/race.js'), { Tape, Reel } = require('../js/rewind.js'); let bad = 0;
 const ok = (n, c, x = '') => { if (!c) bad++; console.log(c ? 'ok  ' : 'FAIL', n, x); }, only = process.argv[2];
-for (const [track, id, seed, secs] of [['forest', 'mx5', 1, 25], ['stunt', 'gt3', 1, 26], ['drift', 'ctr', 1, 20], ['endless', 'mx5', 3, 25]]) {
+for (const [track, id, seed, secs] of [['forest', 'roadster', 1, 25], ['stunt', 'rally', 1, 26], ['drift', 'hatch', 1, 20], ['endless', 'roadster', 3, 25]]) {
   if (only && only !== track) continue; const T = Track.build(track, seed), c = new Car(CARS.find(c => c.id === id), T.ground), F = new Field(T, c, 3); c.grip = T.def.grip || 1;
   if (T.endless) T.place(c, T.net.start); else T.place(c, ...Field.grid(T, 3)); const d = F.player.driver = new Track.Driver(T, c, 0.92, 0.9); F.weather(c, 1, 99); const R = new Race(T, F, 1), tape = new Tape(T, F, R); d.find(false); R.begin(); let n = 0;
   const go = secs => { for (let i = 0; i < Math.round(secs * 1000); i++) { if (n % 5 === 0) d.drive(0.005); if (R.held) c.in.brake = 1; F.touch(0.001); c.step(0.001); if (n % 2 === 0) T.walls(c); F.step(0.001); if (++n % 16 === 0) { R.tick(0.016); if (T.endless) T.net.ensure(c.p[0], c.p[1], 300); tape.note({ n }); tape.shoot(R.t); } } };

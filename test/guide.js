@@ -18,7 +18,7 @@ const drive = (T, c, guide, most = 900) => {
 };
 const find = guide => { const t = Date.now(); let n = 0; while (guide.busy && n++ < 1e5) guide.work(4); return Date.now() - t; };
 for (const id of ['forest', 'stunt', 'drift']) {
-  if (only && only !== id) continue; const T = Track.build(id, 1), c = new Car(CARS.find(q => q.id === (process.argv[3] || 'mx5')), T.ground); c.grip = T.def.grip || 1; T.place(c, T.length - 14); for (let i = 0; i < 300; i++) c.step(0.001);
+  if (only && only !== id) continue; const T = Track.build(id, 1), c = new Car(CARS.find(q => q.id === (process.argv[3] || 'roadster')), T.ground); c.grip = T.def.grip || 1; T.place(c, T.length - 14); for (let i = 0; i < 300; i++) c.step(0.001);
   for (const [n, x, y] of [['a far mountain', 2600, -1800], ['the far side of the track', T.x[T.N >> 1], T.y[T.N >> 1]]]) {
     const to = Guide.describe(T, { x, y, z: 300 }, null), g = new Guide.Guide(T, c, to); find(g); const r = g.route, i = r.end * 2; let b = 1e9; for (let k = 0; k < T.N; k++) b = Math.min(b, hyp(T.x[k] - x, T.y[k] - y));
     const o = drive(T, c, g), off = hyp(T.line.x[r.end] - c.p[0], T.line.y[r.end] - c.p[1]); ok(`${id}: to ${n} (${to.name})`, g.state === 'there' && off < 15 && r.short < b + 130 && o.wall < 1 && !T.rib[i], `${o.t.toFixed(0)} s, ${o.dist.toFixed(0)} m, ends ${off.toFixed(0)} m from the end of the line, ${r.short.toFixed(0)} m from the place, nearest road ${b.toFixed(0)}, ${(c.speed * 3.6).toFixed(0)} km/h, wall ${o.wall.toFixed(1)}`);
@@ -26,7 +26,7 @@ for (const id of ['forest', 'stunt', 'drift']) {
   }
 }
 for (const seed of process.argv[4] ? [+process.argv[4]] : [3, 8, 21]) {
-  if (only && only !== 'endless') continue; const T = Track.build('endless', seed), net = T.net, c = new Car(CARS.find(q => q.id === (process.argv[3] || 'mx5')), T.ground);
+  if (only && only !== 'endless') continue; const T = Track.build('endless', seed), net = T.net, c = new Car(CARS.find(q => q.id === (process.argv[3] || 'roadster')), T.ground);
   const go = (n, p, from, w = 1) => {
     T.place(c, from); if (w < 0) { const [x, y] = c.p; c.reset(x, y, c.yaw + Math.PI); } for (let i = 0; i < 300; i++) c.step(0.001); const to = Guide.describe(T, p, null), g = new Guide.Guide(T, c, to), ms = find(g), r = g.route; if (!r) { ok(`${seed}: to ${n} (${to.name})`, false, 'no way: ' + g.state); return; }
     const l = r.line; let steep = 0, long = 0; for (let m = 1; m <= r.end; m++) long = Math.max(long, hyp(l.x[m] - l.x[m - 1], l.y[m] - l.y[m - 1])); if (r.leg >= 0) for (let m = r.leg + 6; m < r.end; m += 3) steep = Math.max(steep, Math.abs(l.z[Math.min(r.end, m + 3)] - l.z[m]) / 12);
