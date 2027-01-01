@@ -30,7 +30,7 @@ The page loads its fonts from the internet.
 - `js/guide.js`: directions. It finds the way to a place by road, then over open land as far as the car can climb, and draws the line on the road. `js/pointer.js` works out which place a click in the picture means, and shows its menu. `node test/guide.js` drives to places on every track.
 - `js/atlas.js`: the large map. `js/airdrop.js` puts the car in the air above a place on it, and the physics does the rest. `node test/airdrop.js` drops every car, and `node test/atlas.js` tries the map in a browser.
 - `js/easy.js`: the three levels. Real, the usual one, is the plain simulation. Arcade has tyres with 2.2 times the grip and no driver blackout, and easy has that and walls: a force field at each edge of the road pushes the car back in the physics. `js/field.js` draws the field. `node test/easy.js` tries it with players who steer badly, and `node test/grip.js` checks that no car rolls over with the added grip. `node test/exits.js` slides every car along the edges of the loops' ends, where nothing may stop it.
-- `art/`: the picture on the loading screen, one for wide windows and one for tall ones. The game draws it itself: `node tools/poster.js` drives the roadster over a hilltop until the physics lifts it off the road, stops time there and saves both. Run it again when the cars, the land or the sky look different, then `node tools/sizes.js`. `--try` makes small ones in `shots/`.
+- `art/`: the picture on the loading screen, one for wide windows and one for tall ones. The game draws it itself: `node tools/poster.js` drives the grand tourer over a hilltop until the physics lifts it off the road, stops time there and saves both. Run it again when the cars, the land or the sky look different, then `node tools/sizes.js`. `--try` makes small ones in `shots/`.
 - `js/radio.js`: the car radio, off at first. It plays the jazz in `music/` with pieces of records from 1906 to 1925 between the songs, through a small car speaker or as recorded. [music/README.md](music/README.md) says where each piece comes from and why it may be used. `js/interior.js` puts a working display in every dashboard. `node test/radio.js` checks it.
 - `js/smooth.js`: the Auto setting for the graphics. It lowers them when pictures come late and raises them again when they come on time. `node test/smooth.js` tries it on machines of different speed.
 - `js/blur.js`: motion blur. Each point smears by how far it really moved between two pictures, worked out from its distance and from what the physics did to the camera, the cars and the wheels. `node test/blur.js` checks it.
@@ -39,7 +39,7 @@ The page loads its fonts from the internet.
 
 ## Checks and publishing
 
-Every pull request is checked on GitHub: the cars against real figures, laps of every track, and the page in a browser (`.github/workflows/check.yml`). Run the driving part yourself with `node test/check.js`.
+Every pull request is checked on GitHub: the cars against test figures of their kind and age, laps of every track, and the page in a browser (`.github/workflows/check.yml`). Run the driving part yourself with `node test/check.js`.
 
 `node tools/types.js` checks the types of all the game's code with [inty](https://github.com/sinelaw/inty): each file with those it uses, and with `js/main.js` all of them together. What the game uses of three.js is described for it in `tools/types/three.d.js`. It needs a few small additions to inty that are not in a release yet. It is a trial, and it does not run on GitHub.
 
@@ -55,7 +55,7 @@ GitHub Pages publishes the `main` branch as it is, a minute or so after each cha
 - Fonts: Jost and Marcellus, SIL Open Font License, loaded from Google Fonts.
 - The physics was written from scratch after studying the simuv2 engine of [TORCS](https://torcs.sourceforge.net).
 
-The cars are drawn after real ones. Drivel is not connected with or endorsed by any car maker.
+The cars are invented, each in the style of its decade, and so is the sign on their steering wheels. Drivel is not connected with or endorsed by any car maker.
 
 ## Licence
 

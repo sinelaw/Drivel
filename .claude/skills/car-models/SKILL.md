@@ -1,22 +1,27 @@
 ---
 name: car-models
-description: How to make or reshape a car model in Drivel so that it looks like a real car. Use for any change to a car's body, proportions, windows, lamps, panel gaps, wheels or cabin.
+description: How to make or reshape a car model in Drivel so that it looks like a car that could exist, without copying one. Use for any change to a car's body, proportions, windows, lamps, panel gaps, wheels or cabin.
 ---
 
 # Car models that look real
 
 The cars were rebuilt several times because they looked like rounded blobs, cartoons, or one piece of plastic in several colours. Work in the order below: detail does not rescue wrong proportions.
 
-## 1. Start from photographs
+## 1. Invent a car, do not copy one
 
-- Pick one real car, or a few close relatives, and find its published length, width, height, wheelbase and tyre size. The game's figures are in `js/cars.js`. If a body is drawn after another car than its figures come from, scale it to the wheelbase in `js/cars.js`.
-- Get photographs from the side, front and rear. Do not shape an end you have no picture of from memory without saying so.
-- Lay the model's outline over a side photograph. Work out the camera from the two wheels, whose size and distance are known. Correct what is off, and lay it over again.
-- Credit the photographs you show to people. No badges or brand names on the cars.
+The cars are invented. They should look right for their class and decade, and no one should be able to name the car that one of them was drawn after.
+
+- Blend two or three cars of the same class and decade: the front of one, the rear of another, the roof of a third.
+- Lamps, grille and tail are what makers protect first, so design those afresh. Then change the outline: the slope of the roof, the shape of the side windows, the fender flares and the creases in the doors.
+- Design the wheels yourself, and arrange the dashboard your own way. The sign on the steering wheel is the game's own.
+- No badges or brand names, no model names or trims, no racing stripes, sponsors or factory colours that belong to a known car. Do not name real cars in the game, the readme or the source.
+- Build the shape from scratch. Never start from a scan, a CAD file or someone's model.
+- Use photographs to learn what is normal for the class: lengths, wheelbase, tyre size, how the glass and the panels sit. Do not trace one. The game's own figures are in `js/cars.js`.
+- At the end, look at the side view and the face and ask which real car they bring to mind. If one comes at once, change what did it.
 
 ## 2. Proportions before detail
 
-Measure these on the photograph and on the model:
+Measure these on photographs of the class and on the model:
 
 - Wheel diameters between the wheels, and both overhangs.
 - Front axle to the base of the windscreen: long on a GT or muscle car, short on a hatch.
