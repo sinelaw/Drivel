@@ -50,6 +50,8 @@ jobs:
         run: node test/update.js
       - name: Goes on with an endless drive after the page was closed
         run: node test/resume.js
+      - name: Tells the player when the graphics memory is gone
+        run: node test/lost.js
       - uses: actions/upload-artifact@v7
         if: always()
         with:
