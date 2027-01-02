@@ -1,4 +1,4 @@
-/* The browser takes the graphics memory away: the player is told when it does not come back, and drives on when it does. And how much of it the spectators' pictures need while they are drawn. node test/lost.js */
+/* The browser takes the graphics memory away: the player is told when it does not come back, and drives on when it does. And how much of it the spectators' pictures need while they are drawn. When the game then uses less is in test/tight.js. node test/lost.js */
 const { chromium } = require('playwright'), http = require('http'), fs = require('fs'), path = require('path');
 const root = path.join(__dirname, '..'), types = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css' };
 const srv = http.createServer((q, r) => { const f = path.join(root, q.url === '/' ? 'index.html' : q.url.split('?')[0]); fs.readFile(f, (e, d) => { r.writeHead(e ? 404 : 200, { 'content-type': types[path.extname(f)] || 'text/plain' }); r.end(d); }); });
