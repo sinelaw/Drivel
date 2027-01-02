@@ -89,11 +89,11 @@ addEventListener('beforeinstallprompt', e => { if (/Android/.test(navigator.user
   js/field.js 5299 2492
   js/atlas.js 12591 4985
   js/pointer.js 5033 2350
-  js/icons.js 4250 1970
+  js/icons.js 4347 2012
   js/menu.js 13184 5244
   js/install.js 1953 1019
   js/designer.js 52483 18479
-  js/main.js 95552 33219
+  js/main.js 95931 33331
 </script>
 <script>
 /* Fetches the game's files, shows how much has really arrived, and picks up where it stopped when the connection drops. */
@@ -143,18 +143,18 @@ addEventListener('beforeinstallprompt', e => { if (/Android/.test(navigator.user
   }).catch(e => { clearInterval(beat); $('lsize').textContent = 'The game could not load'; $('lnote').textContent = e.message; $('lagain').hidden = false; });
 })();
 </script>
-<p id="version" data-id="a358131">2 Jan 2027, a358131</p>
+<p id="version" data-id="295a0bc">2 Jan 2027, 295a0bc</p>
 <script>
-/* Asks the server which version is the newest, at the start, every ten minutes and whenever the player comes back to the page: a browser can go on with an old page for a while. If there is a newer one, the menu offers it: the installed game has no reload button of its own */
+/* Asks the server which version is the newest, at the start, every ten minutes and whenever the player comes back to the page: a browser can go on with an old page for a while. If there is a newer one, #update offers it on every screen: the installed game has no reload button of its own */
 (() => {
   const el = document.getElementById('version'), own = el.dataset.id; let at = -1e9;
   const ask = async () => { if (document.hidden || performance.now() - at < 60000) return; at = performance.now(); try { const m = /id="version" data-id="(\w+)"/.exec(await (await fetch(location.pathname, { cache: 'no-store' })).text()); if (m && m[1] !== own) { el.textContent = `Old version, ${own}. The newest is ${m[1]}`; document.getElementById('update').hidden = false; } } catch (e) { } };
   addEventListener('visibilitychange', ask); setTimeout(ask, 3000); setInterval(ask, 600000);
   /* a reload can still take styles that the browser kept, so those are fetched first. Without a connection the old version stays, as it could not load again */
   document.addEventListener('click', async e => {
-    const b = e.target.closest('#update'); if (!b || b.disabled) return; b.disabled = true; b.textContent = 'Updating';
+    const b = e.target.closest('#update'); if (!b || b.disabled) return; const says = b.querySelector('span'); b.disabled = true; says.textContent = 'Updating';
     try { for (const r of await Promise.all([location.pathname, ...[...document.querySelectorAll('link[href^="css/"]')].map(l => l.href)].map(u => fetch(u, { cache: 'reload' })))) if (!r.ok) throw Error(r.status); location.reload(); }
-    catch (e) { b.disabled = false; b.textContent = 'No connection. Try again'; }
+    catch (e) { b.disabled = false; says.textContent = 'No connection. Try again'; }
   });
 })();
 </script>
@@ -199,7 +199,6 @@ addEventListener('beforeinstallprompt', e => { if (/Android/.test(navigator.user
     <!-- the menu shows one section at a time, and these open them -->
     <nav id="tabs" class="tabs" aria-label="Menu sections"><button data-tab="track" data-icon="track" aria-current="true">Track<span id="ptrack"></span></button><button data-tab="race" data-icon="wheel">Mode<span id="prace"></span></button><button data-tab="car" data-icon="car">Car<span id="pcar"></span></button><button data-tab="weather" data-icon="weather">Weather<span id="pweather"></span></button><button data-tab="setup" data-icon="sliders">Setup<span>Controls</span></button></nav>
   </header>
-  <button id="update" class="start" hidden>Update to the new version</button>
   <fieldset id="tracks" data-in="track"><legend>Track</legend></fieldset>
   <p id="tnote" data-in="track"></p>
   <button id="anew" data-in="track" class="quiet" hidden>Start somewhere new</button>
@@ -259,6 +258,8 @@ addEventListener('beforeinstallprompt', e => { if (/Android/.test(navigator.user
   </div>
   <div id="dpanel"><nav id="dparts" aria-label="What to change"></nav><div id="dbody"></div><div id="dfoot"><button id="dsave" class="start">Save and use</button><button id="dleave" class="quiet">Close</button></div></div>
 </section>
+<!-- in the top right corner of every screen once there is a newer version: large in the menu, a small sign while driving -->
+<button id="update" class="start" data-icon="update" hidden><span>Update<i> to the new version</i></span></button>
 <dialog id="dask" class="card" aria-labelledby="dasks" aria-describedby="daskp"><h2 id="dasks"></h2><p id="daskp"></p><div id="daskb"></div></dialog>
 <aside id="install" class="card" aria-labelledby="ititle" hidden><img src="app/icon-192.png" alt="" width="52" height="52"><p><b id="ititle">Play full screen</b>Tap <span data-icon="share">Share</span>, in the toolbar or under •••, then <span data-icon="add">Add to Home Screen</span></p><button id="ino" data-icon="close" aria-label="Not now"></button></aside>
 <p id="leaving" role="status" hidden>Press back again to leave the game</p>

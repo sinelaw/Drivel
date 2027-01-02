@@ -46,7 +46,7 @@ jobs:
         run: node test/icons.js
       - name: Offers phones to install the game
         run: node test/install.js
-      - name: Offers a new version in the menu
+      - name: Offers a new version on every screen
         run: node test/update.js
       - name: Goes on with an endless drive after the page was closed
         run: node test/resume.js
