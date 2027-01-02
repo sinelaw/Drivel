@@ -217,6 +217,10 @@
   const picture = (renderer /*: Renderer */, w, h, options) => {
     const t = new THREE.WebGLRenderTarget(w, h, { minFilter: THREE.LinearMipmapLinearFilter, ...options }), was = renderer.getRenderTarget(); renderer.setRenderTarget(t); renderer.setRenderTarget(was); t.texture.generateMipmaps = true; return t;
   };
-  const Nature = { paper, picture, clear, noise, SUN, SKY, AIR, AIRU, COVER, FOGGED, END, cells, hide, LAKE, setLake, lakeD, mount, build, Glare };
+  /* another size for a picture that is about to be drawn again. It stays the same texture to all who use it */
+  const resize = (renderer /*: Renderer */, t, w, h) => { if (t.width === w && t.height === h) return; const was = renderer.getRenderTarget(); t.texture.generateMipmaps = false; t.setSize(w, h); renderer.setRenderTarget(t); renderer.setRenderTarget(was); t.texture.generateMipmaps = true; };
+  /* At the lowest graphics the pictures of trees, plants and people are half as wide and high, for a quarter of the memory. Whoever draws such pictures looks at `on`, and has a function in `all` that draws them again */
+  const lean = { on: false, all: new Set(), set(on) { if (on === this.on) return; this.on = on; for (const f of [...this.all]) f(); } };
+  const Nature = { paper, picture, resize, lean, clear, noise, SUN, SKY, AIR, AIRU, COVER, FOGGED, END, cells, hide, LAKE, setLake, lakeD, mount, build, Glare };
   window.Nature = Nature;
 })();

@@ -98,6 +98,27 @@ jobs:
           name: pictures-blur
           path: shots/
           if-no-files-found: ignore
+  memory:
+    name: Graphics memory in a browser
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+      - run: npm install --no-audit --no-fund
+      - run: npx playwright install --with-deps chromium
+      - name: Tells the player when the graphics memory is gone
+        run: node test/lost.js
+      - name: Uses less graphics memory where it is short
+        run: node test/tight.js
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: pictures-memory
+          path: shots/
+          if-no-files-found: ignore
   radio:
     name: Car radio in a browser
     runs-on: ubuntu-latest
