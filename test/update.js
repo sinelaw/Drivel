@@ -1,22 +1,33 @@
-/* The Update button: there when the server has a newer version, and it brings that one, styles included. node test/update.js */
+/* The Update button: there when the server has a newer version, in the top right corner of every screen, small while driving, and it brings that one, styles included. node test/update.js */
 const { chromium } = require('playwright'), http = require('http'), fs = require('fs'), path = require('path');
 const root = path.join(__dirname, '..'), types = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.png': 'image/png', '.json': 'application/json' };
 /* keeps files for ten minutes in the browser, like GitHub Pages. newer: a later version is out */
-let newer = false, bad = 0; const ok = (n, c, x) => { if (!c) bad++; console.log(c ? 'ok  ' : 'FAIL', n, x ?? ''); };
-const srv = http.createServer((q, r) => { const f = path.join(root, q.url === '/' ? 'index.html' : q.url); fs.readFile(f, (e, d) => { r.writeHead(e ? 404 : 200, { 'content-type': types[path.extname(f)] || 'text/plain', 'cache-control': 'max-age=600' }); if (newer && !e && f.endsWith('index.html')) d = String(d).replace(/data-id="\w+"/, 'data-id="abcdef0"'); if (newer && !e && f.endsWith('style.css')) d += '#version{--newer:1}'; r.end(d); }); });
+let bad = 0; const say = (n, c, x) => { if (!c) bad++; console.log(c ? 'ok  ' : 'FAIL', n, x ?? ''); };
+const serve = now => http.createServer((q, r) => { const f = path.join(root, q.url === '/' ? 'index.html' : q.url); fs.readFile(f, (e, d) => { r.writeHead(e ? 404 : 200, { 'content-type': types[path.extname(f)] || 'text/plain', 'cache-control': 'max-age=600' }); if (now.newer && !e && f.endsWith('index.html')) d = String(d).replace(/data-id="\w+"/, 'data-id="abcdef0"'); if (now.newer && !e && f.endsWith('style.css')) d += '#version{--newer:1}'; r.end(d); }); });
 (async () => {
-  await new Promise(r => srv.listen(0, r)); const b = await chromium.launch();
+  const b = await chromium.launch();
   const visit = async (name, size) => {
-    newer = false; const c = await b.newContext({ viewport: { width: size[0], height: size[1] }, hasTouch: true, isMobile: true }), p = await c.newPage(); p.setDefaultTimeout(60000); p.on('pageerror', e => { bad++; console.log('PAGEERROR', e.message); });
+    /* the visits go side by side, each with a server of its own */
+    const now = { newer: false }, srv = serve(now), ok = (n, c, x) => say(`${name}: ${n.trim()}`, c, x); await new Promise(r => srv.listen(0, r)); const c = await b.newContext({ viewport: { width: size[0], height: size[1] }, hasTouch: true, isMobile: true }), p = await c.newPage(); p.setDefaultTimeout(60000); p.on('pageerror', e => { bad++; console.log('PAGEERROR', e.message); });
     await p.route('**/fonts.g*/**', r => r.abort()); await p.addInitScript(() => { window.__manual = true; }); const ready = () => p.waitForFunction(() => window.sim && !document.getElementById('drive').disabled && !document.getElementById('load'), null, { timeout: 90000 });
     /* the page asks at most once a minute, so the clock is moved on */
     const ask = async () => { await p.evaluate(() => { const n = performance.now(); performance.now = () => n + 120000; dispatchEvent(new Event('visibilitychange')); }); await p.waitForTimeout(500); }, at = () => p.evaluate(() => ({ offered: !document.getElementById('update').hidden, id: document.getElementById('version').dataset.id, css: getComputedStyle(document.getElementById('version')).getPropertyValue('--newer') }));
-    await p.goto(`http://localhost:${srv.address().port}/`); await ready(); await ask(); let s = await at(); ok(`${name}: nothing to update to`, !s.offered);
-    newer = true; await ask(); s = await at(); ok('  a new version is offered', s.offered); await p.evaluate(() => sim.render(1 / 60)); fs.mkdirSync('shots', { recursive: true }); await p.screenshot({ path: `shots/update-${name}.png` });
-    const top = await p.evaluate(() => { const r = document.getElementById('update').getBoundingClientRect(), e = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2); return !!e && e.id === 'update'; }); ok('  in plain sight', top);
+    await p.goto(`http://localhost:${srv.address().port}/`); await ready(); await ask(); let s = await at(); ok('nothing to update to', !s.offered);
+    now.newer = true; await ask(); s = await at(); ok('  a new version is offered', s.offered); await p.evaluate(() => sim.render(1 / 60)); fs.mkdirSync('shots', { recursive: true }); await p.screenshot({ path: `shots/update-${name}.png` });
+    const top = await p.evaluate(() => { const r = document.getElementById('update').getBoundingClientRect(), e = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2); return !!e && !!e.closest('#update'); }); ok('  in plain sight', top);
+    /* every section of the menu, then the drive, the large map and the car designer: always in that corner, over nothing that can be pressed */
+    const spot = () => p.evaluate(() => { const u = document.getElementById('update'), r = u.getBoundingClientRect(), hit = [...document.querySelectorAll('button,input,#dname')].filter(e => { const q = e.getBoundingClientRect(); return e !== u && q.width > 2 && getComputedStyle(e).opacity !== '0' && q.left < r.right && q.right > r.left && q.top < r.bottom && q.bottom > r.top; }).map(e => e.id || e.textContent); return { w: r.width, corner: r.top >= 0 && r.top <= 12 && innerWidth - r.right >= 0 && innerWidth - r.right <= 12, seen: u.contains(document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2)), hit: hit.join() }; });
+    const good = s => s.corner && s.seen && !s.hit, big = s => good(s) && s.w > 80, small = s => good(s) && s.w <= 32, tell = async (n, f) => { const s = await spot(); ok('  ' + n, f(s), JSON.stringify(s)); };
+    for (const t of ['track', 'race', 'car', 'weather', 'setup']) { await p.tap(`#tabs [data-tab=${t}]`); await tell(`large in the menu: ${t}`, big); }
+    /* what moves: light over the large button, for those who want motion, and nothing while driving once the sign is on */
+    const moving = () => p.evaluate(() => document.getElementById('update').getAnimations({ subtree: true }).filter(a => a.effect.getComputedTiming().iterations === Infinity).length); ok('  light passes over the large button', await moving() === 1); await p.emulateMedia({ reducedMotion: 'reduce' }); ok('  but not for those who want less motion', await moving() === 0); await p.emulateMedia({ reducedMotion: 'no-preference' });
+    const drive = () => p.evaluate(() => { sim.start(false); for (let i = 0; i < 30; i++) sim.quick(1 / 60); sim.render(1 / 60); }), mode = () => p.evaluate(() => [sim.mode, sim.designer.open].join()), still = () => p.evaluate(() => document.getElementById('update').textContent === 'Update');
+    await drive(); await tell('small while driving', small); ok('  and it stays still', await moving() === 0); await p.screenshot({ path: `shots/update-${name}-drive.png` }); await p.tap('#update'); ok('  a tap while driving only pauses', await mode() === 'pause,false' && await still(), await mode()); await tell('and there it is large', big);
+    await drive(); await p.evaluate(() => sim.openMap()); await tell('small over the large map', small); await p.tap('#update'); ok('  and pauses from there too', await mode() === 'pause,false' && await still(), await mode());
+    await p.tap('#tabs [data-tab=car]'); await p.tap('#design'); await p.waitForFunction(() => sim.designer.open); await tell('small in the car designer', small); await p.screenshot({ path: `shots/update-${name}-designer.png` }); await p.tap('#update'); ok('  where a tap leads back to the menu', await mode() === 'pause,false' && await still(), await mode());
     if (name === 'tall') { await c.setOffline(true); await p.tap('#update'); await p.waitForFunction(() => /No connection/.test(document.getElementById('update').textContent)); ok('  without a connection the game stays', await p.evaluate(() => !!window.sim)); await c.setOffline(false); }
-    await Promise.all([p.waitForEvent('load'), p.tap('#update')]); await ready(); s = await at(); ok('  a tap brings it, with its styles', s.id === 'abcdef0' && s.css === '1' && !s.offered, JSON.stringify(s)); await c.close();
+    await Promise.all([p.waitForEvent('load'), p.tap('#update')]); await ready(); s = await at(); ok('  a tap brings it, with its styles', s.id === 'abcdef0' && s.css === '1' && !s.offered, JSON.stringify(s)); await c.close(); srv.close();
   };
-  await visit('tall', [390, 844]); await visit('wide', [844, 390]);
-  await b.close(); srv.close(); console.log(bad ? bad + ' failed' : 'all passed'); process.exit(bad ? 1 : 0);
+  await Promise.all([visit('tall', [390, 844]), visit('wide', [844, 390]), visit('small', [667, 375])]);
+  await b.close(); console.log(bad ? bad + ' failed' : 'all passed'); process.exit(bad ? 1 : 0);
 })().catch(e => { console.log('FAIL', e.message); process.exit(1); });

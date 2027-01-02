@@ -47,7 +47,7 @@ Every pull request is checked on GitHub: the cars against test figures of their 
 
 GitHub Pages publishes the `main` branch as it is, a minute or so after each change.
 
-`index.html` lists the game's files and their sizes for the loading screen. After changing files, run `node tools/sizes.js`. It also renews the version shown in the bottom left corner of the game. The game asks for that version now and then, and when it finds a newer one the menu shows an Update button. `node test/update.js` checks it.
+`index.html` lists the game's files and their sizes for the loading screen. After changing files, run `node tools/sizes.js`. It also renews the version shown in the bottom left corner of the game. The game asks for that version now and then, and when it finds a newer one an Update button shows in the top right corner: large in the menu, and a small sign while driving, which pauses the drive and leads to the large one. `node test/update.js` checks it.
 
 ## Credits
 
