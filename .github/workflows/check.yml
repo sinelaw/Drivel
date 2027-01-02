@@ -132,11 +132,29 @@ jobs:
       - run: npx playwright install --with-deps chromium
       - name: The car radio
         run: node test/radio.js quick
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: pictures-radio
+          path: shots/
+          if-no-files-found: ignore
+
+  designer:
+    name: Car designer in a browser
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+      - run: npm install --no-audit --no-fund
+      - run: npx playwright install --with-deps chromium
       - name: The car designer, by mouse and by touch
         run: node test/designer.js
       - uses: actions/upload-artifact@v7
         if: always()
         with:
-          name: pictures-radio
+          name: pictures-designer
           path: shots/
           if-no-files-found: ignore

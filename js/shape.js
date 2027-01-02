@@ -231,16 +231,32 @@
     /* outside all panels, as the nearest place on an edge */
     const edge = p => { let best = 9e9, e = null; for (const v of panels) v.forEach((i, k) => { const j = v[(k + 1) % v.length], a = at[i], b = at[j], x = b[0] - a[0], z = b[1] - a[1], f = clamp(((p[0] - a[0]) * x + (p[1] - a[1]) * z) / (x * x + z * z), 0, 1), l = hypot(a[0] + x * f - p[0], a[1] + z * f - p[1]); if (l < best) { best = l; e = [[i, j], [1 - f, f]]; } }); return e; };
     const x0 = -.3, w = ceil((L + .6) / STEP), n = ceil((C.roof + .5) / STEP), grid = []; for (let j = 0; j < n; j++) for (let i = 0; i < w; i++) { const p = [x0 + i * STEP, j * STEP], v = panels.find(v => inside(v, p)); grid.push(v ? [v, share(v, p)] : edge(p)); }
-    return C.cage = { ids, panels, corners: q, at, grid, x0, w, n };
+    return C.cage = { sides: sides(C), ids, panels, corners: q, at, grid, x0, w, n };
+  }
+  /* The two arms of each corner, which bend the edges beside it. An edge is a curve with an arm at either end, a third of the way along it if nobody touched them, and then it is straight.
+     In a design a corner is [d, y, z] and maybe more: how round it is, 0 to 1, and how far each arm was dragged from there, three figures each. Round: both arms lie on one line, so the edges flow into each other.
+     to: the corner that the arm points at, h: how far it is from a third of the way, never so far that the edge doubles back, a: the same for a corner that is wholly round */
+  const LINES = { b0: 'b1 m0', b1: 'b0 b2', b2: 'b1 b3', b3: 'b2 m3', m0: 'b0 u0', m1: 'm0 m2', m2: 'm1 m3', m3: 'b3 u3', u0: 'm0 u1', u1: 'u0 r1', u2: 'r2 u3', u3: 'u2 m3', r1: 'u1 r2', r2: 'r1 u2' };
+  const sides = C => { const e = C.L - C.end < .45 && !C.open, over = e ? { u2: 'u1 u3', u3: 'r2 m3', r2: 'r1 u3' } : C.open ? { u2: 'r1 u3', r1: 'u1 u2' } : {}; return n => (over[n] || LINES[n]).split(' '); };
+  function arms(C, corners, id) {
+    const G = cage(C), P = n => { const b = corners[n], k = G.corners[n]; return b ? [k[0] + b[0], k[1] + b[1], k[2] + b[2]] : k; }, A = P(id), b = corners[id] || [], to = G.sides(id), E = to.map(n => P(n).map((x, k) => x - A[k])), l = E.map(e => hypot(...e) || 1), u = [0, 1, 2].map(k => E[1][k] / l[1] - E[0][k] / l[0]), m = hypot(...u);
+    return to.map((n, s) => { const a = [0, 1, 2].map(k => m < .01 ? 0 : (s ? 1 : -1) * u[k] / m * l[s] / 3 - E[s][k] / 3), h = a.map((x, k) => x * (b[3] || 0) + (b[4 + s * 3 + k] || 0)), f = min(1, .4 * l[s] / (hypot(...h) || 1)); return { to: n, h: h.map(x => x * f), a, l: l[s] }; });
   }
   /* how far the corners of a design move a place: [d, share of the width, z] over a grid. Null if none was moved */
   function bend(C, corners) {
     const G = cage(C), by = G.ids.map(n => corners[n] || null); if (!by.some(b => b)) return null; const { grid, x0, w, n } = G, M = new Float32Array(grid.length * 3), m = by.map((b, i) => b ? [b[0], b[1] / G.corners[G.ids[i]][1], b[2]] : null);
-    grid.forEach(([v, s], o) => { v.forEach((i, k) => { const b = m[i]; if (b) for (let j = 0; j < 3; j++) M[o * 3 + j] += b[j] * s[k]; }); }); const X = [0, 0, 0], Y = [0, 0, 0];
+    const H = G.ids.map(() => ({})); let curved = false; G.ids.forEach((n, i) => { if (by[i] && by[i].length > 3) { curved = true; for (const a of arms(C, corners, n)) H[i][G.ids.indexOf(a.to)] = [a.h[0], a.h[1] / G.corners[n][1], a.h[2]]; } });
+    const bow = (o, i, j, t, s) => { const a = H[i][j], b = H[j][i]; if (!a && !b) return; const p = 3 * (1 - t) * (1 - t) * t * s, q = 3 * (1 - t) * t * t * s; for (let k = 0; k < 3; k++) M[o + k] += (a ? a[k] * p : 0) + (b ? b[k] * q : 0); };
+    grid.forEach(([v, s], g) => {
+      const o = g * 3; v.forEach((i, k) => { const b = m[i]; if (b) for (let j = 0; j < 3; j++) M[o + j] += b[j] * s[k]; }); if (!curved) return;
+      /* each edge of a panel bends it, less and less towards the opposite one */
+      if (v.length === 2) bow(o, v[0], v[1], s[1], 1); else if (v.length === 4) { const x = s[1] + s[2], y = s[2] + s[3]; bow(o, v[0], v[1], x, 1 - y); bow(o, v[3], v[2], x, y); bow(o, v[0], v[3], y, 1 - x); bow(o, v[1], v[2], y, x); }
+      else for (let k = 0; k < 3; k++) { const i = k, j = (k + 1) % 3, t = s[i] + s[j]; if (t > 1e-6) bow(o, v[i], v[j], s[j] / t, t * t * t); }
+    }); const X = [0, 0, 0], Y = [0, 0, 0];
     return (d, z, out) => { const x = clamp((d - x0) / STEP, 1, w - 2), y = clamp(z / STEP, 1, n - 2), i = Math.round(x), j = Math.round(y), p = x - i, q = y - j; X[0] = (.5 - p) ** 2 / 2; X[1] = .75 - p * p; X[2] = (.5 + p) ** 2 / 2; Y[0] = (.5 - q) ** 2 / 2; Y[1] = .75 - q * q; Y[2] = (.5 + q) ** 2 / 2; out[0] = out[1] = out[2] = 0; for (let k = 0; k < 3; k++) for (let l = 0; l < 3; l++) { const s = X[l] * Y[k], o = ((j + k - 1) * w + i + l - 1) * 3; out[0] += s * M[o]; out[1] += s * M[o + 1]; out[2] += s * M[o + 2]; } };
   }
   /* How much room is left round the corners. One of them below 0: a panel is turned over or pressed flat, or a corner is too far in, too low or too close to a wheel. With the other corners held still, each grows evenly as one corner moves, so the places a corner can go to have straight borders */
-  const spare = (C, corners) => { const G = cage(C), now = G.ids.map((n, i) => { const b = corners[n]; return b ? [G.at[i][0] + b[0], G.at[i][1] + b[2]] : G.at[i]; }), turn = (A, v, k) => { const a = A[v[k]], b = A[v[(k + 1) % v.length]], c = A[v[(k + 2) % v.length]]; return (b[0] - a[0]) * (c[1] - b[1]) - (b[1] - a[1]) * (c[0] - b[0]); }, out = G.panels.flatMap(v => v.map((_, k) => turn(now, v, k) - .06 * turn(G.at, v, k))); G.ids.forEach((n, i) => { const b = corners[n] || [0, 0, 0]; out.push(b[1] + G.corners[n][1] - .2, now[i][1] - .08); for (const x of b) out.push(.9 - x, .9 + x); });
+  const spare = (C, corners) => { const G = cage(C), now = G.ids.map((n, i) => { const b = corners[n]; return b ? [G.at[i][0] + b[0], G.at[i][1] + b[2]] : G.at[i]; }), turn = (A, v, k) => { const a = A[v[k]], b = A[v[(k + 1) % v.length]], c = A[v[(k + 2) % v.length]]; return (b[0] - a[0]) * (c[1] - b[1]) - (b[1] - a[1]) * (c[0] - b[0]); }, out = G.panels.flatMap(v => v.map((_, k) => turn(now, v, k) - .06 * turn(G.at, v, k))); G.ids.forEach((n, i) => { const b = corners[n] || [0, 0, 0]; out.push(b[1] + G.corners[n][1] - .2, now[i][1] - .08); for (const x of b.slice(0, 3)) out.push(.9 - x, .9 + x); });
     for (const n of ['b0', 'm0']) out.push(.62 * (C.dF - C.RF * 1.05 - G.corners[n][0]) - (corners[n] ? corners[n][0] : 0)); for (const n of ['b3', 'm3']) out.push(.62 * (G.corners[n][0] - C.dR - C.RR * 1.05) + (corners[n] ? corners[n][0] : 0));      // the bumpers stay clear of the wheels
     return out; }, stands = (C, corners) => spare(C, corners).every(x => x > -1e-6);
   /* The place nearest to b where a corner can be, going along two of the directions d, y, z only. At a border it slides along it. Borders are kept to within half a millimetre, or to where the corner is now if that is closer, so there is always a place */
@@ -275,9 +291,9 @@
   /* what came out of the browser's store, or from elsewhere, put in order. Null if it is no design */
   const tidy = q => {
     if (!q || typeof q !== 'object' || !CARS.some(c => c.id === q.of) || !/^my-\w+$/.test(q.id)) return null; const p = {}, num = (v, a, b) => Number.isFinite(v) ? clamp(v, a, b) : 0; for (const c of ALL) { const v = Math.round(num(q.p && q.p[c.id], -100, 100)); if (v) p[c.id] = v; }
-    const three = a => Array.isArray(a) && a.length === 3 && a.every(Number.isFinite), pulls = (Array.isArray(q.pulls) ? q.pulls : []).filter(t => t && three(t.at) && three(t.by) && t.r > 0).slice(0, MOST).map(t => ({ at: t.at.slice(), by: t.by.map(v => num(v, -.3, .3)), r: num(t.r, .05, WIDEST) })), t100 = Number.isFinite(q.t100) ? q.t100 : 0; const corners = {}; for (const n of Object.keys(NAMES)) { const b = q.corners && q.corners[n]; if (three(b) && b.some(v => abs(v) > .002)) corners[n] = b.map(v => +clamp(v, -.9, .9).toFixed(4)); } return { id: q.id, name: String(q.name || 'My car').slice(0, 24), of: q.of, p, pulls, corners, t100 };
+    const three = a => Array.isArray(a) && a.length === 3 && a.every(Number.isFinite), pulls = (Array.isArray(q.pulls) ? q.pulls : []).filter(t => t && three(t.at) && three(t.by) && t.r > 0).slice(0, MOST).map(t => ({ at: t.at.slice(), by: t.by.map(v => num(v, -.3, .3)), r: num(t.r, .05, WIDEST) })), t100 = Number.isFinite(q.t100) ? q.t100 : 0; const corners = {}; for (const n of Object.keys(NAMES)) { const b = q.corners && q.corners[n]; if (Array.isArray(b) && (b.length === 3 || b.length === 10) && b.every(Number.isFinite) && b.some(v => abs(v) > .002)) corners[n] = b.map((v, i) => +clamp(v, i === 3 ? 0 : -.9, i === 3 ? 1 : .9).toFixed(4)); } return { id: q.id, name: String(q.name || 'My car').slice(0, 24), of: q.of, p, pulls, corners, t100 };
   };
-  const Shape = { PARTS, ALL, BY, IDEAS, MOST, NAMES, cage, stands, fit, smooth, picture, amount, look, warp, home, spec, sprint, surprise, tidy };
+  const Shape = { PARTS, ALL, BY, IDEAS, MOST, NAMES, cage, stands, fit, arms, smooth, picture, amount, look, warp, home, spec, sprint, surprise, tidy };
   root.Shape = Shape;
   if (typeof module !== 'undefined') module.exports = Shape;
 })(typeof window !== 'undefined' ? window : globalThis);
